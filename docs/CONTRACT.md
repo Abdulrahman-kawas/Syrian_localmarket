@@ -637,6 +637,7 @@ All need role `admin`; every read of a trace, a user or a conversation and every
 | POST `/admin/listings/{id}/freeze` · `/unfreeze` · `/hide` · `/unhide` | `{reason: 2-500}` | `Listing` |
 | POST `/admin/listings/{id}/notify-takers` | `{kind: "food_warning"\|"food_clear", note_ar?: 300, note_en?: 300}` | `{notified: int}`; `food_clear` also unfreezes |
 | GET `/admin/listings`, `/admin/providers`, `/admin/users` | `q?, governorate?, status?, cursor` | Pages of `OwnerCard`; `Provider & {status: "active"\|"suspended", owner_id}`; `AdminUser` |
+| GET `/admin/providers/{id}` | | the same row as the list, households included; 404 `NOT_FOUND` otherwise |
 | GET `/admin/users/{id}` | | `AdminUser & {providers: [...], no_shows_30d, completed_pickups, completed_handovers, reports_against, reports_by}` |
 | POST `/admin/users/{id}/suspend`, `/admin/providers/{id}/suspend` | `{on: bool, reason: 2-500}` | the updated row; suspending revokes sessions and cancels live claims (`admin_cancelled`) |
 | GET `/admin/jobs` | `state=dead\|due` | `[{id, kind, run_at, attempts, last_error}]` |
