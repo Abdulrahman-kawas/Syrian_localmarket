@@ -1,57 +1,77 @@
-"""Auth API router: signup, verify, login."""
+"""Section 5: getting in."""
 
 from __future__ import annotations
 
-import ipaddress
+from typing import Any
 
-from fastapi import APIRouter, Depends, Request, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Request, status
 
-from app.core.rate_limit import auth_rate_limit
-from app.db.session import get_db
-from app.schemas.auth import (
-    LoginRequest,
-    SignupRequest,
-    SignupResponse,
-    TokenResponse,
-    UserPublic,
-    VerifyRequest,
+from app.api.deps import Db
+from app.core.rate_limit import account_attempt
+from app.core.text import normalize_phone
+from app.schemas.accounts import (
+    CodeSent,
+    ForgotIn,
+    ForgotOut,
+    LoginIn,
+    RefreshIn,
+    ResendIn,
+    ResetIn,
+    SignupIn,
+    Tokens,
+    VerifyIn,
 )
-from app.services import auth_service
+from app.services import accounts
 
-router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[Depends(auth_rate_limit)])
-
-
-def _client_ip(request: Request) -> str | None:
-    fwd = request.headers.get("x-forwarded-for")
-    candidate = (
-        fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else None)
-    )
-    if not candidate:
-        return None
-    try:
-        # Only persist genuine IPs into the INET column (weak anti-fraud signal).
-        ipaddress.ip_address(candidate)
-    except ValueError:
-        return None
-    return candidate
+router = APIRouter(prefix="/auth", tags=["accounts"])
 
 
-@router.post("/signup", response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
-def signup(
-    payload: SignupRequest, request: Request, db: Session = Depends(get_db)
-) -> SignupResponse:
-    user = auth_service.signup(db, payload, client_ip=_client_ip(request))
-    return SignupResponse.model_validate(user)
+def _same_account(identifier: str) -> str:
+    """One budget however the number is written."""
+    return normalize_phone(identifier) or identifier.strip().lower()
 
 
-@router.post("/verify", response_model=TokenResponse)
-def verify(payload: VerifyRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    token, user = auth_service.verify(db, payload)
-    return TokenResponse(access_token=token, user=UserPublic.model_validate(user))
+@router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=CodeSent)
+def signup(data: SignupIn, request: Request, db: Db) -> Any:
+    account_attempt(request, _same_account(data.phone))
+    return accounts.signup(db, data)
 
 
-@router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
-    token, user = auth_service.login(db, payload, client_ip=_client_ip(request))
-    return TokenResponse(access_token=token, user=UserPublic.model_validate(user))
+@router.post("/resend", response_model=CodeSent)
+def resend(data: ResendIn, request: Request, db: Db) -> Any:
+    account_attempt(request, data.user_id)
+    return accounts.resend(db, data.user_id)
+
+
+@router.post("/verify", response_model=Tokens)
+def verify(data: VerifyIn, request: Request, db: Db) -> Any:
+    account_attempt(request, data.user_id)
+    return accounts.verify(db, data.user_id, data.code)
+
+
+@router.post("/login", response_model=Tokens)
+def login(data: LoginIn, request: Request, db: Db) -> Any:
+    account_attempt(request, _same_account(data.identifier))
+    return accounts.login(db, data.identifier, data.password)
+
+
+@router.post("/refresh", response_model=Tokens)
+def refresh(data: RefreshIn, db: Db) -> Any:
+    return accounts.refresh(db, data.refresh_token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(data: RefreshIn, db: Db) -> None:
+    accounts.logout(db, data.refresh_token)
+
+
+@router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED, response_model=ForgotOut)
+def forgot(data: ForgotIn, request: Request, db: Db) -> Any:
+    account_attempt(request, _same_account(data.identifier))
+    return accounts.forgot(db, data.identifier)
+
+
+@router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
+def reset(data: ResetIn, request: Request, db: Db) -> None:
+    account_attempt(request, _same_account(data.identifier))
+    accounts.reset_password(db, data.identifier, data.code, data.new_password)

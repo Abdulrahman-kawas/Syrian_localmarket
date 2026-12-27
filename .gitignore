@@ -64,3 +64,6 @@ agent/
 .mypy_cache/
 backend/media_store/
 mobile/.expo/
+
+# Development secrets, made once per machine (python -m app.keys)
+.env.local-keys

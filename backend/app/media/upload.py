@@ -1,85 +1,120 @@
-"""Image upload processing: validate, strip EXIF/GPS, resize, thumbnail, store."""
+"""Turn a photo from a phone into three small, clean WebP files."""
 
 from __future__ import annotations
 
 import io
 import uuid
-from typing import Any
+from dataclasses import dataclass
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 from app.core.config import settings
-from app.core.errors import bad_request
-from app.media import storage
+from app.core.errors import AppError, invalid
+from app.core.logging import get_logger
+from app.providers.base import ProviderError
+from app.providers.storage import storage
 
-# Map Pillow formats to output content types.
-_FORMAT_CONTENT_TYPE = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
-_MAX_DIM = 1600
-_THUMB_DIM = 320
+logger = get_logger("app.media")
 
-
-def _guess_format(declared_content_type: str) -> str:
-    if declared_content_type == "image/png":
-        return "PNG"
-    if declared_content_type == "image/webp":
-        return "WEBP"
-    return "JPEG"
+# Longest side in pixels: full screen, card, list thumbnail.
+SIZES = (1280, 640, 240)
+_QUALITY = 80
+_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}
+_SRGB = ImageCms.createProfile("sRGB")
 
 
-def process_upload(raw: bytes, declared_content_type: str) -> tuple[str, str]:
-    """Validate and normalise an uploaded image; return (url, thumbnail_url).
+@dataclass(frozen=True)
+class StoredImage:
+    """Size of the largest version, and the average colour to show while it loads."""
 
-    Security controls (SECURITY.md §3):
-      * size limit enforced,
-      * real image validated via Pillow (magic bytes, not just declared type),
-      * EXIF/GPS metadata stripped by re-encoding from pixel data only,
-      * output re-encoded to a known-safe format.
+    width: int
+    height: int
+    color: str
+
+
+def file_name(media_id: uuid.UUID, size: int) -> str:
+    return f"{media_id.hex}_{size}.webp"
+
+
+def process_upload(raw: bytes, declared_content_type: str, media_id: uuid.UUID) -> StoredImage:
+    """Validate, clean, shrink and store one image.
+
+    Runs in a worker thread (see app.api.media). The pixel count is read from the header
+    and refused before anything is decoded, so a tiny file cannot unpack into gigabytes.
+    Only pixels are carried over: location, camera and every other metadata is dropped.
     """
-    if len(raw) == 0:
-        raise bad_request("Empty file")
     if len(raw) > settings.max_upload_size_bytes:
-        raise bad_request(
-            f"File exceeds {settings.max_upload_size_mb}MB limit",
-            {"max_mb": settings.max_upload_size_mb},
-        )
-    if declared_content_type not in settings.allowed_image_types_set:
-        raise bad_request("Unsupported image type")
+        raise AppError("FILE_TOO_LARGE", max_mb=settings.max_upload_size_mb)
+    if not raw or declared_content_type not in _FORMATS:
+        raise AppError("UNSUPPORTED_MEDIA", "Send a JPEG, PNG or WebP image")
 
+    versions = _shrink(_decode(raw))
     try:
-        img: Image.Image = Image.open(io.BytesIO(raw))
-        img.verify()  # verify magic bytes / integrity
-        img = Image.open(io.BytesIO(raw))  # reopen: verify() leaves it unusable
-    except (UnidentifiedImageError, OSError) as exc:
-        raise bad_request("File is not a valid image") from exc
-
-    # Honour EXIF orientation, then drop ALL metadata by copying pixel data.
-    img = ImageOps.exif_transpose(img)
-    if img.mode not in ("RGB", "RGBA"):
-        img = img.convert("RGB")
-    clean = Image.new(img.mode, img.size)
-    clean.putdata(list(img.getdata()))
-
-    out_format = _guess_format(declared_content_type)
-    content_type = _FORMAT_CONTENT_TYPE[out_format]
-    ext = content_type.split("/")[1]
-    key = uuid.uuid4().hex
-
-    main_bytes = _encode(clean, out_format, _MAX_DIM)
-    thumb_bytes = _encode(clean, out_format, _THUMB_DIM)
-
-    url = storage.save_bytes(main_bytes, f"{key}.{ext}", content_type)
-    thumb_url = storage.save_bytes(thumb_bytes, f"{key}_thumb.{ext}", content_type)
-    return url, thumb_url
+        for size, image in versions.items():
+            storage().save(_encode(image), file_name(media_id, size), "image/webp")
+    except ProviderError as exc:
+        logger.error("image_store_failed", exc_info=exc)
+        raise AppError("SERVICE_UNAVAILABLE", "Images cannot be stored right now") from exc
+    largest = versions[SIZES[0]]
+    red, green, blue = versions[SIZES[-1]].resize((1, 1), Image.Resampling.BOX).tobytes()
+    return StoredImage(largest.width, largest.height, f"#{red:02x}{green:02x}{blue:02x}")
 
 
-def _encode(img: Image.Image, out_format: str, max_dim: int) -> bytes:
-    work = img.copy()
-    work.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
-    if out_format == "JPEG" and work.mode == "RGBA":
-        work = work.convert("RGB")
-    buf = io.BytesIO()
-    save_kwargs: dict[str, Any] = {"format": out_format}
-    if out_format in ("JPEG", "WEBP"):
-        save_kwargs["quality"] = 85
-    work.save(buf, **save_kwargs)  # no exif passed => metadata stripped
-    return buf.getvalue()
+def _decode(raw: bytes) -> Image.Image:
+    """Decode to upright sRGB pixels, no larger than needed."""
+    try:
+        image: Image.Image = Image.open(io.BytesIO(raw), formats=list(_FORMATS.values()))
+        megapixels = image.width * image.height / 1_000_000
+        if megapixels > settings.max_image_megapixels:
+            raise invalid("file", f"more than {settings.max_image_megapixels} megapixels")
+        # JPEG only: decode straight to 1/2, 1/4 or 1/8 while staying above the target.
+        image.draft("RGB", (SIZES[0], SIZES[0]))
+        image.load()
+        profile = image.info.get("icc_profile")
+        upright = ImageOps.exif_transpose(image)
+        return _to_rgb(upright, profile)
+    except (
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+        OSError,
+        ValueError,
+        SyntaxError,
+        EOFError,
+    ) as exc:
+        raise AppError("UNSUPPORTED_MEDIA", "The file is not a readable image") from exc
+
+
+def _to_rgb(image: Image.Image, profile: bytes | None) -> Image.Image:
+    if image.has_transparency_data:
+        image = image.convert("RGBA")
+        page = Image.new("RGB", image.size, "white")
+        page.paste(image, mask=image.getchannel("A"))
+        image = page
+    if profile:
+        # iPhones save Display P3; without this, colours look dull on other screens.
+        try:
+            source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+            converted = ImageCms.profileToProfile(image, source, _SRGB, outputMode="RGB")
+            if converted is not None:
+                return converted
+        except (ImageCms.PyCMSError, OSError, ValueError):
+            logger.info("image_profile_ignored")
+    return image.convert("RGB")
+
+
+def _shrink(image: Image.Image) -> dict[int, Image.Image]:
+    """Each version is made from the one above it. Small images are never enlarged."""
+    versions: dict[int, Image.Image] = {}
+    for size in SIZES:
+        image = image.copy()
+        image.thumbnail((size, size), Image.Resampling.LANCZOS, reducing_gap=2.0)
+        versions[size] = image
+    return versions
+
+
+def _encode(image: Image.Image) -> bytes:
+    # Rebuilt from pixels alone, so no metadata can ride along in `info`.
+    clean = Image.frombytes("RGB", image.size, image.tobytes())
+    buffer = io.BytesIO()
+    clean.save(buffer, "WEBP", quality=_QUALITY, method=4)
+    return buffer.getvalue()

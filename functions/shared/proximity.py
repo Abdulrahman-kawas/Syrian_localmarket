@@ -52,10 +52,12 @@ def deals_near(db: Session, lat: float, lng: float, radius_km: float) -> list[Pr
     return list(db.scalars(stmt).unique().all())
 
 
-def tokens_near(db: Session, lat: float, lng: float, radius_km: float) -> list[str]:
-    """Push tokens of *consumers* whose last-known location is within radius."""
+def devices_near(
+    db: Session, lat: float, lng: float, radius_km: float
+) -> list[DeviceRegistration]:
+    """Devices of *consumers* whose last-known location is within radius."""
     stmt = (
-        select(DeviceRegistration.token)
+        select(DeviceRegistration)
         .join(User, User.id == DeviceRegistration.user_id)
         .where(
             User.role == UserRole.consumer,
@@ -64,6 +66,11 @@ def tokens_near(db: Session, lat: float, lng: float, radius_km: float) -> list[s
         )
     )
     return list(db.scalars(stmt).all())
+
+
+def tokens_near(db: Session, lat: float, lng: float, radius_km: float) -> list[str]:
+    """Push tokens of the devices ``devices_near`` finds."""
+    return [device.token for device in devices_near(db, lat, lng, radius_km)]
 
 
 def run_proximity(db: Session, window_minutes: int = 15) -> dict[str, int]:
@@ -82,14 +89,16 @@ def run_proximity(db: Session, window_minutes: int = 15) -> dict[str, int]:
         if coords is None:
             continue
         lat, lng = coords
-        tokens = tokens_near(db, lat, lng, radius)
-        if not tokens:
+        devices = devices_near(db, lat, lng, radius)
+        if not devices:
             continue
-        targeted_users += len(tokens)
+        targeted_users += len(devices)
+        # Read before sending: forgetting dead tokens commits and expires these rows.
+        product_id, count = str(product.id), len(devices)
         shop = seller.shop_name if seller else "A nearby shop"
         title = "New deal near you"
         body = f"{shop}: {product.title} at a discount"
-        notification_service._dispatch(tokens, title, body, {"product_id": str(product.id)})
-        notified += len(tokens)
+        notification_service.send_to_devices(db, devices, title, body, {"product_id": product_id})
+        notified += count
 
     return {"deals": len(deals), "notifications": notified, "targeted": targeted_users}

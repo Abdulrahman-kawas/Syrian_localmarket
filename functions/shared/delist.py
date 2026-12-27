@@ -8,13 +8,14 @@ from datetime import date
 from sqlalchemy import and_, update
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models.enums import ExpiryClass, ProductStatus
 from app.models.product import Product
 
 
 def run_auto_delist(db: Session, today: date | None = None) -> dict[str, int]:
     """Reconcile product statuses. Returns counts of what changed."""
-    today = today or date.today()
+    today = today or clock.today()
 
     expired = db.execute(
         update(Product)

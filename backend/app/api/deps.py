@@ -1,78 +1,75 @@
-"""Shared FastAPI dependencies: authentication and role/authorization guards."""
+"""Who is calling, and the database session of the request."""
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from typing import Annotated
 
-from fastapi import Depends, Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, Header, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.errors import forbidden, unauthorized
-from app.core.security import decode_access_token
+from app.core.errors import AppError
+from app.core.security import read_access_token
 from app.db.session import get_db
-from app.models.enums import UserRole, VerificationStatus
-from app.models.seller import Seller
-from app.models.user import User
+from app.models import AuthSession, User
 
-# auto_error=False so we can raise our own structured 401 envelope.
-_bearer = HTTPBearer(auto_error=False)
+Db = Annotated[Session, Depends(get_db)]
 
 
-def get_current_user(
-    request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    db: Session = Depends(get_db),
-) -> User:
-    """Resolve and validate the caller's JWT into a User row."""
-    if credentials is None or not credentials.credentials:
-        raise unauthorized()
-    claims = decode_access_token(credentials.credentials)
-    if not claims or "sub" not in claims:
-        raise unauthorized("Invalid or expired token")
-    try:
-        user_id = uuid.UUID(str(claims["sub"]))
-    except ValueError as exc:
-        raise unauthorized("Invalid token subject") from exc
+def optional_user(request: Request, db: Db) -> User | None:
+    """The signed-in person, or None for a visitor. A bad token is always an error."""
+    header = request.headers.get("authorization")
+    if not header:
+        return None
+    scheme, _, token = header.partition(" ")
+    claims = read_access_token(token.strip()) if scheme.lower() == "bearer" else None
+    if claims is None:
+        raise AppError("UNAUTHORIZED")
+    row = db.execute(
+        select(User, AuthSession.revoked_at)
+        .join(AuthSession, AuthSession.user_id == User.id)
+        .where(User.id == claims.user_id, AuthSession.id == claims.session_id)
+    ).first()
+    if row is None or row.revoked_at or row.User.deleted_at:
+        raise AppError("UNAUTHORIZED")
+    user: User = row.User
+    if user.suspended_at:
+        raise AppError("ACCOUNT_SUSPENDED")
+    return user
 
-    user = db.get(User, user_id)
+
+def current_user(user: Annotated[User | None, Depends(optional_user)]) -> User:
     if user is None:
-        raise unauthorized("User not found")
-    if user.is_suspended:
-        raise forbidden("Account suspended")
+        raise AppError("UNAUTHORIZED")
     return user
 
 
-def get_verified_user(user: User = Depends(get_current_user)) -> User:
-    """Require an account that has completed verification."""
-    if user.verification_status != VerificationStatus.verified:
-        raise forbidden("Account not verified")
+def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
+    if user.role != "admin":
+        raise AppError("FORBIDDEN")
     return user
 
 
-def require_role(*roles: UserRole) -> Callable[[User], User]:
-    """Dependency factory enforcing that the caller has one of ``roles``."""
-
-    def _dep(user: User = Depends(get_verified_user)) -> User:
-        if user.role not in roles:
-            raise forbidden("Insufficient permissions")
-        return user
-
-    return _dep
+Viewer = Annotated[User | None, Depends(optional_user)]
+Caller = Annotated[User, Depends(current_user)]
+Admin = Annotated[User, Depends(admin_user)]
 
 
-def get_current_seller(
-    user: User = Depends(get_verified_user),
-    db: Session = Depends(get_db),
-) -> Seller:
-    """Require a seller account that has completed onboarding."""
-    if user.role != UserRole.seller:
-        raise forbidden("Seller account required")
-    seller = db.query(Seller).filter(Seller.user_id == user.id).one_or_none()
-    if seller is None:
-        raise forbidden("Complete seller onboarding first")
-    return seller
+def idempotency_key(idempotency_key: Annotated[str | None, Header()] = None) -> uuid.UUID:
+    try:
+        return uuid.UUID(idempotency_key or "")
+    except ValueError:
+        raise AppError("BAD_REQUEST", "Idempotency-Key must be a UUID") from None
 
 
-require_admin = require_role(UserRole.admin)
+def device_id(x_device_id: Annotated[str | None, Header()] = None) -> uuid.UUID | None:
+    """A random number per install. Anything unreadable is simply not recorded."""
+    try:
+        return uuid.UUID(x_device_id) if x_device_id else None
+    except ValueError:
+        return None
+
+
+IdempotencyKey = Annotated[uuid.UUID, Depends(idempotency_key)]
+DeviceId = Annotated[uuid.UUID | None, Depends(device_id)]

@@ -1,113 +1,336 @@
-"""Application configuration loaded from environment / Key Vault."""
+"""Application configuration, read from the environment (or a local ``.env``).
 
-from functools import lru_cache
+Every key is documented in ``.env.example``; ``tests/test_config.py`` keeps the two in
+step. In staging and production the process refuses to start while any setting is
+missing, a development or test value, or dangerously open, and says which ones. It names
+keys only and never prints a value.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from functools import cached_property, lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+from app.core.local_keys import load_or_create
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+# Tests must not depend on whatever happens to be in somebody's .env.
+_ENV_FILES = () if os.environ.get("APP_ENV") == "test" else (_REPO_ROOT / ".env", ".env")
+
+_DEV_DATABASE_URL = "postgresql+psycopg2://localmarket:localmarket@localhost:5432/localmarket"
+_WEAK_DB_PASSWORDS = frozenset({"", "localmarket", "postgres", "password", "admin", "changeme"})
+_LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]", "0.0.0.0", "10.0.2.2")
+_HEX_KEY = re.compile(r"^[0-9a-f]{64}$")
+# Printed in docs/CONTRACT.md section 9, so known to the whole world.
+_PUBLIC_KEYS = frozenset(
+    {
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+        "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100",
+        "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+    }
+)
+_ENV_ALIASES = {"dev": "development", "stage": "staging", "prod": "production"}
+
+# Adapters that ship in this version; every other name in .env.example is a reserved place.
+_ADAPTERS = {
+    "map": ("openfreemap", "selfhosted", "maptiler", "none"),
+    "storage": ("local", "s3", "azure"),
+    "email": ("none", "smtp", "acs"),
+    "whatsapp": ("none", "acs"),
+    "push": ("none", "expo", "azure_nh"),
+    "ai": ("none",),
+    "geocoder": ("builtin",),
+    "routing": ("none",),
+}
+_ADAPTER_KEYS: dict[tuple[str, str], tuple[str, ...]] = {
+    ("map", "selfhosted"): ("map_tilejson_url", "map_glyphs_url"),
+    ("map", "maptiler"): ("maptiler_api_key",),
+    ("storage", "s3"): (
+        "s3_endpoint",
+        "s3_bucket",
+        "s3_access_key",
+        "s3_secret_key",
+        "media_public_base_url",
+    ),
+    ("storage", "azure"): ("azure_storage_connection_string",),
+    ("email", "smtp"): ("smtp_host", "email_from"),
+    ("email", "acs"): ("acs_connection_string", "email_from"),
+    ("whatsapp", "acs"): ("acs_connection_string", "acs_whatsapp_channel_id"),
+    ("push", "azure_nh"): (
+        "azure_notification_hubs_connection_string",
+        "azure_notification_hubs_hub_name",
+    ),
+}
+
+StrList = Annotated[list[str], NoDecode]
+
+
+class ConfigurationError(RuntimeError):
+    """The environment is not safe to run with."""
+
+
+def _secret(default: str = "") -> str:
+    """A string field that never appears in ``repr(settings)``."""
+    field: str = Field(default=default, repr=False)
+    return field
 
 
 class Settings(BaseSettings):
-    """Central settings object. Secrets come from env or Azure Key Vault."""
+    """Central settings object."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_ENV_FILES,
         env_file_encoding="utf-8",
+        env_ignore_empty=True,  # `KEY=` in .env means "not set"
         extra="ignore",
         case_sensitive=False,
+        hide_input_in_errors=True,
     )
 
-    # Application
-    app_env: str = "development"
-    app_debug: bool = True
-    app_secret_key: str = "change-me-in-production"
+    # --- Application ---------------------------------------------------------
+    app_env: Literal["development", "test", "staging", "production"] = "development"
+    app_debug: bool = False
+    app_name_ar: str = "فرصة"
+    app_name_en: str = "Forsa"
+    min_app_version: str = "1.0.0"
     api_prefix: str = "/api/v1"
-
-    # Database
-    database_url: str = "postgresql+psycopg2://localmarket:localmarket@localhost:5432/localmarket"
-
-    # Auth / JWT
-    jwt_secret_key: str = "change-me-in-production"
-    jwt_algorithm: str = "HS256"
-    jwt_expiration_minutes: int = 60
-
-    # Rate limiting
-    rate_limit_enabled: bool = True
-    rate_limit_requests: int = 100
-    rate_limit_window_seconds: int = 60
-    auth_rate_limit_requests: int = 10
-    auth_rate_limit_window_seconds: int = 60
-
-    # File uploads
-    max_upload_size_mb: int = 10
-    allowed_image_types: str = "image/jpeg,image/png,image/webp"
-    # Local media dir used when Azure Blob is not configured (relative to CWD).
-    local_media_root: str = "media_store"
-
-    # Azure Storage / CDN
-    azure_storage_connection_string: str = ""
-    azure_storage_account_name: str = ""
-    azure_storage_container: str = "media"
-    azure_cdn_endpoint: str = ""
-
-    # Azure Communication Services (email + WhatsApp advanced messaging)
-    acs_connection_string: str = ""
-    acs_sender_email: str = "noreply@localmarket.app"
-    acs_whatsapp_channel_id: str = ""
-
-    # Azure Notification Hubs
-    azure_notification_hubs_connection_string: str = ""
-    azure_notification_hubs_hub_name: str = ""
-
-    # Azure SignalR
-    azure_signalr_connection_string: str = ""
-    azure_signalr_hub_name: str = "chat"
-
-    # Google Maps (server-side only)
-    google_maps_api_key: str = ""
-
-    # Monitoring
-    applicationinsights_connection_string: str = ""
-
-    # CORS
-    cors_origins: list[str] = Field(
+    allowed_hosts: StrList = Field(default_factory=lambda: ["*"])
+    cors_origins: StrList = Field(
         default_factory=lambda: [
-            "http://localhost:3000",
-            "http://localhost:19006",
             "http://localhost:5173",
+            "http://localhost:8081",
+            "http://localhost:19006",
         ]
     )
+    # How many of OUR proxies sit in front of the API. None: 1 when deployed, else 0.
+    trusted_proxy_hops: int | None = Field(default=None, ge=0, le=5)
+    supported_countries: StrList = Field(default_factory=lambda: ["SY"])
 
-    # Proximity notifications
-    proximity_radius_km: float = 5.0
+    # --- Database ------------------------------------------------------------
+    database_url: str = _secret(_DEV_DATABASE_URL)
+    migration_database_url: str = _secret()
+    db_pool_size: int = Field(default=10, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_statement_timeout_ms: int = Field(default=15_000, ge=0)
+    db_pgbouncer: bool = False
+    redis_url: str = _secret()
 
-    @field_validator("cors_origins", mode="before")
+    # --- Secrets (python -m app.keys) ----------------------------------------
+    jwt_secret_key: str = _secret()
+    proof_pepper: str = _secret()
+    qr_signing_key: str = _secret()
+    qr_signing_kid: int = Field(default=1, ge=1, le=255)
+    local_keys_file: str = str(_REPO_ROOT / ".env.local-keys")
+
+    # --- Rules an operator may tune ------------------------------------------
+    free_cooldown_hours: float = Field(default=20, ge=0)
+    free_cooldown_waiver_minutes: int = Field(default=30, ge=0)
+    # Days to keep phone and e-mail in finished custody records. None = keep.
+    custody_contact_days: int | None = Field(default=None, ge=1)
+    rate_limit_enabled: bool = True
+
+    # --- Images --------------------------------------------------------------
+    max_upload_size_mb: int = Field(default=10, ge=1)
+    max_image_megapixels: int = Field(default=24, ge=1)
+    image_workers: int = Field(default=2, ge=1)
+
+    # --- Storage -------------------------------------------------------------
+    storage_provider: str = "local"
+    media_public_base_url: str = ""
+    local_media_root: str = "media_store"
+    s3_endpoint: str = ""
+    s3_region: str = "auto"
+    s3_bucket: str = ""
+    s3_access_key: str = _secret()
+    s3_secret_key: str = _secret()
+    azure_storage_connection_string: str = _secret()
+    azure_storage_container: str = "media"
+
+    # --- Email ---------------------------------------------------------------
+    email_provider: str = "none"
+    email_from: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = _secret()
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    acs_connection_string: str = _secret()
+
+    # --- WhatsApp ------------------------------------------------------------
+    whatsapp_provider: str = "none"
+    acs_whatsapp_channel_id: str = ""
+
+    # --- Push ----------------------------------------------------------------
+    push_provider: str = "none"
+    expo_access_token: str = _secret()
+    azure_notification_hubs_connection_string: str = _secret()
+    azure_notification_hubs_hub_name: str = ""
+
+    # --- Map -----------------------------------------------------------------
+    map_provider: str = "openfreemap"
+    map_tilejson_url: str = ""
+    map_glyphs_url: str = ""
+    maptiler_api_key: str = _secret()
+
+    # --- Reserved for later versions -----------------------------------------
+    ai_provider: str = "none"
+    geocoder_provider: str = "builtin"
+    routing_provider: str = "none"
+
+    @field_validator("cors_origins", "allowed_hosts", "supported_countries", mode="before")
     @classmethod
-    def _split_cors(cls, value: object) -> object:
-        """Accept a comma-separated string as well as a JSON list from env."""
+    def _split_list(cls, value: object) -> object:
+        """Accept ``a,b`` as well as a JSON list."""
+        if not isinstance(value, str):
+            return value
+        text = value.strip()
+        if text.startswith("[") and text.endswith("]"):
+            text = text[1:-1]
+        return [item.strip().strip("\"'") for item in text.split(",") if item.strip().strip("\"'")]
+
+    @field_validator("app_env", mode="before")
+    @classmethod
+    def _canonical_env(cls, value: object) -> object:
         if isinstance(value, str):
-            stripped = value.strip()
-            if stripped.startswith("["):
-                return value  # let pydantic parse JSON
-            return [o.strip() for o in stripped.split(",") if o.strip()]
+            name = value.strip().lower()
+            return _ENV_ALIASES.get(name, name)
         return value
 
-    @property
-    def allowed_image_types_set(self) -> set[str]:
-        return {t.strip() for t in self.allowed_image_types.split(",") if t.strip()}
+    @field_validator("database_url", "migration_database_url")
+    @classmethod
+    def _explicit_driver(cls, value: str) -> str:
+        """Hosts hand out ``postgres://`` URLs; this project ships psycopg2 only."""
+        for scheme in ("postgres://", "postgresql://"):
+            if value.startswith(scheme):
+                return "postgresql+psycopg2://" + value.removeprefix(scheme)
+        return value
+
+    @cached_property
+    def proof_pepper_bytes(self) -> bytes:
+        return bytes.fromhex(self.proof_pepper)
+
+    @cached_property
+    def qr_signing_key_bytes(self) -> bytes:
+        return bytes.fromhex(self.qr_signing_key)
 
     @property
     def max_upload_size_bytes(self) -> int:
         return self.max_upload_size_mb * 1024 * 1024
 
     @property
+    def proxy_hops(self) -> int:
+        if self.trusted_proxy_hops is None:
+            return 1 if self.is_deployed else 0
+        return self.trusted_proxy_hops
+
+    @property
     def is_production(self) -> bool:
-        return self.app_env.lower() in {"production", "prod"}
+        return self.app_env == "production"
+
+    @property
+    def is_deployed(self) -> bool:
+        """Reachable by strangers, so the strict checks apply."""
+        return self.app_env in {"staging", "production"}
+
+    # --- Start-up checks -----------------------------------------------------
+    def provider_problems(self) -> list[str]:
+        """Unknown or planned adapters, and keys a chosen adapter lacks (any environment)."""
+        problems: list[str] = []
+        for capability, shipped in _ADAPTERS.items():
+            chosen = getattr(self, f"{capability}_provider")
+            name = f"{capability.upper()}_PROVIDER"
+            if chosen not in shipped:
+                problems.append(
+                    f"{name}={chosen!r} has no adapter in this version, use one of: "
+                    + ", ".join(shipped)
+                )
+            for key in _ADAPTER_KEYS.get((capability, chosen), ()):
+                if not getattr(self, key):
+                    problems.append(f"{key.upper()} is required by {name}={chosen}")
+        return problems
+
+    def key_problems(self) -> list[str]:
+        """Secrets that are missing or malformed (any environment)."""
+        problems = []
+        if len(self.jwt_secret_key) < 32:
+            problems.append("JWT_SECRET_KEY must have 32 or more characters")
+        for name in ("proof_pepper", "qr_signing_key"):
+            if not _HEX_KEY.match(getattr(self, name)):
+                problems.append(f"{name.upper()} must be 64 lower-case hexadecimal characters")
+        return problems
+
+    def deployment_problems(self) -> list[str]:
+        """Everything else that makes these settings unsafe for a public server."""
+        problems: list[str] = []
+        secrets = {
+            "JWT_SECRET_KEY": self.jwt_secret_key,
+            "PROOF_PEPPER": self.proof_pepper,
+            "QR_SIGNING_KEY": self.qr_signing_key,
+        }
+        problems += [
+            f"{name} is a public example value" for name, v in secrets.items() if v in _PUBLIC_KEYS
+        ]
+        if len(set(secrets.values())) != len(secrets):
+            problems.append("JWT_SECRET_KEY, PROOF_PEPPER and QR_SIGNING_KEY must all differ")
+        if self.app_debug:
+            problems.append("APP_DEBUG must be false")
+        if not self.allowed_hosts or any("*" in host for host in self.allowed_hosts):
+            problems.append("ALLOWED_HOSTS must list the exact host names of this API")
+        if not self.cors_origins or any(
+            "*" in origin or any(host in origin for host in _LOCAL_HOSTS)
+            for origin in self.cors_origins
+        ):
+            problems.append("CORS_ORIGINS must list real web origins, not '*' or localhost")
+        problems += self._database_problems()
+        if not self.rate_limit_enabled:
+            problems.append("RATE_LIMIT_ENABLED must be true")
+        if self.email_provider == "none" and self.whatsapp_provider == "none":
+            problems.append("EMAIL_PROVIDER or WHATSAPP_PROVIDER is needed to verify accounts")
+        return problems
+
+    def _database_problems(self) -> list[str]:
+        try:
+            url = make_url(self.database_url)
+        except ArgumentError:
+            return ["DATABASE_URL is not a valid database URL"]
+        if (url.password or "").lower() in _WEAK_DB_PASSWORDS:
+            return ["DATABASE_URL is missing or uses a well-known default password"]
+        return []
+
+
+def check_settings(candidate: Settings) -> Settings:
+    """Return the settings, or refuse to run with them."""
+    if candidate.app_env == "development":
+        local = None
+        for name in ("jwt_secret_key", "proof_pepper", "qr_signing_key"):
+            if not getattr(candidate, name):
+                local = local or load_or_create(Path(candidate.local_keys_file))
+                setattr(candidate, name, local.get(name.upper(), ""))
+    problems = candidate.key_problems() + candidate.provider_problems()
+    if candidate.is_deployed:
+        problems += candidate.deployment_problems()
+    if problems:
+        listing = "\n".join(f"  - {problem}" for problem in problems)
+        raise ConfigurationError(
+            f"Refusing to start in '{candidate.app_env}':\n{listing}\n"
+            "See .env.example. `python -m app.keys` prints fresh secrets."
+        )
+    return candidate
 
 
 @lru_cache
 def get_settings() -> Settings:
     """Cached settings singleton."""
-    return Settings()
+    return check_settings(Settings())
 
 
 settings = get_settings()

@@ -21,9 +21,14 @@ RUN pip install --no-cache-dir -e ".[dev]"
 RUN mkdir -p /app/media_store
 ENV LOCAL_MEDIA_ROOT=/app/media_store
 
+# Strict by default: without real secrets this image refuses to start. Local
+# development opts out explicitly with APP_ENV=development (see docker-compose.yml).
+ENV APP_ENV=production
+
 RUN chmod +x docker-entrypoint.sh
 
 EXPOSE 8000
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# --no-proxy-headers: the app reads X-Forwarded-For itself (TRUSTED_PROXY_HOPS).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]

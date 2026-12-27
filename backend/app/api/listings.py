@@ -1,110 +1,89 @@
-"""Product listing router: CRUD, filtering, stock editing."""
+"""Section 6: offers."""
 
 from __future__ import annotations
 
 import uuid
-from decimal import Decimal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Body, Query, status
 
-from app.api.deps import get_current_seller
-from app.db.session import get_db
-from app.models.enums import ProductType, SellerType
-from app.models.seller import Seller
-from app.schemas.common import Page
-from app.schemas.product import (
-    ProductCreate,
-    ProductOut,
-    ProductUpdate,
-    QuantityUpdate,
+from app.api.deps import Caller, Db, IdempotencyKey, Viewer
+from app.core.errors import invalid
+from app.core.pages import Cursor, Limit, Page
+from app.core.rate_limit import spend
+from app.schemas.catalog import (
+    ListingInput,
+    ListingOut,
+    ListingPatch,
+    ListingReportIn,
+    OwnerCard,
+    StockIn,
 )
-from app.services import listing_service
-from app.services.search_service import ProductFilters, search_products
+from app.schemas.common import Created, Latitude, Longitude
+from app.services import listings
+from app.services.cards import Viewpoint
 
-router = APIRouter(prefix="/products", tags=["products"])
-
-
-@router.get("", response_model=Page[ProductOut])
-def list_products(
-    db: Session = Depends(get_db),
-    type: ProductType | None = None,
-    seller_type: SellerType | None = None,
-    category_id: uuid.UUID | None = None,
-    lat: float | None = Query(default=None, ge=-90, le=90),
-    lng: float | None = Query(default=None, ge=-180, le=180),
-    radius: float | None = Query(default=None, gt=0, le=100),
-    min_discount: float | None = Query(default=None, ge=0, le=100),
-    max_price: Decimal | None = Query(default=None, ge=0),
-    sort: str | None = None,
-    page: int = Query(default=1, ge=1),
-    per_page: int = Query(default=20, ge=1, le=100),
-) -> Page[ProductOut]:
-    filters = ProductFilters(
-        type=type,
-        seller_type=seller_type,
-        category_id=category_id,
-        lat=lat,
-        lng=lng,
-        radius=radius,
-        min_discount=min_discount,
-        max_price=max_price,
-        sort=sort,
-    )
-    rows, total = search_products(db, filters, page, per_page)
-    return Page[ProductOut](
-        items=[listing_service.to_out(p) for p in rows],
-        total=total,
-        page=page,
-        per_page=per_page,
-    )
+router = APIRouter(prefix="/listings", tags=["listings"])
 
 
-@router.post("", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
-def create_product(
-    payload: ProductCreate,
-    db: Session = Depends(get_db),
-    seller: Seller = Depends(get_current_seller),
-) -> ProductOut:
-    product = listing_service.create(db, seller, payload)
-    return listing_service.to_out(product, include_phone=True)
+def viewpoint(
+    lat: Annotated[Latitude | None, Query()] = None,
+    lng: Annotated[Longitude | None, Query()] = None,
+) -> Viewpoint | None:
+    if (lat is None) != (lng is None):
+        raise invalid("lng" if lng is None else "lat", "send both or neither")
+    return Viewpoint(lat, lng) if lat is not None and lng is not None else None
 
 
-@router.get("/{product_id}", response_model=ProductOut)
-def get_product(product_id: uuid.UUID, db: Session = Depends(get_db)) -> ProductOut:
-    product = listing_service.get_required(db, product_id)
-    return listing_service.to_out(product, include_phone=True)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=ListingOut)
+def post_listing(data: ListingInput, user: Caller, key: IdempotencyKey, db: Db) -> Any:
+    spend("listing", user.id)
+    return listings.create(db, user, data, key)
 
 
-@router.put("/{product_id}", response_model=ProductOut)
-def update_product(
-    product_id: uuid.UUID,
-    payload: ProductUpdate,
-    db: Session = Depends(get_db),
-    seller: Seller = Depends(get_current_seller),
-) -> ProductOut:
-    product = listing_service.get_required(db, product_id)
-    updated = listing_service.update(db, seller, product, payload)
-    return listing_service.to_out(updated, include_phone=True)
+@router.get("/mine", response_model=Page[OwnerCard])
+def get_mine(
+    user: Caller,
+    db: Db,
+    state: Literal["live", "past"] = "live",
+    provider_id: uuid.UUID | None = None,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+) -> Any:
+    return listings.mine(db, user, state, provider_id, limit, cursor)
 
 
-@router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_product(
-    product_id: uuid.UUID,
-    db: Session = Depends(get_db),
-    seller: Seller = Depends(get_current_seller),
+@router.get("/{listing_id}", response_model=ListingOut)
+def get_listing(
+    listing_id: uuid.UUID,
+    viewer: Viewer,
+    db: Db,
+    lat: Annotated[Latitude | None, Query()] = None,
+    lng: Annotated[Longitude | None, Query()] = None,
+) -> Any:
+    listing = listings.visible(db, listing_id, viewer)
+    return listings.detail(db, listing, viewer, viewpoint(lat, lng))
+
+
+@router.patch("/{listing_id}", response_model=ListingOut)
+def patch_listing(
+    listing_id: uuid.UUID, patch: Annotated[ListingPatch, Body()], user: Caller, db: Db
+) -> Any:
+    return listings.edit(db, listing_id, user, patch)
+
+
+@router.put("/{listing_id}/stock", response_model=ListingOut)
+def put_stock(listing_id: uuid.UUID, data: StockIn, user: Caller, db: Db) -> Any:
+    return listings.set_stock(db, listing_id, user, data.quantity_available)
+
+
+@router.delete("/{listing_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_listing(
+    listing_id: uuid.UUID, user: Caller, db: Db, cancel_claims: bool = False
 ) -> None:
-    product = listing_service.get_required(db, product_id)
-    listing_service.delete(db, seller, product)
+    listings.withdraw(db, listing_id, user, cancel_claims=cancel_claims)
 
 
-@router.put("/{product_id}/quantity", response_model=ProductOut)
-def update_quantity(
-    product_id: uuid.UUID,
-    payload: QuantityUpdate,
-    db: Session = Depends(get_db),
-    seller: Seller = Depends(get_current_seller),
-) -> ProductOut:
-    product = listing_service.get_required(db, product_id)
-    updated = listing_service.set_quantity(db, seller, product, payload.quantity)
-    return listing_service.to_out(updated, include_phone=True)
+@router.post("/{listing_id}/report", status_code=status.HTTP_201_CREATED, response_model=Created)
+def report_listing(listing_id: uuid.UUID, data: ListingReportIn, user: Caller, db: Db) -> Any:
+    return listings.report(db, listing_id, user, data.kind, data.note)

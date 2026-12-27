@@ -1,34 +1,51 @@
-"""ORM models. Importing this package registers every table on ``Base.metadata``."""
+"""Every table, so that importing this package registers all of them on ``Base``."""
 
 from app.db.base import Base
-from app.models.category import Category
-from app.models.chat import Conversation, Message
-from app.models.complaint import AdminAction, Complaint
-from app.models.delivery import DeliveryRequest
-from app.models.device import DeviceRegistration
-from app.models.product import PriceHistory, Product, ProductQR
-from app.models.review import Review
-from app.models.seller import Seller
-from app.models.subscription import Subscription
-from app.models.transaction import Transaction
-from app.models.user import Block, User
+from app.models.accounts import (
+    AccountCode,
+    AuditRow,
+    AuthSession,
+    Block,
+    Device,
+    Notice,
+    User,
+)
+from app.models.catalog import LegacyRow, Listing, Media, Provider, ProviderMember
+from app.models.claims import (
+    Claim,
+    CustodyEvent,
+    HandoverEventRow,
+    HandoverPresence,
+    PartySnapshot,
+    Report,
+)
+from app.models.messages import Conversation, ConversationRead, Message
+from app.models.platform import Job, RateHits, WorkerBeat
 
 __all__ = [
-    "AdminAction",
+    "AccountCode",
+    "AuditRow",
+    "AuthSession",
     "Base",
     "Block",
-    "Category",
-    "Complaint",
+    "Claim",
     "Conversation",
-    "DeliveryRequest",
-    "DeviceRegistration",
+    "ConversationRead",
+    "CustodyEvent",
+    "Device",
+    "HandoverEventRow",
+    "HandoverPresence",
+    "Job",
+    "LegacyRow",
+    "Listing",
+    "Media",
     "Message",
-    "PriceHistory",
-    "Product",
-    "ProductQR",
-    "Review",
-    "Seller",
-    "Subscription",
-    "Transaction",
+    "Notice",
+    "PartySnapshot",
+    "Provider",
+    "ProviderMember",
+    "RateHits",
+    "Report",
     "User",
+    "WorkerBeat",
 ]
