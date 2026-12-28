@@ -56,7 +56,8 @@ class AzureHubPush:
         if message.platform == "ios":
             fmt, payload = "apple", {"aps": {"alert": alert}, "data": message.data}
         else:
-            fmt, payload = "gcm", {"notification": alert, "data": message.data}
+            # Google switched the older "gcm" form off in 2024.
+            fmt, payload = "fcmV1", {"message": {"notification": alert, "data": message.data}}
         headers = {
             "Authorization": sas_token(self._uri, self._key_name, self._key),
             "Content-Type": "application/json;charset=utf-8",

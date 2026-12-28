@@ -51,6 +51,7 @@ class Provider(Base):
             postgresql_where=text("kind = 'individual'"),
         ),
         Index("ix_providers_owner_id", "owner_id"),
+        Index("ix_providers_name", text("ar_tokens(name::text)"), postgresql_using="gin"),
         one_of("kind", ProviderKind),
         one_of("governorate", GovernorateCode),
         CheckConstraint("(kind = 'individual') = (name IS NULL)", name="name"),
@@ -115,6 +116,13 @@ class Listing(Base):
         Index("ix_listings_geo", "geo", postgresql_using="gist", postgresql_where=_ACTIVE),
         Index(
             "ix_listings_geo_free", "geo", postgresql_using="gist", postgresql_where=_ACTIVE_FREE
+        ),
+        Index(
+            "ix_listings_governorate_geo",
+            "governorate",
+            "geo",
+            postgresql_using="gist",
+            postgresql_where=_ACTIVE,
         ),
         Index(
             "ix_listings_ending",

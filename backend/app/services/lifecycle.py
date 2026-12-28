@@ -210,7 +210,7 @@ def expire_overdue(db: Session, listing: Listing, *, keep: uuid.UUID | None = No
     refresh_status(listing)
     db.flush()
     for user_id in sorted(absent):
-        update_free_pause(db, user_id)
+        pause_free_claims(db, user_id)
 
 
 def _expire(db: Session, listing: Listing, claim: Claim, reason: str) -> None:
@@ -273,12 +273,21 @@ def no_shows(db: Session, user_id: uuid.UUID) -> int:
     )
 
 
-def update_free_pause(db: Session, user_id: uuid.UUID) -> None:
-    """Pause at the third no-show; lift the pause when one turns out to be a mistake."""
-    db.flush()
-    paused = no_shows(db, user_id) >= NO_SHOWS_THAT_PAUSE
-    until = clock.utcnow() + FREE_PAUSE if paused else None
+def _set_free_pause(db: Session, user_id: uuid.UUID, until: datetime | None) -> None:
     db.execute(update(User).where(User.id == user_id).values(free_paused_until=until))
+
+
+def pause_free_claims(db: Session, user_id: uuid.UUID) -> None:
+    """After a new no-show: the third one in 30 days starts a pause."""
+    if no_shows(db, user_id) >= NO_SHOWS_THAT_PAUSE:
+        _set_free_pause(db, user_id, clock.utcnow() + FREE_PAUSE)
+
+
+def lift_free_pause(db: Session, user_id: uuid.UUID) -> None:
+    """After a no-show turned out to be a mistake. Never makes a pause longer."""
+    db.flush()
+    if no_shows(db, user_id) < NO_SHOWS_THAT_PAUSE:
+        _set_free_pause(db, user_id, None)
 
 
 def note_address_harvest(db: Session, user_id: uuid.UUID) -> None:
@@ -318,7 +327,7 @@ def withdraw(db: Session, listing: Listing, actor: User, *, cancel_claims: bool)
 
 def freeze(db: Session, listing: Listing, actor: User, reason: str) -> None:
     """Stop food that may be unsafe: nobody can claim it and open claims end."""
-    if listing.status == "frozen":
+    if listing.status in ("frozen", "withdrawn"):  # withdrawn food is gone for good
         return
     listing.status = "frozen"
     cancel_live(db, listing, "safety_freeze", actor=actor)

@@ -23,6 +23,7 @@ from app.schemas.catalog import ListingFields, ListingInput
 from app.services import cards, claims, custody, lifecycle, media, providers
 
 MIN_DISCOUNT_PERCENT = 10
+MAX_IMAGES = 5
 _DAY = timedelta(hours=24)
 _BUSINESS_AHEAD = timedelta(days=7)
 _CLOCK_SLACK = timedelta(minutes=2)
@@ -162,7 +163,7 @@ def create(db: Session, user: User, data: ListingInput, key: uuid.UUID) -> dict[
             Provider, chosen, with_for_update={"key_share": True}, populate_existing=True
         )
     if provider.suspended_at:
-        raise AppError("ACCOUNT_SUSPENDED")
+        raise AppError("FORBIDDEN", "This business is suspended")
     _check_room(db, provider, now)
     listing = Listing(
         provider_id=provider.id,

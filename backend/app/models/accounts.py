@@ -25,6 +25,12 @@ class User(Base):
         Index(
             "uq_users_email", "email", unique=True, postgresql_where=text("verified_at IS NOT NULL")
         ),
+        Index(
+            "ix_users_name",
+            # As PostgreSQL spells it back, so that migrations can be compared.
+            text("ar_tokens((first_name::text || ' '::text) || last_name::text)"),
+            postgresql_using="gin",
+        ),
         one_of("role", UserRole),
         one_of("locale", Locale),
     )

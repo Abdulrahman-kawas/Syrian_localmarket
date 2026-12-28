@@ -22,5 +22,7 @@ def whatsapp() -> WhatsApp | None:
         return AcsWhatsApp(
             connection_string=settings.acs_connection_string,
             channel_id=settings.acs_whatsapp_channel_id,
+            template=settings.acs_whatsapp_template,
+            language=settings.acs_whatsapp_template_language,
         )
     return None

@@ -67,15 +67,28 @@ def tokens(text: str) -> set[str]:
     return {form for pair in _word_forms(text) for form in pair}
 
 
+# Different words for the same food, folded. Only the query knows them, so the list may
+# grow without rebuilding the index.
+_SAME_FOOD = (
+    ("رز", "ارز"),  # ruzz, aruzz: rice
+    ("بندوره", "طماطم"),  # tomatoes
+    ("بطاطا", "بطاطس"),  # potatoes
+    ("فروج", "دجاج"),  # chicken
+)
+_OTHER_NAMES = {word: group for group in _SAME_FOOD for word in group}
+
+
 def search_query(text: str, max_terms: int = 6) -> str | None:
     """A ``tsquery`` literal that prefix-matches every word, or None if none is left.
 
     Each word matches with or without its article, so "the bread" finds "bread", and
-    "alban" typed without its hamza still finds dairy.
+    "alban" typed without its hamza still finds dairy. Other names of a food match too.
     """
     terms: list[str] = []
     for word, bare in _word_forms(text)[:max_terms]:
-        forms = [word] if bare == word else [word, bare]
+        forms = list(
+            dict.fromkeys((word, bare, *_OTHER_NAMES.get(word, ()), *_OTHER_NAMES.get(bare, ())))
+        )
         # Words contain only WORD_CLASS characters, so quoting cannot be escaped.
         alternatives = " | ".join(f"'{form}':*" for form in forms)
         terms.append(f"({alternatives})" if len(forms) > 1 else alternatives)

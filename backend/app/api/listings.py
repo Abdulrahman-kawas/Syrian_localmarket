@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Query, status
+from fastapi import APIRouter, Body, Depends, Query, status
 
 from app.api.deps import Caller, Db, IdempotencyKey, Viewer
 from app.core.errors import invalid
 from app.core.pages import Cursor, Limit, Page
 from app.core.rate_limit import spend
+from app.core.types import MoneyIn
+from app.reference import CategorySlug, GovernorateCode, OfferType, ProviderKind
 from app.schemas.catalog import (
+    Feed,
     ListingInput,
     ListingOut,
     ListingPatch,
@@ -20,7 +24,8 @@ from app.schemas.catalog import (
     StockIn,
 )
 from app.schemas.common import Created, Latitude, Longitude
-from app.services import listings
+from app.services import feed, listings
+from app.services.blocks import hidden_from
 from app.services.cards import Viewpoint
 
 router = APIRouter(prefix="/listings", tags=["listings"])
@@ -41,6 +46,53 @@ def post_listing(data: ListingInput, user: Caller, key: IdempotencyKey, db: Db) 
     return listings.create(db, user, data, key)
 
 
+def _ids(ids: Annotated[str | None, Query(max_length=2000)] = None) -> list[uuid.UUID] | None:
+    if ids is None:
+        return None
+    try:
+        parsed = [uuid.UUID(part.strip()) for part in ids.split(",") if part.strip()]
+    except ValueError:
+        raise invalid("ids", "a comma separated list of ids") from None
+    if len(parsed) > 50:
+        raise invalid("ids", "at most 50")
+    return parsed
+
+
+@router.get("", response_model=Feed)
+def get_listings(
+    viewer: Viewer,
+    db: Db,
+    here: Annotated[Viewpoint | None, Depends(viewpoint)],
+    ids: Annotated[list[uuid.UUID] | None, Depends(_ids)],
+    radius_km: Annotated[float, Query(ge=0.5, le=100)] = 10,
+    governorate: GovernorateCode | None = None,
+    q: Annotated[str | None, Query(min_length=2, max_length=80)] = None,
+    offer_type: OfferType | None = None,
+    category: CategorySlug | None = None,
+    provider_kind: ProviderKind | None = None,
+    provider_id: uuid.UUID | None = None,
+    max_price: Annotated[MoneyIn | None, Query()] = None,
+    sort: Literal["nearest", "ending_soon", "newest", "discount"] | None = None,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+) -> Any:
+    if here:
+        here = replace(here, radius_km=radius_km)
+    if ids is not None:
+        return feed.by_ids(db, viewer, ids, here)
+    filters = feed.Filters(
+        q=q,
+        offer_type=offer_type,
+        category=category,
+        provider_kind=provider_kind,
+        provider_id=provider_id,
+        governorate=governorate,
+        max_price=max_price,
+        hidden=hidden_from(db, viewer),
+    )
+    return feed.search(db, filters, sort, here, limit, cursor)
+
+
 @router.get("/mine", response_model=Page[OwnerCard])
 def get_mine(
     user: Caller,
@@ -58,11 +110,10 @@ def get_listing(
     listing_id: uuid.UUID,
     viewer: Viewer,
     db: Db,
-    lat: Annotated[Latitude | None, Query()] = None,
-    lng: Annotated[Longitude | None, Query()] = None,
+    here: Annotated[Viewpoint | None, Depends(viewpoint)],
 ) -> Any:
     listing = listings.visible(db, listing_id, viewer)
-    return listings.detail(db, listing, viewer, viewpoint(lat, lng))
+    return listings.detail(db, listing, viewer, here)
 
 
 @router.patch("/{listing_id}", response_model=ListingOut)

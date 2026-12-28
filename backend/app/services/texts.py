@@ -1,0 +1,122 @@
+"""Words the server itself sends to people: codes and push notifications."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.core.config import settings
+
+# notice type -> language -> (title, body). ``{title}`` is the offer, ``{name}`` a first name.
+_PUSH: dict[str, dict[str, tuple[str, str]]] = {
+    "claim_new": {
+        "ar": ("حجز جديد", "{name} حجز: {title}"),
+        "en": ("New claim", "{name} claimed: {title}"),
+    },
+    "claim_awaiting": {
+        "ar": ("في حدا ناطر جوابك", "{name} بدو: {title}. اقبل أو اعتذر."),
+        "en": ("Someone is waiting for you", "{name} would like: {title}. Accept or decline."),
+    },
+    "claim_accepted": {
+        "ar": ("انقبل طلبك", "{title}: العنوان صار عندك بالتطبيق."),
+        "en": ("Your request was accepted", "{title}: the address is now in the app."),
+    },
+    "claim_declined": {
+        "ar": ("ما زبطت هالمرة", "{title}: صاحبها اعتذر. في غيرها قريب منك."),
+        "en": ("Not this time", "{title}: the giver declined. There is more near you."),
+    },
+    "claim_lapsed": {
+        "ar": ("ما إجا جواب", "{title}: ما حدا رد بالوقت. فيك تطلب غيرها."),
+        "en": ("No answer came", "{title}: nobody answered in time. You can ask for another."),
+    },
+    "claim_cancelled": {
+        "ar": ("انلغى الحجز", "{title}"),
+        "en": ("Claim cancelled", "{title}"),
+    },
+    "claim_expired": {
+        "ar": ("خلص وقت الحجز", "{title}: ما صار التسليم بالوقت."),
+        "en": ("The claim ran out", "{title}: it was not picked up in time."),
+    },
+    "handover_done": {
+        "ar": ("تم التسليم", "{title}. صحتين وهنا."),
+        "en": ("Handed over", "{title}. Enjoy your meal."),
+    },
+    "attest_needs_confirm": {
+        "ar": ("أكّد لو سمحت", "{title}: الطرف التاني قال إنو صار التسليم. صح؟"),
+        "en": ("Please confirm", "{title}: the other side says it was handed over. Is that right?"),
+    },
+    "handover_disputed": {
+        "ar": ("في خلاف على تسليم", "{title}: الطرف التاني قال إنو ما صار."),
+        "en": ("A handover is disputed", "{title}: the other side says it did not happen."),
+    },
+    "giver_absent": {
+        "ar": ("إجا حدا وما لقاك", "{title}: انلغى الحجز ووقفنا العرض."),
+        "en": ("Someone came and you were not there", "{title}: the claim has ended."),
+    },
+    "listing_paused": {
+        "ar": ("وقفنا عرضك مؤقتاً", "{title}: ما رديت على طلبين. رجّعه لما تكون موجود."),
+        "en": (
+            "Your offer is paused",
+            "{title}: two requests went unanswered. Resume when you are back.",
+        ),
+    },
+    "listing_frozen": {
+        "ar": ("تجمّد عرضك", "{title}: في بلاغ عم نتأكد منه."),
+        "en": ("Your offer is frozen", "{title}: we are checking a report."),
+    },
+    # Neutral on purpose: no name of a business and no cause (contract section 7).
+    "food_hold": {
+        "ar": ("استنى شوي", "في بلاغ عم نتأكد منه على غرض أخدته. لا تاكل منه لحد ما نخبرك."),
+        "en": (
+            "Please wait",
+            "We are checking a report about something you collected. Do not eat it until we "
+            "tell you.",
+        ),
+    },
+    "food_warning": {
+        "ar": ("لا تاكل منه", "{title}: لا تاكل منه. التفاصيل بالتطبيق."),
+        "en": ("Do not eat it", "{title}: please do not eat it. Details are in the app."),
+    },
+    "food_clear": {
+        "ar": ("كلشي تمام", "{title}: تأكدنا، فيك تاكل منه."),
+        "en": ("All clear", "{title}: we checked, it is fine to eat."),
+    },
+    "phone_moved": {
+        "ar": ("رقمك صار لحساب تاني", "حدا أثبت إنو الرقم إلو. ضيف رقم جديد من حسابك."),
+        "en": ("Your number moved", "Someone proved that the number is theirs."),
+    },
+    "message_new": {
+        "ar": ("رسالة جديدة", "{name}: عن {title}"),
+        "en": ("New message", "{name}: about {title}"),
+    },
+}
+
+
+class _Blank(dict[str, Any]):
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
+def push(kind: str, locale: str, data: dict[str, Any]) -> tuple[str, str]:
+    title, body = _PUSH[kind]["en" if locale == "en" else "ar"]
+    if note := data.get(f"note_{locale}"):
+        body = str(note)
+    return title, body.format_map(_Blank(data))
+
+
+def code_email(locale: str, purpose: str, code: str) -> tuple[str, str]:
+    """Subject and text. The code is on a line of its own, easy to copy in both scripts."""
+    if locale == "en":
+        why = "Your sign-up code" if purpose == "verify" else "Your code for a new password"
+        return (
+            f"{why}: {code}",
+            f"{why} for {settings.app_name_en}:\n\n{code}\n\n"
+            "It works for 10 minutes. We never ask for it by phone or message.\n"
+            "If this was not you, ignore this e-mail.\n",
+        )
+    why = "رمز التسجيل" if purpose == "verify" else "رمز كلمة السر الجديدة"
+    return (
+        f"{why}: {code}",
+        f"{why} بتطبيق {settings.app_name_ar}:\n\n{code}\n\n"
+        "بيشتغل 10 دقايق. ما منطلبه منك أبداً بالتلفون أو برسالة.\n"
+        "إذا مو إنت طلبته، تجاهل هالإيميل.\n",
+    )

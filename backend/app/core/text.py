@@ -6,6 +6,8 @@ import re
 
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 _E164 = re.compile(r"^\+[1-9]\d{7,14}$")
+# Area codes 11 to 53, then six or seven digits.
+_SYRIAN_LANDLINE = re.compile(r"^(?:(?:\+|00)?963|0)([1-5]\d{7,8})$")
 _SYRIAN_MOBILE = re.compile(r"^\+9639\d{8}$")
 
 
@@ -14,13 +16,23 @@ def ascii_digits(text: str) -> str:
     return text.translate(_DIGITS)
 
 
+def _compact(text: str) -> str:
+    return re.sub(r"[\s().\-\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", ascii_digits(text))
+
+
+def normalize_landline(text: str) -> str | None:
+    """E.164 form of a Syrian landline such as ``011 222 3344`` or ``+963 21 555 1234``."""
+    match = _SYRIAN_LANDLINE.match(_compact(text))
+    return f"+963{match[1]}" if match else None
+
+
 def normalize_phone(text: str) -> str | None:
     """E.164 form of a phone number, or None when it cannot be one.
 
     ``0944 000 000``, ``963944000000``, ``00963944000000`` and ``+963944000000`` are the
     same number.
     """
-    digits = re.sub(r"[\s().\-\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", ascii_digits(text))
+    digits = _compact(text)
     if digits.startswith("00"):
         digits = "+" + digits[2:]
     elif digits.startswith("09") and len(digits) == 10:

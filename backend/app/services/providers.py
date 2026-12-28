@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -14,8 +14,9 @@ from app.core import clock
 from app.core.config import settings
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
+from app.core.text import normalize_landline, normalize_phone
 from app.geo import Coverage, area_name, coverage, home_public_point, tile_of
-from app.models import Block, Listing, Media, Provider, ProviderMember, User
+from app.models import Listing, Media, Provider, ProviderMember, User
 from app.reference import INDIVIDUAL
 from app.schemas.catalog import ProviderIn, ProviderPatch
 from app.services import media
@@ -43,28 +44,6 @@ def ids_of(db: Session, user: User) -> list[uuid.UUID]:
     return list(
         db.scalars(select(ProviderMember.provider_id).where(ProviderMember.user_id == user.id))
     )
-
-
-def hidden_from(db: Session, user: User | None) -> list[uuid.UUID]:
-    """Providers on the other side of a block, whichever side made it."""
-    if user is None:
-        return []
-    direct = select(Block.provider_id).where(
-        or_(Block.blocker_id == user.id, Block.blocked_id == user.id),
-        Block.provider_id.is_not(None),
-    )
-    homes = (
-        select(Provider.id)
-        .join(
-            Block,
-            or_(
-                (Block.blocker_id == user.id) & (Block.blocked_id == Provider.owner_id),
-                (Block.blocked_id == user.id) & (Block.blocker_id == Provider.owner_id),
-            ),
-        )
-        .where(Provider.kind == INDIVIDUAL)
-    )
-    return [value for value in db.scalars(direct.union(homes)) if value]
 
 
 # --- Places -------------------------------------------------------------------
@@ -163,13 +142,21 @@ def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, 
 
 
 # --- Businesses ---------------------------------------------------------------
+def business_phone(raw: str) -> str:
+    """Shops often have only a landline, which no account can have."""
+    phone = normalize_phone(raw) or normalize_landline(raw)
+    if phone is None:
+        raise invalid("phone", "not a phone number")
+    return phone
+
+
 def create(db: Session, user: User, data: ProviderIn) -> dict[str, Any]:
     provider = Provider(
         owner_id=user.id,
         kind=data.kind,
         name=data.name,
         address_note=data.address_note,
-        phone=required_phone(data.phone) if data.phone else None,
+        phone=business_phone(data.phone) if data.phone else None,
         phone_public=data.phone_public,
         photo_id=_photo(db, user, data.photo_media_id),
         handovers_count=0,
@@ -205,7 +192,7 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
     for field in given & {"name", "kind", "address_note", "phone_public"}:
         setattr(provider, field, getattr(patch, field))
     if "phone" in given:
-        provider.phone = required_phone(patch.phone) if patch.phone else None
+        provider.phone = business_phone(patch.phone) if patch.phone else None
     if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
         provider.photo_id = _photo(db, user, patch.photo_media_id)
     if patch.lat is not None and patch.lng is not None:

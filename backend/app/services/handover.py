@@ -469,7 +469,9 @@ def _sync_one(db: Session, user: User, event: SyncEvent) -> dict[str, Any]:
 
 def _too_late_or_early(claim: Claim, event: HandoverEvent, now: datetime) -> AppError | None:
     if claim.accepted_at is None or claim.hold_expires_at is None:
-        return AppError("AWAITING_GIVER")
+        if claim.state == "awaiting_giver":
+            return AppError("AWAITING_GIVER")
+        return AppError("INVALID_STATE", state=claim.state)
     # The phone sends whole seconds, so compare with whole seconds.
     if event.occurred_at < claim.accepted_at.replace(microsecond=0):
         return AppError("VALIDATION_ERROR", field="occurred_at", issue="before it was accepted")
@@ -523,7 +525,7 @@ def _settle_event(
         occurred_at=event.occurred_at,
         distance_m=distance_to_pickup(listing, event.device_location),
     )
-    lifecycle.update_free_pause(db, claim.claimant_id)
+    lifecycle.lift_free_pause(db, claim.claimant_id)
     return ("downgraded" if verdict.error else "completed"), verdict.error
 
 
@@ -560,7 +562,7 @@ def _make_room(
                 lifecycle.open_report(
                     db, "late_proof_conflict", listing=listing, claim=claim, reporter=user
                 )
-                lifecycle.update_free_pause(db, claim.claimant_id)
+                lifecycle.lift_free_pause(db, claim.claimant_id)
             return "conflict"
         if verdict.error or verdict.method != "qr":
             if verdict.error is None:

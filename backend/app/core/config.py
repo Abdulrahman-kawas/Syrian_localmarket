@@ -64,7 +64,11 @@ _ADAPTER_KEYS: dict[tuple[str, str], tuple[str, ...]] = {
     ("storage", "azure"): ("azure_storage_connection_string",),
     ("email", "smtp"): ("smtp_host", "email_from"),
     ("email", "acs"): ("acs_connection_string", "email_from"),
-    ("whatsapp", "acs"): ("acs_connection_string", "acs_whatsapp_channel_id"),
+    ("whatsapp", "acs"): (
+        "acs_connection_string",
+        "acs_whatsapp_channel_id",
+        "acs_whatsapp_template",
+    ),
     ("push", "azure_nh"): (
         "azure_notification_hubs_connection_string",
         "azure_notification_hubs_hub_name",
@@ -168,6 +172,8 @@ class Settings(BaseSettings):
     # --- WhatsApp ------------------------------------------------------------
     whatsapp_provider: str = "none"
     acs_whatsapp_channel_id: str = ""
+    acs_whatsapp_template: str = ""
+    acs_whatsapp_template_language: str = "ar"
 
     # --- Push ----------------------------------------------------------------
     push_provider: str = "none"

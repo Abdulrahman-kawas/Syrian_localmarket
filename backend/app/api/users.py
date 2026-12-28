@@ -1,33 +1,70 @@
-"""Section 5: the account."""
+"""Section 5: the account, its inbox and its blocks."""
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, status
 
 from app.api.deps import Caller, Db
-from app.schemas.accounts import DeleteMeIn, DeviceIn, Me, MePatch
-from app.services import accounts
+from app.core.pages import Cursor, Limit, Page
+from app.schemas.accounts import (
+    BlockIn,
+    BlockOut,
+    DeleteMeIn,
+    DeviceIn,
+    Me,
+    MePatch,
+    NoticeOut,
+    NoticesReadIn,
+)
+from app.schemas.common import Created
+from app.services import accounts, blocks, notices
 
-router = APIRouter(prefix="/users/me", tags=["accounts"])
+router = APIRouter(tags=["accounts"])
 
 
-@router.get("", response_model=Me)
+@router.get("/users/me", response_model=Me)
 def get_me(user: Caller, db: Db) -> Any:
     return accounts.me(db, user)
 
 
-@router.patch("", response_model=Me)
+@router.patch("/users/me", response_model=Me)
 def patch_me(patch: MePatch, user: Caller, db: Db) -> Any:
     return accounts.update_me(db, user, patch)
 
 
-@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/users/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_me(data: DeleteMeIn, user: Caller, db: Db) -> None:
     accounts.delete_me(db, user, data.password)
 
 
-@router.put("/device", status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/users/me/device", status_code=status.HTTP_204_NO_CONTENT)
 def put_device(data: DeviceIn, user: Caller, db: Db) -> None:
     accounts.set_device(db, user, data.platform, data.token)
+
+
+@router.get("/users/me/notices", response_model=Page[NoticeOut])
+def get_notices(user: Caller, db: Db, limit: Limit = 20, cursor: Cursor = None) -> Any:
+    return notices.search(db, user, limit, cursor)
+
+
+@router.post("/users/me/notices/read", status_code=status.HTTP_204_NO_CONTENT)
+def read_notices(data: NoticesReadIn, user: Caller, db: Db) -> None:
+    notices.mark_read(db, user, data.up_to_id)
+
+
+@router.get("/blocks", response_model=list[BlockOut])
+def get_blocks(user: Caller, db: Db) -> Any:
+    return blocks.mine(db, user)
+
+
+@router.post("/blocks", status_code=status.HTTP_201_CREATED, response_model=Created)
+def post_block(data: BlockIn, user: Caller, db: Db) -> Any:
+    return blocks.add(db, user, data.claim_id, data.conversation_id)
+
+
+@router.delete("/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_block(block_id: uuid.UUID, user: Caller, db: Db) -> None:
+    blocks.remove(db, user, block_id)

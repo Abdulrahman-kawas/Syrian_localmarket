@@ -21,6 +21,7 @@ _HERE = Path(__file__).parent
 _KM_PER_DEGREE = 111.32
 # People on the border, on a pier or on a beach still belong to the nearest governorate.
 BORDER_TOLERANCE_KM = 5.0
+COAST_TOLERANCE_KM = 10.0
 
 
 @dataclass(frozen=True)
@@ -123,16 +124,33 @@ def governorate_at(lat: float, lng: float) -> str | None:
 
 def coverage(lat: float, lng: float, supported_countries: list[str]) -> Coverage:
     """Governorates come first, so the Golan and the coast are never called abroad."""
-    tree, names = _countries()
     governorate = governorate_at(lat, lng)
     if governorate is not None:
-        syria = next(c for c in names if c.code == "SY")
+        syria = next(c for c in _countries()[1] if c.code == "SY")
         return Coverage("SY" in supported_countries, syria, governorate)
-    hits = tree.query(Point(lng, lat), predicate="intersects")
-    if len(hits) == 0:
+    country = _country_at(lat, lng)
+    if country is None:
         return Coverage(False, None, None)
-    country = names[int(hits[0])]
     return Coverage(country.code in supported_countries, country, None)
+
+
+def _country_at(lat: float, lng: float) -> Country | None:
+    """The country around the point, or the nearest one when it lies just off a coast.
+
+    The outlines are coarse: Beirut's sea front is outside its own country in them.
+    """
+    tree, names = _countries()
+    point = Point(lng, lat)
+    hits = tree.query(point, predicate="intersects")
+    if len(hits):
+        return names[int(hits[0])]
+    degrees = COAST_TOLERANCE_KM / _KM_PER_DEGREE / max(math.cos(math.radians(lat)), 0.1)
+    for index in tree.query_nearest(point, max_distance=degrees, all_matches=False):
+        shape = tree.geometries[int(index)]
+        edge = shapely.get_coordinates(shapely.shortest_line(shape, point))[0]
+        if distance_km(lat, lng, float(edge[1]), float(edge[0])) <= COAST_TOLERANCE_KM:
+            return names[int(index)]
+    return None
 
 
 def area_name(lat: float, lng: float, governorate: str) -> Area:
@@ -157,6 +175,13 @@ def tile_of(lat: float, lng: float) -> tuple[int, int]:
     x = (lng + 180) / 360 * size
     y = (1 - math.asinh(math.tan(math.radians(limited))) / math.pi) / 2 * size
     return min(max(int(x), 0), size - 1), min(max(int(y), 0), size - 1)
+
+
+def tile_corner(x: int, y: int, zoom: int) -> tuple[float, float]:
+    """Latitude and longitude of the north-west corner of a tile."""
+    size = 1 << zoom
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / size))))
+    return lat, x / size * 360 - 180
 
 
 def search_point(key: uuid.UUID, lat: float, lng: float) -> tuple[float, float]:

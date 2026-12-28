@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select, text, tuple_
+from sqlalchemy import and_, case, func, or_, select, text, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.core import clock, proof
@@ -22,7 +22,7 @@ from app.models import Claim, Conversation, Listing, Provider, User
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.claims import ClaimIn, ReportIn
 from app.schemas.common import DeviceLocation
-from app.services import cards, custody, lifecycle, media, providers
+from app.services import blocks, cards, custody, lifecycle, media, providers
 from app.services.notices import member_ids, notify
 
 MAX_LIVE = 3
@@ -41,7 +41,7 @@ def obstacle(db: Session, user: User, listing: Listing, *, quantity: int) -> App
     now = clock.utcnow()
     if providers.role_in(db, listing.provider_id, user) is not None:
         return AppError("OWN_LISTING")
-    if listing.provider_id in providers.hidden_from(db, user):
+    if listing.provider_id in blocks.hidden_from(db, user):
         return AppError("BLOCKED")
     status = lifecycle.status_now(listing.status, listing.pickup_end, now)
     if status not in ("active", "reserved", "sold_out"):
@@ -199,6 +199,8 @@ def create(
         claim.state = "awaiting_giver"
         claim.accept_by = claim.due_at = lifecycle.accept_deadline(listing, now)
     db.add(claim)
+    db.flush()
+    _continue_talk(db, claim)
     listing.qty_reserved += claim.quantity
     lifecycle.refresh_status(listing)
     giver = lifecycle.household_giver(db, listing)
@@ -217,6 +219,18 @@ def create(
     )
     db.commit()
     return view(db, claim, user)
+
+
+def _continue_talk(db: Session, claim: Claim) -> None:
+    """An existing conversation goes on with the newest claim of its receiver."""
+    db.execute(
+        update(Conversation)
+        .where(
+            Conversation.listing_id == claim.listing_id,
+            Conversation.receiver_id == claim.claimant_id,
+        )
+        .values(claim_id=claim.id)
+    )
 
 
 def free_unit(db: Session, listing: Listing) -> int:
