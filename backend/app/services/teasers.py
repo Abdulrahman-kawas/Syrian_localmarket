@@ -20,7 +20,7 @@ from app.core.middleware import request_base
 from app.core.text import without_long_numbers
 from app.geo import GOVERNORATES
 from app.models import Listing
-from app.reference import CATEGORIES, INDIVIDUAL
+from app.reference import CATEGORIES
 from app.services import media, verification
 
 MOST = 24
@@ -33,10 +33,7 @@ _COLUMNS = (
     Listing.title,
     Listing.category,
     Listing.media_ids,
-    Listing.provider_kind,
     Listing.governorate,
-    Listing.area_ar,
-    Listing.area_en,
     Listing.discount_percent,
     Listing.expiry_date,
     Listing.expiry_class,
@@ -120,7 +117,7 @@ def _describe(db: Session, rows: Any) -> list[dict[str, Any]]:
             "category": row.category,
             "image": images.get(row.media_ids[0]) if row.media_ids else None,
             "governorate": row.governorate,
-            "area": _area(row),
+            "area": _area(row.governorate),
             "discount_percent": row.discount_percent,
             "expiry_date": row.expiry_date,
             "expiry_class": row.expiry_class,
@@ -131,12 +128,10 @@ def _describe(db: Session, rows: Any) -> list[dict[str, Any]]:
     ]
 
 
-def _area(row: Any) -> dict[str, str]:
-    """A home is somewhere in its governorate; more is not for strangers."""
-    if row.provider_kind == INDIVIDUAL:
-        place = GOVERNORATES[row.governorate]
-        return {"name_ar": place.name_ar, "name_en": place.name_en}
-    return {"name_ar": row.area_ar, "name_en": row.area_en}
+def _area(governorate: str) -> dict[str, str]:
+    """No quarter, not even for a shop: on the map of shops it would tell which one."""
+    place = GOVERNORATES[governorate]
+    return {"name_ar": place.name_ar, "name_en": place.name_en}
 
 
 def by_governorate(db: Session) -> dict[str, Any]:

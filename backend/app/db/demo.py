@@ -297,8 +297,11 @@ def _region(db: Session, people: _People, index: int, code: str) -> None:
     for turn, (kind, name, foods) in enumerate(shops):
         shop = _shop(db, owner, kind, name, spots[turn % len(spots)])
         for number, food in enumerate(foods):
-            # Most stay for days; the kitchens close tonight or tomorrow.
+            # Most stay for days; the kitchens close tonight or tomorrow. What has a real
+            # photograph ends today, because lists begin with what ends first.
             hours = 26 + 8 * number if kind == "restaurant" else 60 + 13 * number + 9 * turn
+            if food.title in PHOTOS:
+                hours = 5 + 2 * number + turn
             # Every second product can also be brought to the door.
             _sell(db, owner, shop, food, hours, 25 if number % 2 == 0 else None)
     for turn, name in enumerate(region.neighbours):

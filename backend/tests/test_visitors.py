@@ -182,11 +182,11 @@ def test_a_teaser(world: World) -> None:
     assert [item["id"] for item in found["items"]] == [meal["id"], bread["id"]], "soonest first"
     home, sold = found["items"]
     assert set(home) == set(sold) == TEASER
-    assert sold["area"] == shop["area"], "a business stands in its quarter"
     assert (sold["discount_percent"], sold["governorate"]) == (50, "SY-DI")
     governorate = GOVERNORATES["SY-DI"]
     whole = {"name_ar": governorate.name_ar, "name_en": governorate.name_en}
-    assert home["area"] == whole != meal["area"], "a home is somewhere in Damascus"
+    # The owner's decision of 30 December 2026: a visitor learns no quarter, of nobody.
+    assert home["area"] == sold["area"] == whole != shop["area"]
     alone = ok(world.client.get(f"/api/v1/public/offers/{bread['id']}"))
     assert alone == sold
 

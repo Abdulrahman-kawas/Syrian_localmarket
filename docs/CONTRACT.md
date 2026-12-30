@@ -1070,7 +1070,7 @@ Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|nul
 
 - A teaser holds **no price, no name of a giver, no distance, no point and no quantity**. That is what signing in is for, and it keeps the market's data from being copied by a program that never signed in.
 - The title is the giver's own words. Runs of 5 or more digits are cut out of it, as in 14.4, so that it carries no phone number; a short price that somebody types into a title stays.
-- `area` is the town or quarter for a business, and the governorate alone for a home.
+- `area` is the governorate alone, for homes and businesses alike: next to the map of shops (19.2) a quarter would tell whose offer it is (the owner's decision of 30 Dec 2026).
 - `Cache-Control: public, max-age=60, stale-while-revalidate=300`, no cookies, so that a CDN answers nearly all visitors. The server keeps its answers for 60 s as well.
 - `total` counts at most 1,000 and then says `capped: true`.
 - Offers of a business past its verification date (14.3: not while a request is pending) and medicines are never in a teaser.

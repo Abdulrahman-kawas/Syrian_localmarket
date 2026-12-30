@@ -64,9 +64,9 @@ MARKET = (
     ),
 )
 SAKBEH = (
+    Food("رز أصفر ببصل مقلي", "cooked", quantity=2),
     Food("مجدرة برغل", "cooked", quantity=3, contains=GLUTEN, description="مع سلطة ولبن."),
     Food("شوربة عدس", "cooked", quantity=4, description="سخنة، جيب وعاء معك."),
-    Food("رز أصفر ببصل مقلي", "cooked", quantity=2),
     Food("محشي كوسا", "cooked", quantity=3, contains=("meat",)),
     Food("فاصوليا بزيت", "cooked", quantity=2),
     Food("ملوخية ورز", "cooked", quantity=3, contains=("meat",)),
