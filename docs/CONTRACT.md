@@ -883,3 +883,58 @@ ShelfItem { id, provider_id, product: Product|null, title, category, unit_label,
 44. From a saved shelf item to a live offer in two taps, measured on the screen.
 45. One product shows the offers of several shops, nearest and cheapest.
 46. `/impact` equals a count made by hand over the demo data.
+
+## 16. Medicines, through pharmacies (added 30 Dec 2026)
+
+Asked for by the owner: medicine that a pharmacy would throw away in some months, or that lies unused at home, should reach somebody who needs it. This is the one exception to "food only". Built after section 15.
+
+**Off by default:** `MEDICINES_ENABLED=false`. With it off, every route here answers 404 and no screen mentions medicines. The owner switches it on after a pharmacist has confirmed the list and the owner's law office has agreed.
+
+### 16.1 Who may do what
+
+| | Pharmacy | Person |
+|---|---|---|
+| Offer medicine to people | yes, after verification | **no** |
+| Bring sealed, non-prescription medicine from home to a pharmacy | receives and checks it | yes |
+| Take medicine | - | yes, from a pharmacy only |
+
+- New `provider_kind` `pharmacy` (صيدلية / Pharmacy). It must be **verified before its first offer**; the grace period of 14.3 does not apply. The request needs the pharmacist's name and licence number (typed, admins only see it). `Member` gains `pharmacist: boolean`, set by an admin.
+- Direct giving between people is **not built**. What 16.4 collects (which medicines, how many, where) is what the owner needs to decide about it later.
+
+### 16.2 The list
+
+```ts
+Medicine { id, name_ar, name_en, ingredient, strength, form, class: "otc"|"prescription", max_packs: int }
+```
+
+- Offers are made only from this list, never from free text. A missing one can be proposed (`POST /medicines/propose {text}`) and waits for an admin.
+- **Never on the list:** narcotics and controlled medicines, sedatives and sleeping pills, anything kept cold (insulin, vaccines), injections, and anything for ending a pregnancy. `app/reference` holds the refused ingredients and a test proves that none can be added.
+- The list ships **empty except for demo entries marked as such**. A pharmacist fills it.
+
+### 16.3 Offer and handover
+
+- `ListingInput` with `medicine_id`, `batch_no`, `expiry_date`, `sealed: true` (all required). At least 30 days must be left at `pickup_end` (`MEDICINE_TOO_OLD`). Price or free. No price steps, no `bulk`, no feed.
+- Medicines have a search and a list of their own and never appear among food.
+- A person can hold at most `max_packs` of one medicine in 30 days (`MEDICINE_LIMIT`), against hoarding and resale.
+- `prescription`: the app says before booking that the pharmacist will ask for the prescription. Only a member with `pharmacist: true` can finish that claim, and must confirm `prescription_seen: true` (`PRESCRIPTION_NOT_CONFIRMED`). The confirmation goes into the custody chain. **No picture of a prescription is taken, sent or stored.**
+- The app gives no advice on use or dose. It says: ask the pharmacist.
+- `POST /admin/medicines/freeze {medicine_id, batch_no?, reason}` stops every offer of a batch and warns everybody who took it.
+
+### 16.4 From home to the pharmacy
+
+- `POST /medicine-dropoffs` `{medicine_id, expiry_date, packs, provider_id}`: only `otc`, only sealed, at a pharmacy that switched `accepts_dropoffs` on. It is handed over with the same proofs as food, so it is known who brought what.
+- The pharmacist looks at it and either accepts it, which makes a **free** listing (`donated: true`; it can never get a price), or refuses it with a reason and disposes of it.
+
+### 16.5 Who learns what
+
+What medicine somebody takes says something about their health. It is seen by that person, that pharmacy, and admins in a trace. Notices say "your booking", never the medicine's name. It counts in nobody's public `Trust`, is left out of `market_facts` and `search_facts`, and the only figure drawn from it is packs per medicine and governorate, from 20 different takers on.
+
+### 16.6 Acceptance, added to the list
+
+47. With the switch off nothing about medicines can be reached or read, over every route.
+48. A person, and a pharmacy that is not verified, cannot offer medicine by any route.
+49. No refused ingredient can enter the list, not even by an admin.
+50. A prescription claim cannot be finished by any proof without a pharmacist's confirmation, online or offline.
+51. A donated pack can never get a price.
+52. Medicines never appear among food, and no notice, message preview, export or public page names one.
+53. Freezing a batch stops its offers and warns exactly those who took it.
