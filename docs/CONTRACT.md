@@ -1086,3 +1086,64 @@ Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|nul
 61. Without a token `/listings`, `/listings/{id}`, `/map` and `/providers/{id}` give 401.
 62. A code is not used up by `NAME_NEEDED`, and is used up by success. Codes asked for and wrong tries made from one network do not shut out the same person on another.
 63. The website works at 320 to 2560 px, in both languages, with the keyboard alone, and without Google.
+
+## 19. The map, street by street (added 30 Dec 2026)
+
+Asked for by the owner: the maps are what matters most, they must feel modern, and **anybody can put their shop on the map with its address, street by street**. Built **after section 18 and before section 15**. Where this section and an earlier one differ, this one wins.
+
+### 19.1 An address has parts
+
+```ts
+Address { quarter: string|null /* حي, 60 */, street: string|null /* 80 */, building: string|null /* 40 */, floor: string|null /* 20 */,
+          landmark: string|null /* "جنب جامع النور", 120 */ }
+```
+
+- `POST` and `PATCH /providers` take `address?: Address`; `Provider.address: Address|null`; `Claim.pickup.address` and `Listing.address` likewise. At least one of `street` and `landmark` is required for a new shop, because many Syrian streets have no name on any sign. `address_note` stays for old clients and is then written by the server from the parts, in this order: street, building, floor, landmark, quarter.
+- A home gives the same parts with an offer. **They are treated like the exact point:** never public, released only through the claim (section 6, household privacy).
+- Runs of 5 or more digits are refused in every part (`VALIDATION_ERROR`), so that no phone number ends up in an address.
+
+### 19.2 Putting a shop on the map
+
+1. The street map opens at the person's place or the chosen governorate, **the pin stands in the middle and the map moves under it**. Zoom at least 17 before "here it is" can be pressed. "Where I am now" uses the device's position and says how exact it is.
+2. The client asks for what lies under the pin, 300 ms after the map stops:
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| GET `/geo/address` | - | `lat, lng` | `{supported: bool, governorate: string\|null, place: Area\|null, quarter: string\|null, streets: [{name_ar, name_en, distance_m}] /* max 3, nearest first, within 60 m */, near: [{id, name, kind, distance_m}] /* max 5 shops within 40 m */}` |
+| GET `/geo/search` | - | `q` (min 2), `governorate?`, `lat?, lng?`, `limit?=8` | `[{type: "place"\|"street"\|"shop", id, name_ar, name_en, area: Area, governorate, lat, lng}]`, best first, spelling forgiving as in 14.4 |
+| GET `/shops` | - | `bbox=w,s,e,n` (at most 0.1 degrees a side), `q?`, `kind?` | `{items: ShopPin[], capped: bool}`, at most 300 |
+| GET `/shops/on-street` | - | `street`, `lat, lng` | `{items: ShopPin[]}`: the shops of that street within 1.5 km, in the order one walks past them |
+
+```ts
+ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boolean, address: Address|null, live_offers: int }
+```
+
+3. The streets under the pin are offered as buttons. The person presses one or types another; the rest of the address is typed.
+4. If a shop of a like name stands within 40 m, the page asks "is this yours?" before making a second one, and leads to its verification (14.3) instead.
+
+- **A shop stands on the map from the moment it is made, also without an offer today**: small and grey without one, in colour with one. Not verified: "لسا ما توثّق" beside the name, exactly as in 14.3. A home is never a `ShopPin`.
+- Moving the pin of a verified shop by more than 100 m opens a verification request; until it is answered the old point stays public.
+- `GET /shops*` hold no phone number, no owner and no figures, and are limited to 60 requests a minute per network, so that the list of shops cannot simply be copied.
+
+### 19.3 Where street names come from
+
+- Table `geo_streets (id, name_ar, name_en, name_key, governorate, area, geom LineString 4326, source 'osm'|'shops', uses int)` with GiST on `geom` and trigram on `name_key`. `GET /geo/address` and `/geo/search` read only our own database: no outside service, no limit, no person's position sent to anybody.
+- `python -m app.geo.streets FILE` fills it from an OpenStreetMap extract of Syria (`.osm.pbf` or `.osm.xml`; Geofabrik offers one), names in `name:ar`, `name`, `name:en`. It can be run again. Pieces of one street are joined. The source is named on the map and in the documents: "© OpenStreetMap contributors", ODbL.
+- **The map learns.** When a shop is verified and its street is not known there, the name is stored with `source = 'shops'` as a short line at that point, and is offered to the neighbours from then on. A name typed by an unverified shop is offered to nobody.
+- Without any import everything still works: the client then reads the street names from the map's own tiles (`transportation_name` under the pin).
+
+### 19.4 How the maps feel
+
+- Vector tiles in our own drawing, in the colours of the governorate, light and dark; street names in Arabic or English; from zoom 16 the shops' names stand beside their pins. Buildings rise a little from zoom 16.5 when the device is fast enough. Turning and tilting are allowed on the web, with a button that sets the map straight again.
+- Pressing a street's name lists its shops (`/shops/on-street`) and draws the street in colour.
+- A first look costs little: the engine is loaded only when a street map is opened. Before that the 14 governorates are drawn from our own outlines (5 KB).
+- Answers of `/geo/address` within 50 ms and `/shops` within 80 ms (p95, 200,000 shops, 60,000 streets, warm).
+
+### 19.5 Acceptance, added to the list
+
+71. A shop can be put on the map from the website and from the app, from the empty map to the finished shop, with the keyboard alone as well.
+72. `/geo/address` names the right street for a point 10 m beside it, and never one further than 60 m.
+73. No answer of `/shops`, `/geo/*` or `/map` holds a home, a phone number or an owner; a home's address parts are nowhere before the claim is accepted. Checked over every route.
+74. A shop without an offer is on the map; a second one of the same name within 40 m asks first.
+75. A verified shop moved by 150 m keeps its public point until an administrator agrees.
+76. The street import run twice gives the same table; an extract in XML with 3 streets is part of the tests.
