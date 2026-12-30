@@ -7,6 +7,7 @@ change.
 backend/          API and worker (Python, FastAPI, PostgreSQL)
 mobile/           the app (Expo, React Native; also runs in a browser)
 admin-web/        the administrators' website (React, Vite)
+website/          the public website with live 3D models (no framework; its README explains it)
 infra/            the backend on Azure, described with Bicep (compiled, never deployed)
 docs/             documents
 .github/          checks that run on every change

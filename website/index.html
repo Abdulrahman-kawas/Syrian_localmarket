@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فرصة: أكل قريب منك، بسعر أقل أو ببلاش</title>
+<meta name="claude:search" content="Website of Forsa (فرصة), a Syrian app for food that would go to waste. Drag the time of day and a live 3D tray of sweets empties while its price falls to free; compare one product at several shops, try the handover number, and choose what happens to a faulty factory batch. Arabic and English at one tap, with a colour and pattern for each of the 14 governorates. Shops and prices are samples.">
+<meta name="description" content="كل ما قرّب الأكل يخلص، بينزل سعره. فرصة بتوصّل الأكل الزايد من المحلات والمعامل للناس بسوريا.">
+<meta name="theme-color" content="#1F4E96">
+<link rel="preload" href="fonts/lalezar-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">للمحتوى</a>
+<header class="top">
+  <b class="brand" data-t="name">فرصة</b>
+  <nav>
+    <a href="#offers" data-t="navOffers">العروض</a>
+    <a href="#handover" data-t="navHand">التسليم</a>
+    <a href="#factories" data-t="navFactory">المعامل</a>
+  </nav>
+  <select id="place" data-label="here" aria-label="المحافظة"></select>
+  <button id="lang" type="button" data-t="other" lang="en">English</button>
+  <a id="open" class="btn small" hidden data-t="open">فتح التطبيق</a>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="motif" aria-hidden="true"></div>
+    <div class="words">
+      <h1 data-t="h1">كل ما قرّب يخلص، بينزل سعره</h1>
+      <p class="lead" data-t="lead"></p>
+    </div>
+    <div class="view tray">
+      <img src="img/food_sweets.webp" alt="" width="480" height="480">
+      <canvas id="tray" tabindex="0" role="img" data-label="drag"></canvas>
+      <p class="note" data-t="still"></p>
+    </div>
+    <div class="deal">
+      <p class="what" data-t="trayName"></p>
+      <p class="cost"><strong id="price"></strong> <s id="old" hidden></s></p>
+      <p class="state"><b id="stage"></b> <span id="left"></span></p>
+    </div>
+    <div class="clock">
+      <output id="now" for="hour"></output>
+      <input id="hour" type="range" min="14" max="23" step="0.05" value="14" data-label="timeLabel" aria-label="وقت النهار">
+      <ul id="marks"></ul>
+      <p class="go"><a class="btn" href="#offers" data-t="see"></a> <a class="btn ghost" href="#shop" data-t="give"></a></p>
+    </div>
+  </section>
+
+  <section id="offers" class="paper">
+    <div class="wrap">
+      <h2 data-t="offersH"></h2>
+      <p class="sub" data-t="offersP"></p>
+      <div id="products"></div>
+      <div class="split">
+        <figure><img id="big" src="img/food_bread.webp" alt="" width="480" height="480"><figcaption><span id="pname"></span> <small id="cold" hidden data-t="cold"></small></figcaption></figure>
+        <div>
+          <div class="sort"><button id="near" type="button" data-t="near"></button><button id="cheap" type="button" data-t="cheap"></button></div>
+          <ul id="shops"></ul>
+          <p class="fine" data-t="sample"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="handover" class="second">
+    <div class="wrap" id="hand">
+      <div class="words">
+        <h2 data-t="handH"></h2>
+        <p class="sub" data-t="handP"></p>
+      </div>
+      <div class="view loaf">
+        <img src="img/food_bread.webp" alt="" width="480" height="480" loading="lazy">
+        <canvas id="bread" tabindex="0" role="img" data-label="drag"></canvas>
+      </div>
+      <div class="desk">
+        <div class="phone"><span data-t="her"></span><img src="img/pic_9.webp" alt="" width="64" height="64"><b dir="ltr">9560</b></div>
+        <div class="act">
+          <p id="ask" role="status"></p>
+          <div id="tiles" dir="ltr"></div>
+          <div id="record" hidden>
+            <dl>
+              <div><dt data-t="from"></dt><dd><b data-t="shopName"></b> <span class="mark ok" data-t="verified"></span><small id="trust"></small></dd></div>
+              <div><dt data-t="to"></dt><dd><b data-t="person"></b> <span class="mark" data-t="alias"></span></dd></div>
+            </dl>
+            <button id="again" class="btn" type="button" data-t="again"></button>
+          </div>
+        </div>
+      </div>
+      <p class="fine" data-t="ways"></p>
+    </div>
+  </section>
+
+  <section id="factories" class="deep">
+    <div class="wrap fac">
+      <div>
+        <h2 data-t="facH"></h2>
+        <p class="sub" data-t="facP"></p>
+        <div id="cases"></div>
+      </div>
+      <div class="result">
+        <div class="view goods">
+          <img src="img/food_carton.webp" alt="" width="480" height="480" loading="lazy">
+          <canvas id="goods" tabindex="0" role="img" data-label="drag"></canvas>
+        </div>
+        <div id="route" role="status"><h3 id="routeH"></h3><p id="routeP"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="shop" class="paper">
+    <div class="wrap">
+      <h2 data-t="shopH"></h2>
+      <p class="sub" data-t="shopP"></p>
+      <ul id="shoplist"></ul>
+    </div>
+  </section>
+
+  <section class="paper govs">
+    <div class="wrap">
+      <h2 data-t="govH"></h2>
+      <p class="sub" data-t="govP"></p>
+      <div id="govs"></div>
+    </div>
+  </section>
+</main>
+<footer><b class="brand" data-t="name">فرصة</b><p data-t="foot"></p></footer>
+<script src="strings.js"></script>
+<script src="scene.js"></script>
+<script src="things.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
