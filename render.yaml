@@ -15,7 +15,7 @@ services:
     dockerfilePath: ./deploy/trial/Dockerfile
     dockerContext: .
     healthCheckPath: /health/ready
-    autoDeploy: false          # a new version goes up only when you press the button
+    autoDeployTrigger: "off"   # a new version goes up only when you press the button
     envVars:
       - key: DATABASE_URL
         fromDatabase: { name: lamma-trial-db, property: connectionString }
