@@ -39,6 +39,18 @@ window.Things = {
     if (o > .02) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) items.push({ mesh: 'can', at: chain(move((i - 1) * .405, .01, (j - .5) * .415), turnY(rand(i * 2 + j) * .5 - .25), size(.97)) });
     return items;
   },
+  // An Awassi sheep at a tub. low: 0 head up, 1 head in the tub. food: how full the tub is.
+  sheep(low = 1, food = 1) {
+    const all = ['wool', 'chest', 'rump'].map((mesh) => ({ mesh, at: move(0, 0, 0) }));
+    for (const [x, z, a] of [[-.38, .2, .06], [-.4, -.2, -.05], [.4, .19, -.05], [.36, -.19, .06]]) all.push({ mesh: 'leg', at: chain(move(x, 0, z), turnZ(a)) });
+    const k = ease(low), neck = chain(move(.74 + .06 * k, 1.12 - .27 * k, 0), turnZ(.12 - 1.0 * k)), eye = (d) => ({ mesh: 'bead', at: chain(neck, move(.12, .045, d * .108)) });
+    all.push(...['face', 'neck'].map((mesh) => ({ mesh, at: neck })), eye(1), eye(-1));
+    for (const d of [1, -1]) all.push({ mesh: 'ear', at: chain(neck, move(-.0, .06, d * .1), turnZ(1.0 * k + .15), turnX(-d * .75), size(1, 1, d)) });
+    all.push({ mesh: 'tub', at: move(1.22, 0, 0) });
+    if (food > .01) for (let i = 0; i < 26; i++) { const r = .36 * Math.sqrt(rand(i)), a = rand(i + 30) * tau; all.push({ mesh: 'crust', at: chain(move(1.22 + r * Math.cos(a), .1 + (.05 + .13 * (1 - r / .4) * rand(i + 60) + .05) * food, r * Math.sin(a)), turnY(rand(i + 90) * tau), turnZ((rand(i + 120) - .5) * .9), size(.62 + .35 * rand(i + 150))) }); }
+    return all;
+  },
+  wrap: () => ['roll', 'filling', 'paper'].map((mesh) => ({ mesh, at: chain(turnY(-1.02), turnZ(.05)) })),
   sack: () => [{ mesh: 'sack', kind: 3, at: move(0, 0, 0) }, { mesh: 'cord', at: move(0, 0, 0) }],
   cans: () => [[-.24, .1, .1], [.24, .1, -.25], [0, -.28, 0]].map(([x, z, a]) => ({ mesh: 'can', at: chain(move(x, 0, z), turnY(a - Math.PI / 2)) })),
   bowl: () => [{ mesh: 'bowl', at: move(0, 0, 0) }, { mesh: 'labneh', at: move(0, 0, 0) }],

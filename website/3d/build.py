@@ -6,7 +6,7 @@
 import base64, gzip, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 here = pathlib.Path(__file__).resolve().parent
-names = sys.argv[1:2] or ("tray", "bread", "factory", "shop")  # shop: only for the still pictures
+names = sys.argv[1:2] or ("tray", "bread", "factory", "animals", "wrap", "shop")  # shop: only for the still pictures
 out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else here.parent / "models"
 out.mkdir(exist_ok=True)
 cxx = os.getenv("CXX") or shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")

@@ -5,8 +5,8 @@ The public page: Arabic and English, no framework, nothing to install, no reques
 | File | What it is |
 |---|---|
 | `index.html` `style.css` | the page and its look |
-| `strings.js` | every sentence in both languages, the governorates, the sample offers |
-| `site.js` | the time slider, offers, handover, factories, languages. `APP` at the top is the address of the app; while it is empty the page shows no button for it |
+| `strings.js` | every sentence in both languages, the governorates, the foods with their days and prices, the sample offers |
+| `site.js` | the food and its last days, "I have food", the collector's round, offers, handover, factories, languages. `APP` at the top is the address of the app; while it is empty the page shows no button for it |
 | `scene.js` `things.js` | draws the models with WebGL 2, and puts them together |
 | `models/` `img/food_*` | made by `3d/`, not by hand |
 | `3d/` | the models as formulas (C++), in the way of the [Saql engine](https://github.com/Pythonation/saql-3d-stores), whose header and MIT licence are in `3d/saql/` |

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>فرصة: أكل قريب منك، بسعر أقل أو ببلاش</title>
-<meta name="claude:search" content="Website of Forsa (فرصة), a Syrian app for food that would go to waste. Drag the time of day and a live 3D tray of sweets empties while its price falls to free; compare one product at several shops, try the handover number, and choose what happens to a faulty factory batch. Arabic and English at one tap, with a colour and pattern for each of the 14 governorates. Shops and prices are samples.">
-<meta name="description" content="كل ما قرّب الأكل يخلص، بينزل سعره. فرصة بتوصّل الأكل الزايد من المحلات والمعامل للناس بسوريا.">
+<title>فرصة: اعرضه قبل ما تكبّه</title>
+<meta name="claude:search" content="Website of Forsa (فرصة), a Syrian app for food that would be thrown away. Pick a food and move through the days: reduced, at cost, free, and at the end feed for animals, with live 3D food and an Awassi sheep. Try the form that asks what you have, from which day to which day, and how; watch a feed collector go round bakeries and homes; compare one product at several shops; try the handover number. Arabic and English at one tap, a colour and pattern for each of the 14 governorates. Shops and prices are samples.">
+<meta name="description" content="أي أكل قرّب يخلص: بيعه أرخص أو وزّعه، من اليوم يلي بدك لليوم يلي بدك. ويلي ما بينفع للناس بيروح للحيوانات.">
 <meta name="theme-color" content="#1F4E96">
 <link rel="preload" href="fonts/lalezar-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -15,6 +15,8 @@
 <header class="top">
   <b class="brand" data-t="name">فرصة</b>
   <nav>
+    <a href="#give" data-t="navGive">عندي أكل</a>
+    <a href="#animals" data-t="navAnimals">للحيوانات</a>
     <a href="#offers" data-t="navOffers">العروض</a>
     <a href="#handover" data-t="navHand">التسليم</a>
     <a href="#factories" data-t="navFactory">المعامل</a>
@@ -27,24 +29,65 @@
   <section class="hero">
     <div class="motif" aria-hidden="true"></div>
     <div class="words">
-      <h1 data-t="h1">كل ما قرّب يخلص، بينزل سعره</h1>
+      <h1 data-t="h1">اعرضه قبل ما تكبّه</h1>
       <p class="lead" data-t="lead"></p>
+      <div id="foods" role="group" data-label="pick"></div>
     </div>
     <div class="view tray">
-      <img src="img/food_sweets.webp" alt="" width="480" height="480">
+      <img id="still" src="img/food_sweets.webp" alt="" width="480" height="480">
       <canvas id="tray" tabindex="0" role="img" data-label="drag"></canvas>
       <p class="note" data-t="still"></p>
     </div>
-    <div class="deal">
-      <p class="what" data-t="trayName"></p>
+    <div class="deal" aria-live="polite">
+      <p class="what"><span id="fname"></span> <b id="now"></b></p>
       <p class="cost"><strong id="price"></strong> <s id="old" hidden></s></p>
-      <p class="state"><b id="stage"></b> <span id="left"></span></p>
+      <p class="state"><b id="stage"></b> <span id="then"></span></p>
     </div>
     <div class="clock">
-      <output id="now" for="hour"></output>
-      <input id="hour" type="range" min="14" max="23" step="0.05" value="14" data-label="timeLabel" aria-label="وقت النهار">
+      <input id="hour" type="range" min="0" max="3" step="1" value="0" data-label="timeLabel" aria-label="اليوم">
       <ul id="marks"></ul>
-      <p class="go"><a class="btn" href="#offers" data-t="see"></a> <a class="btn ghost" href="#shop" data-t="give"></a></p>
+      <p class="go"><a class="btn" href="#give" data-t="give"></a> <a class="btn ghost" href="#offers" data-t="see"></a></p>
+    </div>
+  </section>
+
+  <section id="give" class="paper">
+    <div class="wrap">
+      <h2 data-t="giveH"></h2>
+      <p class="sub" data-t="giveP"></p>
+      <div class="maker">
+        <div class="ask">
+          <h3 data-t="q1"></h3><div id="have" class="pics"></div>
+          <h3 data-t="q2"></h3><div id="days"></div>
+          <h3 data-t="q3"></h3><div id="ways"></div><p id="why" class="fine" role="status"></p>
+        </div>
+        <div class="offer" role="status">
+          <p class="cap" data-t="yours"></p>
+          <img id="oImg" src="img/food_cans.webp" alt="" width="480" height="480">
+          <h3 id="oName"></h3><p id="oDays"></p>
+          <p class="oCost"><strong id="oPrice"></strong> <s id="oOld"></s> <b id="oOff" class="off" dir="ltr"></b></p>
+          <label id="oDown"><input type="checkbox" id="down" checked> <span data-t="down"></span></label>
+          <ol id="oSteps"></ol><p id="oNote" class="fine"></p>
+        </div>
+      </div>
+      <ul id="shoplist"></ul>
+    </div>
+  </section>
+
+  <section id="animals" class="field">
+    <div class="wrap ani">
+      <div class="words">
+        <h2 data-t="aniH"></h2>
+        <p class="sub" data-t="aniP"></p>
+        <ol id="aniList"></ol>
+      </div>
+      <div class="trip">
+        <svg id="map" viewBox="0 0 600 300" role="img" data-label="mapLabel"></svg>
+        <div class="view flock">
+          <img src="img/food_sheep.webp" alt="" width="480" height="480" loading="lazy">
+          <canvas id="sheep" tabindex="0" role="img" data-label="drag"></canvas>
+        </div>
+        <button id="round" class="btn" type="button" data-t="round"></button>
+      </div>
     </div>
   </section>
 
@@ -106,14 +149,6 @@
         </div>
         <div id="route" role="status"><h3 id="routeH"></h3><p id="routeP"></p></div>
       </div>
-    </div>
-  </section>
-
-  <section id="shop" class="paper">
-    <div class="wrap">
-      <h2 data-t="shopH"></h2>
-      <p class="sub" data-t="shopP"></p>
-      <ul id="shoplist"></ul>
     </div>
   </section>
 

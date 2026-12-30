@@ -264,7 +264,7 @@ ListingInput {
 | Sale discount | `price <= original_price * 0.90`, else `DISCOUNT_TOO_SMALL`. `discount_percent = floor((1 - price/original_price) * 100)` |
 | Free quantity | individual 1 to 10, business 1 to 500 |
 | Sale quantity | individual 1 to 20, business 1 to 60000 |
-| Pickup window | `pickup_end` in the future and after `pickup_start`. Individuals: `pickup_start` within 24 h from now and window at most 24 h. Businesses: `pickup_end` within 7 days from now |
+| Pickup window (until section 15 is built) | `pickup_end` in the future and after `pickup_start`. Individuals: `pickup_start` within 24 h from now and window at most 24 h. Businesses: `pickup_end` within 7 days from now |
 | Expired food | `use_by` before today in Damascus, or `pickup_end` later than the end of the `use_by` day: `PAST_USE_BY`. `best_before` may be past |
 | Cooked food | `cooked_at` required when an individual posts `category: cooked`; at most 24 h ago |
 | Live listings | individual: 2 until the first completed handover, then 5 (`LISTING_LIMIT`). Business: 500 |
@@ -733,8 +733,8 @@ Trust {
 }
 ```
 
-- `Provider.trust: Trust` and `Claim.counterparty.trust: Trust`. `Card.provider` gains `verified: boolean, deals: int` (`Claim.provider` and `CustodyEvent.provider` keep `{id, name, kind}`); `MapPlace` gains `verified: boolean`. `completed_count` and `handovers_count` stay for old clients.
-- **The numbers of a giver count only what was given**: in `Provider.trust`, in `Card.provider.deals` and in the receiver's view of a claim, `deals`, `people`, `last_deal` and `badge` say nothing about what that person took. A home's public page never shows whether the person takes food at all. Only in the taker's `Trust`, which only the giver of that claim sees, are both directions added up.
+- `Provider.trust: Trust`, `Listing.trust: Trust` (on the detail only, the same numbers as `Provider.trust`) and `Claim.counterparty.trust: Trust`. `Card.provider` gains `verified: boolean, deals: int` (`Claim.provider` and `CustodyEvent.provider` keep `{id, name, kind}`); `MapPlace` gains `verified: boolean`. `completed_count` and `handovers_count` stay for old clients.
+- **The numbers of a giver count only what was given**: in `Provider.trust`, in `Listing.trust`, in `Card.provider.deals` and in the receiver's view of a claim, `deals`, `people`, `last_deal` and `badge` say nothing about what that person took. A home's public page never shows whether the person takes food at all. Only in the taker's `Trust`, which only the giver of that claim sees, are both directions added up.
 - A handover **counts** if its strength is 2 or more, or it is an `attest` the other side confirmed. A disputed one does not count until its report is `dismissed`; if the report is `resolved`, the dispute was right and it never counts.
 - `people` is what makes the number hard to fake: a hundred deals between two friends are `deals: 100, people: 1`. Kept in `deal_pairs (provider_id, user_id, deals, last_at)`, written in the transaction that completes the claim. A person counts once, whichever way the food went.
 - `badge`: `trusted` = verified, `people >= 10`, and no upheld report (status `resolved`, against that side) in 180 days. `active` = `people >= 3`. Otherwise `new`.
@@ -742,11 +742,11 @@ Trust {
 - **Dignity rule.** What a person *took* is never public. A taker's `Trust` is seen only by the giver of that claim, `deals` is one number for sales and free meals together, and no response says how many free meals somebody received. Admins see the full record as before.
 - The giver additionally sees `counterparty.no_shows_90d: int` while a claim waits for an answer; afterwards, and for receivers, it is `null`.
 - A `home_area` on the map stands for many homes: `name` is always `null` and `verified` is always false.
-- `GET /listings` accepts `verified=true`.
+- `GET /listings` and `GET /map` accept `verified=true`: only offers of businesses an admin checked. Homes are never among them, not even as a `home_area`.
 
 ### 14.2 Alias for people
 
-- `Me` and `PATCH /users/me` gain `alias: string|null` (2 to 30 characters; `null` removes it). Everybody else then sees the alias in place of `first_name`, and `Card.provider.name` of a home is the alias instead of `null`. In a list of staff the `last_name` of somebody with an alias is `""`.
+- `Me` and `PATCH /users/me` gain `alias: string|null` (2 to 30 characters; `null` removes it). Everybody else then sees the alias in place of `first_name`, and `Card.provider.name` and `Provider.name` of a home are the alias instead of `null`. In a list of staff the `last_name` of somebody with an alias is `""`.
 - `Me` also gains `verified: boolean` and `alias_change_from: Ts|null` (`null` = a new alias may be set now).
 - The real name stays required at sign-up, is stored with every handover, and is shown to admins beside the alias in search, trace and reports: `AdminUser` gains `alias: string|null, verified: boolean`, people in a trace are `{user_id, name, alias, phone}`, search titles read "Real Name (alias)". **An alias never hides anyone from the record.**
 - Whoever sees an alias is told so (`Trust.alias`).
@@ -760,15 +760,16 @@ Trust {
 |---|---|---|---|
 | POST `/verifications` | U, or G owner with `provider_id` | `{provider_id?, register_no?: 40, note?: 500, media_ids?: max 4}` | 201 `Verification`; 409 `ALREADY_PENDING` |
 | GET `/verifications/mine` | U | | `Verification[]`, newest first |
-| GET `/admin/verifications` | A | `state=pending`, cursor | Page of `Verification & {provider: AdminProvider\|null, user: AdminUser, register_no: string\|null, note: string\|null, images: Image[]}` |
+| GET `/admin/verifications` | A | `state=pending`, cursor | Page (`pending` oldest first, decided ones newest first) of `Verification & {provider: AdminProvider\|null, user: AdminUser, register_no: string\|null, note: string\|null, images: Image[]}` |
 | POST `/admin/verifications/{id}/decide` | A | `{approve: bool, reason?: 2-500}` (reason required to refuse) | the row; writes an audit row, sends notice `verification_result`; 409 `INVALID_STATE` when it was decided before |
 | POST `/admin/providers/{id}/unverify`, `/admin/users/{id}/unverify` | A | `{reason}` | the row |
 
 `Verification { id, provider_id: Uuid|null, state: "pending"|"verified"|"rejected", reason: string|null, submitted_at: Ts, decided_at: Ts|null }`
 
+- `GET /admin/overview` gains `verifications_pending: int`.
 - **Business:** a phone and at least one picture of its front or sign. Uploaded pictures have public addresses, so the app says plainly not to photograph papers; a register number is typed and only admins see it.
 - **Person:** optional, no pictures accepted (`media_ids` gives 422). An admin contacts the person and decides. Identity papers are never stored. A verified person who changes the real first or last name loses the mark.
-- **Not at first, but in the end.** A new business may publish at once and is shown as not verified. `Provider.verify_by: Ts|null` (members and admins only) is `created_at + BUSINESS_VERIFY_GRACE_DAYS` (default 30, `0` = before the first offer, `-1` = never). After it, publishing or resuming an offer, raising the stock or quantity of a live one, or making its `pickup_end` later gives 403 `VERIFICATION_REQUIRED` `{provider_id, verify_by}`; offers already live run to their end and claims on them are honoured. Reminder notices `verify_reminder` 14, 7 and 1 day before. While a request is pending the deadline does not bite. Businesses that exist when this ships count from that day.
+- **Not at first, but in the end.** A new business may publish at once and is shown as not verified. `Provider.verify_by: Ts|null` (members and admins only) is `created_at + BUSINESS_VERIFY_GRACE_DAYS` (default 30, `0` = before the first offer, `-1` = never). After it, publishing or resuming an offer, raising the stock or quantity of a live one, or making its `pickup_end` later gives 403 `VERIFICATION_REQUIRED` `{provider_id, verify_by}`; offers already live run to their end and claims on them are honoured. `Provider.verify_pending: boolean|null` (members and admins only, else `null`) says that a request waits for an answer. Reminder notices `verify_reminder` 14, 7 and 1 day before. While a request is pending the deadline does not bite. Businesses that exist when this ships count from that day.
 - Changing name, kind, or the point by more than 200 m removes the mark and gives 14 days to be checked again. So does `unverify`.
 - Notices: `verification_result` `{provider_id?, name?, state: "verified"|"rejected", reason?}` (no `provider_id` = it is about the person) and `verify_reminder` `{provider_id, name, days_left: int, verify_by: Ts}`.
 - Listing report kinds gain `fake_business`, for listings of a business only (422 on a home).
@@ -787,11 +788,13 @@ ProductName { id, text: string, category: string, uses: int, givers: int, first_
 |---|---|---|---|
 | GET `/products` | - | `q?, category?, limit?=12` | `Product[]`: with `q` only matches (names that begin with it first, then most used), without `q` the most used. Cacheable 5 min |
 | GET `/admin/product-names` | A | `state=new, category?, q?, cursor` | Page of `ProductName`, most used first |
-| POST `/admin/products` | A | `{name_ar, name_en, category, unit_label?, from_name_id?}` | 201 `Product` |
-| PATCH `/admin/products/{id}` | A | any field, `active: bool` | `Product` |
+| GET `/admin/products` | A | `active?: bool, category?, q?, cursor` | Page of `Product & {active: boolean}`, newest first; without `active` all of them |
+| POST `/admin/products` | A | `{name_ar, name_en, category, unit_label?, from_name_id?}` | 201 `Product & {active}` |
+| PATCH `/admin/products/{id}` | A | any field, `active: bool` | `Product & {active}` |
 | POST `/admin/product-names/{id}/link` · `/ignore` | A | `{product_id}` · none | `ProductName` |
 
 - `ListingInput` gains `product_id?`. The title stays free and is kept exactly as typed; choosing a product fills it in. `Card` gains `product_id: Uuid|null`.
+- An offer whose `pickup_end` is more than 10 minutes past is counted for 14.5 and closed for good: editing it, raising its stock or resuming it gives 409 `LISTING_CLOSED` `{status: "expired"}`. "Repeat" makes a new one.
 - Every published title counts once per listing in `product_names`, keyed by the folded text and category. Runs of 5 or more digits are cut out first, so that no phone number is collected. The worker counts, so publishing never waits for it.
 - Linking a name also sets `product_id` on past and future listings with that name, in the worker, in batches. A product the giver chose is never overwritten.
 - Only products an admin made are ever suggested to people. A raw name never is.
@@ -800,20 +803,24 @@ ProductName { id, text: string, category: string, uses: int, givers: int, first_
 
 The owner may sell what the market shows. What is prepared for that holds **no person**.
 
-- `market_facts`, written by the worker when a listing ends: day, hour, governorate, area, provider kind, category, product, offer type, price, original price, discount, unit, quantity offered and handed over, handovers, minutes to the first claim and to the last unit, days to expiry. No listing, giver, taker, name, phone, title or coordinates. `unit` is the product's, or one of a fixed list of unit words, else null: `unit_label` is typed freely and could hold a phone or a name. Facts carry the product known when the offer ended.
+- `market_facts`, written by the worker when a listing ends: day, hour, governorate, area, provider kind, category, product, offer type, price, original price, discount, unit, quantity offered and handed over, handovers, minutes to the first claim and to the last unit, days to expiry. Day and hour are those of publication, in Damascus. No listing, giver, taker, name, phone, title or coordinates. `unit` is the product's, or one of a fixed list of unit words, else null: `unit_label` is typed freely and could hold a phone or a name. Facts carry the product known when the offer ended.
 - `search_facts`: day, governorate, folded words, times asked, times nothing was found. No person, no address; anything with 5 or more digits is dropped. Counted in memory and flushed every 30 s, so a search never waits for it.
-- `GET /admin/insights?from&to&governorate?&category?` (dates) → for the admin's own screen only, the running month included:
+- `GET /admin/insights?from&to&governorate?&category?` (dates, at most 366 days) → for the admin's own screen only, the running month included:
 
 ```ts
 Insights { rows: int,           // offers that ended in the range
   products: [{ product: Product|null, category, offers: int, handovers: int, quantity: int, handed: int,
                average_price: Money|null, average_discount: int|null }],        // max 50, most handed over first
   unmet_searches: [{ words: string, governorate: string|null, asked: int, unmet: int }],  // max 50, most unmet first
-  by_day: [{ day: Date, offers: int, free_offers: int, quantity: int, handed: int }] }
+  by_day: [{ day: Date, offers: int, free_offers: int, quantity: int, handed: int }],
+  by_area: [{ governorate: string, area: Area, offers: int, quantity: int, handed: int }],   // max 50, most handed over first
+  by_hour: [{ hour: int /* 0-23, Damascus */, offers: int, handovers: int }] }    // hours without an offer are left out
 ```
 
-- `GET /admin/insights/export?from&to&group=product|category|area|day` → CSV. It holds **whole, closed calendar months only**, each month standing on its own; a range without one gives 422 on `from`. A month closes when every offer published in it has ended, about 8 days after its last day. Its figures are counted once, then kept in `market_groups` (month, group, figures, number of givers, share of the largest giver; no id of anybody), so two exports of one month are always the same and subtracting two exports shows nothing new.
-- **A row appears only if it stands on at least 5 different givers and 10 handovers and no giver made more than half of them.** Smaller groups are added up as `other`, and `other` must pass the same rule: if it does not, the smallest row shown is added to it until it does; if nothing is left, `other` stands there without numbers. Products are hidden inside their own category, so that a category minus its products shows nothing either. Counts are rounded to 10, `givers_at_least` is a step (5, 10, 20, 50, 100, …), an average price needs 5 givers who sold, there is no lowest or highest price, and the export has no other filter.
+  `unmet` counts searches that found nothing within the radius asked for. `category` does not narrow `unmet_searches`, because a search has none.
+
+- `GET /admin/insights/export?from&to&group=product|category|area|day` → CSV. It holds **whole, closed calendar months only**, each month standing on its own; a range without one gives 422 on `from`. A month closes when every offer published in it has ended, about 8 days after its last day. Its figures are counted once, then kept in `market_groups` (month, group, figures, number of givers, the largest giver's part of each figure; no id of anybody), so two exports of one month are always the same and subtracting two exports shows nothing new.
+- **A row appears only if it stands on at least 5 different givers and 10 handovers, and no giver has more than half of its offers, its handovers, its quantity offered or its quantity handed over.** A giver is a person: five shops of one owner are one giver. Smaller groups are added up as `other`, and `other` must pass the same rule: if it does not, the smallest row shown is added to it until it does; if nothing is left, `other` stands there without numbers. Products are hidden inside their own category, so that a category minus its products shows nothing either; offers without a product are always part of the category's `other`, and a category that is part of `other` in the export by category is part of `other` in the export by product too. Counts are rounded to 10, `givers_at_least` is a step (5, 10, 20, 50, 100, …), an average price needs 5 givers who sold and none with more than half of the prices, there is no lowest or highest price, and the export has no other filter.
 - Columns: `month`, the group's own (`product`: category, name_ar, name_en; `category`: category; `area`: governorate, area_ar, area_en; `day`: day), then offers, handovers, quantity_offered, quantity_handed_over, average_price, average_discount_percent, givers_at_least. `other` stands in the first group column that is hidden.
 - There is no export of people, of who gave to whom, or of homes, and none may be added to this route. The trace export for safety cases stays as it is.
 - The account screen has a page "What is stored and why" in both languages, in plain words, that says this. Its final wording belongs to the owner's law office.
@@ -826,16 +833,25 @@ Insights { rows: int,           // offers that ended in the range
 32. A business past its date cannot publish, resume or enlarge an offer, its live claims still finish, and approval opens it again. Moving the clock proves it.
 33. A verified business that changes its name loses the mark.
 34. A typed title becomes a `ProductName`, an admin turns it into a product, the form suggests it, and past listings carry it.
-35. The export of a group with 4 givers shows only `other`, and neither `other`, nor two exports subtracted, nor one grouping subtracted from another shows that group; the database columns of both fact tables and of `market_groups` hold no id of a person, provider or listing.
-36. The load test of item 15 still passes with trust on every card.
+35. The export of a group with 4 givers shows only `other`, and neither `other`, nor two exports subtracted, nor one grouping subtracted from another shows that group; a giver with one very large handover among many small ones is not shown either; the database columns of both fact tables and of `market_groups` hold no id of a person, provider or listing.
+36. The load test of item 15 still passes with trust on every card, and so does the map with `verified=true`.
 
-## 15. Nothing thrown away: falling prices, factory lots, feed, fixed products (added 30 Dec 2026)
+## 15. Nothing is thrown away: the giver's days, falling prices, and animals at the end (rewritten 30 Dec 2026)
 
-Asked for by the owner: instead of throwing food away at the end of its time, a shop lets the price fall, sells it, and gives away what is left. Factories get a place of their own. Built after section 14. Where this section and an earlier one differ, this one wins.
+**What the owner wants, in short.** Most food that is thrown away was still good a day, three days or a week before. Whoever has it, a home, a shop or a factory, offers it in time: **the giver decides from which day to which day**, and whether to sell it for less, at cost, or give it away. What comes in makes up for part of the loss. What people can no longer eat goes to animals, quickly, also through somebody who collects it from everybody. Nothing is left to throw away. **The product is about days and about where the food goes next, not about counting what is left.** Built after section 18. Where this section and an earlier one differ, this one wins.
 
-### 15.1 The price falls by itself
+### 15.0 From which day to which day, and nobody has to count
 
-- `ListingInput` (sale) gains `price_steps?: [{at: Ts, price: Money}]` (max 4, times rising inside the pickup window, prices falling) and `then_free_at?: Ts` (after the last step, at least 30 min before `pickup_end`).
+- Homes and businesses alike: `pickup_start` from now to 14 days ahead, `pickup_end` at most 30 days after publishing. This replaces the 24 hours for homes and the 7 days for businesses in section 6. What the food itself allows still limits it: the `use_by` day, `cooked` food 48 hours after `cooked_at`, and the days of 17.2.
+- `daily_hours?: {from: "HH:MM", to: "HH:MM"}` when an offer lasts longer than a day: the food is handed over within these hours. `Card.open_now: bool`.
+- The form asks three things, in this order: **what is it, from when until when, and how** (reduced, at cost, free, for animals). The days are pressed, not typed: today, tomorrow, 3 days, a week, or two days on a calendar. Everything else has a value already and sits under "more".
+- `quantity` is no longer required. Without it the offer is **open**: `quantity_available: null`, no number anywhere, and it stands until the giver presses "it is gone" (`POST /listings/{id}/gone` (G) → `Listing`: no new claims; the giver then keeps or cancels each held claim, reason `ran_out`). A free offer from a home without a quantity is one thing for one person (`quantity: 1`).
+- Lists, maps and teasers never show how many are left. The page of one offer does, only when the giver typed a number.
+- An offer that starts later is seen by others from its first day on. The giver sees it as planned.
+
+### 15.1 The price falls by itself, if the giver wants
+
+- `ListingInput` (sale) gains `price_steps?: [{at: Ts, price: Money}]` (max 10, times rising between `pickup_start` and `pickup_end`, prices falling) and `then_free_at?: Ts` (after the last step, at least 30 min before `pickup_end`). The form offers "cheaper every day", "at cost on the last day" and "free on the last day" as one press each.
 - **The price of a claim is fixed when it is made** and is worked out from the steps and the server's clock, never from the stored column, so nobody pays an old price because a job ran late. The worker updates `price` and `discount_percent` for the feed within 60 s of each step.
 - `then_free_at`: the worker ends the sale listing and opens a **new free listing** with what is left, one portion per person, `continued_from: Uuid`. Units already held stay with the sale. `Trace` shows both as one story.
 - Only the owner sees the coming steps (`OwnerCard.price_steps`, `then_free_at`). Everybody else sees the price now, and `Card.price_was: Money|null` when it fell in the last 24 h. Showing the next step would teach people to wait.
@@ -843,7 +859,7 @@ Asked for by the owner: instead of throwing food away at the end of its time, a 
 
 ### 15.2 At cost
 
-`ListingInput.price_kind?: "sale"|"cost"` (default `sale`); `Card.price_kind`. "Cost" is what the giver says it cost them or less. `max_per_person` is then required, 1 to 5. **Nobody is asked to prove that they are in need**, and no screen says that an offer is "for the poor".
+`ListingInput.price_kind?: "sale"|"cost"` (default `sale`); `Card.price_kind`. "Cost" is what the giver says it cost them or less, for example a shawarma shop in its last hour. `max_per_person` has the default 3 and goes from 1 to 5. **Nobody is asked to prove that they are in need**, and no screen says that an offer is "for the poor".
 
 ### 15.3 Why it is on offer, and what is refused
 
@@ -858,11 +874,12 @@ Asked for by the owner: instead of throwing food away at the end of its time, a 
 - A refused combination gives 422 `UNSAFE_FOR_PEOPLE` or `UNSAFE_FOR_ALL`; the app then says what to do: offer it as feed, or do not hand it over at all.
 - The table lives in one file (`app/reference`), with a test for every cell. It is a careful start, **not an expert's judgement: a food-safety specialist must confirm it before launch.** Changing a cell from no to yes needs that person's name in the commit.
 
-### 15.4 Feed for animals
+### 15.4 For animals
 
-- `ListingInput.purpose?: "people"|"animals"` (default `people`), businesses only. Listings with `animals` never appear in the food feed, map or search; only with `purpose=animals`, on a screen of their own. Every card, page, claim and receipt says "مو للأكل البشري / Not for people".
+- `ListingInput.purpose?: "people"|"animals"` (default `people`), **for homes as well**: dry bread and vegetable peelings come mostly from kitchens. Listings with `animals` never appear in the food feed, map or search; only with `purpose=animals`, on a screen of their own. Every card, page, claim and receipt says "مو للأكل البشري / Not for people".
 - `feed_kind`: `bread, grain, produce, dairy, bakery_waste, other`. The giver confirms `no_mould`, `no_packaging`, `no_meat`; all three are required (`FEED_NOT_CONFIRMED`).
-- A listing for people can become feed (a new listing, `continued_from`). **Never the other way.**
+- **One press at the end.** When an offer for people ends with something left, or its date passes, the giver gets the notice `to_animals` `{listing_id, title}` ("خلص وقتها. للحيوانات؟"). One press and the three confirmations open a feed listing with everything filled in (`POST /listings/{id}/to-animals` → 201 `Listing`, `continued_from`). It is never opened without a person, because somebody has to look whether there is mould. Not offered for `meat`, `fish` and `cooked`, nor for anything the table of 15.3 refuses.
+- A listing for people can become feed. **Never the other way.**
 - `best_before` and `use_by` may be past. Everything else (claim, proof, chain, trace) works as for food.
 
 ### 15.5 Whole lots from factories, warehouses and farms
@@ -872,23 +889,35 @@ Asked for by the owner: instead of throwing food away at the end of its time, a 
 - `charities_first_minutes?: 0-240` on free bulk lots: only charities can claim during that time.
 - An illness report freezes by `lot_no` too: every live listing of the same provider with that lot number, and their takers are warned.
 
-### 15.6 The shop's fixed products
+### 15.6 What a giver offers again and again
 
 ```ts
 ShelfItem { id, provider_id, product: Product|null, title, category, unit_label, unit_kg, original_price, image: Image|null, contains, storage_note,
-            steps: [{minutes_before_end: int, percent_off: int}], then_free_minutes: int|null, remind: {days: int[] /* 0-6 */, at: "HH:MM"}|null, active: boolean }
+            purpose, days: int /* 1-30 */, daily_hours: {from, to}|null, steps: [{minutes_before_end: int, percent_off: int}], then_free_minutes: int|null,
+            remind: {days: int[] /* 0-6 */, at: "HH:MM"}|null, active: boolean }
 ```
 
-- GET, POST `/providers/{id}/shelf`; PATCH, DELETE `/shelf/{id}` (G). Any listing can be saved to the shelf.
-- POST `/shelf/{id}/publish` `{quantity, pickup_end, expiry_date?, expiry_class?, cooked_at?}` → 201 `Listing`: a daily offer in two taps.
-- `remind` sends the notice `shelf_reminder` ("شو ضل عندك اليوم؟"). **Nothing is ever published without a person confirming the amount**: a listing for food that is not there wastes somebody's trip.
-- GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every shop, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent.
+- GET, POST `/providers/{id}/shelf`; PATCH, DELETE `/shelf/{id}` (G). Any listing can be saved to the shelf. Homes have one too.
+- POST `/shelf/{id}/publish` `{quantity?, pickup_start?, pickup_end?, expiry_date?, expiry_class?, cooked_at?}` → 201 `Listing`: an offer in two taps.
+- `remind` sends the notice `shelf_reminder` ("في شي رح ينكب اليوم؟"). **Nothing is ever published without a person confirming it**: a listing for food that is not there wastes somebody's trip.
+- GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every giver, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent.
+- `Listing.expiry_date` known: on the day that lies as many days before it as the giver chose (`providers.remind_before_days`, 1 to 14, default 3) the notice `expiry_soon` asks whether to lower the price, give it away, or leave it.
 
-### 15.7 What was saved
+### 15.7 The collector: from many kitchens to one farm
+
+Somebody with a cart or a van collects from everybody and brings it to people who keep animals.
+
+- `provider_kind` gains `feed_collector` جامع علف / Feed collector. `farm` stays. Anybody may take feed; no papers are asked for.
+- **Tell me when there is some:** PUT `/providers/{id}/feed-wants` `{kinds: feed_kind[], radius_km: 1-50, active: bool}` (G). A new feed listing in reach sends the notice `feed_nearby` `{count, listing_ids}`, at once for the first and then at most every 15 minutes. Old bread has no time to wait.
+- **A round:** POST `/rounds` `{provider_id, listing_ids: Uuid[] /* 2-30 */, lat, lng}` → 201 `Round { id, stops: [{claim: Claim, order: int, distance_m: int}], skipped: [{listing_id, code}] }`. It makes one ordinary claim for each place, all or as many as are still free, and puts them in a short order (nearest next, then improved by swapping). GET `/rounds/{id}`; GET `/rounds?state=open|closed`. At each stop the usual proof is made, so every kitchen has its record.
+- **Passed on:** a feed listing may name what it was made of: `collected_from: Uuid[]` (the giver's own completed feed claims, max 200, each used once). Trace follows the whole way: twelve shops → collector → farm. If one of the sources is reported, everybody after it is warned.
+- Takers of feed see distance, kind and how it is packed, on a map of their own. Weight is optional ("about a sack").
+
+### 15.8 What was saved
 
 `GET /impact?governorate?` → `{handovers: int, portions_free: int, units_sold: int, kg_people: int, kg_animals: int, since: Ts}`, counted from completed handovers only, cached 10 min. `kg_*` add up only listings that gave `unit_kg`. No estimates and no invented starting values: a new installation says 0.
 
-### 15.8 Acceptance, added to the list
+### 15.9 Acceptance, added to the list
 
 37. With the worker stopped, a claim after a step's time still gets the lower price.
 38. At `then_free_at` the remaining units become one free listing, held units stay paid, and one trace shows both.
@@ -898,8 +927,15 @@ ShelfItem { id, provider_id, product: Product|null, title, category, unit_label,
 42. A bulk free lot goes to one verified charity; a person without one is refused; ordinary free meals behave as before.
 43. An illness report on one lot freezes its other listings and warns their takers.
 44. From a saved shelf item to a live offer in two taps, measured on the screen.
-45. One product shows the offers of several shops, nearest and cheapest.
+45. One product shows the offers of several givers, nearest and cheapest.
 46. `/impact` equals a count made by hand over the demo data.
+64. A home offers a tin for a week, cheaper every day and free on the last, without typing a quantity: what, days, how, publish.
+65. An open offer takes claims from many people at once without a lost or doubled one, stops at "gone", and no response invents a number for it.
+66. No list, map or teaser holds a count of what is left.
+67. An offer that ends with something left asks its giver once, and one press with the three confirmations puts it on the feed map. Nothing gets there without a person.
+68. A round over 12 places makes 12 claims, or fewer with the reason for each one missing; two collectors who press together never hold the same place.
+69. The trace of a feed lot from a collector names every kitchen it came from, and a report on one of them warns the farm.
+70. A farm in reach hears of new dry bread within a minute.
 
 ## 16. Medicines, through pharmacies (added 30 Dec 2026)
 
@@ -998,15 +1034,19 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 |---|---|---|---|
 | POST `/auth/google` | - | `{credential: string /* Google ID token */, first_name?, last_name?, locale}` | 200 `Tokens` |
 | POST `/auth/email/start` | - | `{email, locale}` | 202 `{expires_in: 600, resend_after: 60, dev_code: string\|null}`, the same answer whether or not the address is known |
-| POST `/auth/email/verify` | - | `{email, code, first_name?, last_name?, locale}` | 200 `Tokens` |
+| POST `/auth/email/verify` | - | `{email, code, first_name?, last_name?, locale, credential?: string}` | 200 `Tokens` |
 
-- The first time makes the account, afterwards it opens the same one: the account is found by the **address in lower case**, whichever way in was used. There is no password and no separate sign-up.
+- The first time makes the account, afterwards it opens the same one: the account is found by its **proven address**, whichever way in was used. There is no password and no separate sign-up.
+- **Proven** means that a code reached that address, or that Google vouches for it. Only the account that proved an address is opened by it. If the address stands unproven on another account (section 5 lets anybody type one), it is taken off that account and the person who proves it gets a new one. An unfinished sign-up is replaced, and its password with it.
+- Addresses are compared in lower case. For `gmail.com` and `googlemail.com`, which are one mail service, dots before the `@` and everything from a `+` on do not count, because all of these reach the same mailbox. That form is only for finding an account and for "one address, one account"; the address is stored, shown and written to as it was typed.
 - A new address without names gets 409 `NAME_NEEDED` `{first_name: string|null, last_name: string|null}` (what Google knows, else null). Nothing is created and the code or credential is not used up; the client asks for the names and sends the same request again with them.
-- **Google:** the signature is checked against Google's published keys (kept for as long as their `Cache-Control` says), `aud` must be one of `GOOGLE_CLIENT_IDS`, `iss` is `accounts.google.com` or `https://accounts.google.com`, and `exp` and `email_verified: true` are required. Anything else: 401 `GOOGLE_REFUSED`. Google's keys not reachable: 503 `GOOGLE_UNREACHABLE`, and the client points at the e-mail field. `users.google_sub` (unique, null) is stored the first time; when a `sub` is known it decides, so that a changed address keeps its account.
-- **Code:** as in section 5: 6 digits, 10 minutes, 5 tries, resend after 60 s, 5 a day per address. An account that never proved its address and has never signed in is replaced by whoever proves it.
+- **Google:** the signature is checked against Google's published keys (kept for as long as their `Cache-Control` says), `aud` must be one of `GOOGLE_CLIENT_IDS`, `iss` is `accounts.google.com` or `https://accounts.google.com`, and `exp` and `email_verified: true` are required. Anything else: 401 `GOOGLE_REFUSED` `{reason: "invalid"}`. Google's keys not reachable: 503 `GOOGLE_UNREACHABLE`, and the client points at the e-mail field. `users.google_sub` (unique, null) is stored the first time; when a `sub` is known it decides, so that a changed address keeps its account.
+- **Google vouches for an address** only when it ends in `@gmail.com` (or `@googlemail.com`) or the token has `hd`, as Google's own guide says. For every other address the mailbox may belong to somebody else by now, so an unknown `sub` with one is answered with 401 `GOOGLE_REFUSED` `{reason: "use_email", email: string}`, and so is a second `sub` for an account that has one. The client then shows the e-mail field with that address in it.
+- `/auth/email/verify` takes the refused `credential` along: when it is genuine, its address is the one the code just proved, the account has no `sub` yet and no other account has this one, the `sub` is stored, and the next time one press is enough. In every other case it is ignored, and the code alone decides.
+- **Code:** 6 digits, 10 minutes, resend after 60 s. 5 codes a day and 5 wrong tries for an address **from one network**, and 15 codes a day and 15 wrong tries for one code from all networks together, so that nobody can shut a person out by using up their codes. Answers as in section 5: 429 `RATE_LIMITED`, 422 `WRONG_CODE`, 410 `CODE_EXPIRED`.
 - `Config` gains `sign_in: { google_client_id: string|null, email: bool, password: bool }`. A client shows only what is on. Google may be slow or closed in Syria, so its script is loaded after the page and the e-mail field never waits for it.
-- **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to; a business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`.
-- **Password:** `PASSWORD_SIGN_IN=admins|all`, `admins` by default and `all` in `docker-compose.yml` for the example accounts. With `admins`, `/auth/signup` and `/auth/password/*` give 501 `FEATURE_OFF` `{feature: "password"}` and `/auth/login` works for administrators alone. `DELETE /users/me` takes `{password}` or, for an account without one, `{code}` from `/auth/email/start`.
+- **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to: `PATCH /users/me` takes `phone: string|null`, stored as not proven (`phone_verified: false`); 409 `PHONE_TAKEN` when it is the proven number of somebody else. A business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`.
+- **Password:** `PASSWORD_SIGN_IN=admins|all`, `admins` by default and `all` in `docker-compose.yml` for the example accounts. With `admins`, `/auth/signup`, `/auth/resend`, `/auth/verify` and `/auth/password/*` give 501 `FEATURE_OFF` `{feature: "password"}`, and `/auth/login` works for administrators alone; anybody else gets 401 `INVALID_CREDENTIALS`, the same as for a wrong password, so that nobody learns who is one. Accounts that have only a phone number cannot get in then. `DELETE /users/me` takes `{password}` or, for an account without one, `{code}` from `/auth/email/start`.
 - Example accounts get addresses `layla@example.com`, `samia@example.com` and so on. In development the code is in `dev_code`, so they can be tried without any mail service.
 
 ### 18.2 What a visitor sees
@@ -1016,7 +1056,7 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 | Method, path | Auth | Request | Response |
 |---|---|---|---|
 | GET `/public/offers` | - | `governorate?, category?, offer_type?, limit?=12` (max 24) | `{items: Teaser[], total: int, capped: bool}`, closing soonest first |
-| GET `/public/offers/{id}` | - | | `Teaser`, for a link somebody sent; 404 when it is no longer live |
+| GET `/public/offers/{id}` | - | | `Teaser`, for a link somebody sent; 404 when it is not `active` or its `pickup_end` has passed |
 | GET `/public/map` | - | | `{items: [{governorate, offers: int, free: int}], total: int}`, all 14 governorates |
 
 ```ts
@@ -1025,10 +1065,11 @@ Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|nul
 ```
 
 - A teaser holds **no price, no name of a giver, no distance, no point and no quantity**. That is what signing in is for, and it keeps the market's data from being copied by a program that never signed in.
+- The title is the giver's own words. Runs of 5 or more digits are cut out of it, as in 14.4, so that it carries no phone number; a short price that somebody types into a title stays.
 - `area` is the town or quarter for a business, and the governorate alone for a home.
 - `Cache-Control: public, max-age=60, stale-while-revalidate=300`, no cookies, so that a CDN answers nearly all visitors. The server keeps the counts of `/public/map` for 60 s.
 - `total` counts at most 1,000 and then says `capped: true`.
-- Offers of a business past its verification date and medicines are never in a teaser.
+- Offers of a business past its verification date (14.3: not while a request is pending) and medicines are never in a teaser.
 
 ### 18.3 The clients
 
@@ -1039,9 +1080,9 @@ Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|nul
 
 ### 18.4 Acceptance, added to the list
 
-58. A new address by code and the same address by Google open one account; a second `sub` with the same address does not take it over once a `sub` is stored.
+58. A new address by code and the same address by Google open one account; a second `sub` with the same address does not take it over once a `sub` is stored. An address that an account never proved opens a new account, not that one. An address Google does not vouch for gets `use_email`, and after one code the same `credential` opens the account alone.
 59. A credential with a wrong `aud`, `iss`, signature, or `exp`, or with `email_verified: false`, is refused; so is an unsigned one and one signed with `HS256` and Google's public key.
-60. No visitor's answer holds a price, a giver's name, a point, a distance or a quantity. Checked over every route.
+60. No visitor's answer holds a price, a giver's name, a point, a distance or a quantity. Checked over every route; the reference data (`/categories`, `/governorates`, `/geo/*`, `/config`) and what people type into a title are not such fields.
 61. Without a token `/listings`, `/listings/{id}`, `/map` and `/providers/{id}` give 401.
-62. A code is not used up by `NAME_NEEDED`, and is used up by success.
+62. A code is not used up by `NAME_NEEDED`, and is used up by success. Codes asked for and wrong tries made from one network do not shut out the same person on another.
 63. The website works at 320 to 2560 px, in both languages, with the keyboard alone, and without Google.

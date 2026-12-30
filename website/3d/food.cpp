@@ -289,6 +289,54 @@ static void factory() {
   mesh("cord", 48, 12, [](double u, double v) { double a = u * tau, b = v * tau; return V{(.185 + .022 * cos(b)) * cos(a), .728 + .026 * sin(b), -.78 * (.185 + .022 * cos(b)) * sin(a)}; }, [](V, double u, double v) { return shade(skin(0x8A2E2A, .8), .85 + .25 * sin(u * 200 + v * 6)); });
 }
 
+// --- where food goes that people cannot eat any more: an Awassi sheep, white with a brown head, at a tub
+static double curls(double x, double y, double z) {  // round locks of wool, seamless all around the body
+  double best = 9; int i = int(floor(x)), j = int(floor(y)), k = int(floor(z));
+  for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++) {
+    int m = (k + c) * 57 + 11; double px = i + a + hash(i + a, j + b, m), py = j + b + hash(i + a, j + b, m + 1), pz = k + c + hash(i + a, j + b, m + 2);
+    best = std::min(best, (px - x) * (px - x) + (py - y) * (py - y) + (pz - z) * (pz - z));
+  }
+  return sqrt(std::max(0., 1 - best * 1.15));
+}
+static void sheep() {
+  auto ball = [](const char *name, int nu, int nv, V r, V at, double f, double lift, Skin deep, Skin light) {
+    auto p = [=](double u, double v) { double a = u * tau, b = v * tau / 2, s = std::max(sin(b), .002); V d{-cos(b), s * sin(a), s * cos(a)}; double k = 1 + lift * (curls(d.x * r.x * f + 9, d.y * r.y * f + 9, d.z * r.z * f + 9) - .6);
+      return V{at.x + d.x * r.x * k, at.y + d.y * r.y * k * (d.y < 0 ? .88 : 1), at.z + d.z * r.z * k}; };
+    mesh(name, nu, nv, p, [=](V, double u, double v) { double a = u * tau, b = v * tau / 2, s = sin(b); V d{-cos(b), s * sin(a), s * cos(a)}; double c = curls(d.x * r.x * f + 9, d.y * r.y * f + 9, d.z * r.z * f + 9);
+      Skin q = mix(deep, light, .25 + .85 * c); q.ao = (.35 + .65 * c) * (.72 + .28 * step(-.9, .2, d.y)); return q; });
+  };
+  Skin d = skin(0xC9B48F, .95), l = skin(0xFBF4E4, .95);
+  ball("wool", 150, 104, {.68, .43, .41}, {0, .84, 0}, 9.5, .1, d, l);
+  ball("chest", 84, 60, {.32, .37, .31}, {.47, .89, 0}, 9.5, .1, d, l);
+  ball("rump", 56, 40, {.14, .27, .21}, {-.66, .7, 0}, 9.5, .11, d, l);
+  // The head hangs from the neck (0,0,0) towards +x; it is turned as one piece.
+  Skin brown = skin(0x7A4524, .75), dun = skin(0xA9683A, .75);
+  vector<V> bone{{.002, 0, 0}, {.1, .015, 0}, {.148, .1, 0}, {.158, .24, 0}, {.138, .42, 0}, {.108, .62, 0}, {.096, .8, 0}, {.092, .91, 0}, {.066, .985, 0}, {.002, 1, 0}};
+  auto skull = [=](double u, double v) { double a = u * tau; V q = along(bone, v); double h = std::max(q.x, .001), t = q.y;
+    return V{-.1 + .54 * t, .035 * sin(t * tau / 2) - .06 * t + h * sin(a) * (1.04 + (sin(a) < 0 ? .1 * step(.15, .4, t) * step(.75, .5, t) : 0)), h * .84 * cos(a)}; };
+  mesh("face", 56, 60, skull, [=](V p, double u, double v) { Skin s = mix(brown, dun, step(.35, .95, v) * .7 + .35 * fbm(u * 9, v * 9, 211)); s = mix(s, skin(0x3E281C, .4), step(.93, .97, v)); double t = (p.x + .1) / .54, y = p.y + .06 * t; s = mix(s, skin(0x2C1A12, .7), step(.012, .004, fabs(y + .04)) * step(.78, .84, t)); return mix(s, skin(0x140C08, .5), step(.026, .016, hypot(t - .965, fabs(p.z) * 1.6 - .06) + fabs(y - .03) * .5)); });
+  ball("neck", 72, 48, {.27, .21, .2}, {-.17, .02, 0}, 9.5, .11, d, l);
+  mesh("ear", 24, 28, [](double u, double v) { double w = u * 2 - 1, h = .062 * pow(sin((.06 + .92 * v) * tau / 2), .7); return V{w * h, -.27 * v, .06 * sin(v * tau / 3) - .3 * w * w * h}; }, [=](V, double u, double v) { return mix(brown, dun, .5 * fabs(u * 2 - 1) + .3 * v); }, true);
+  mesh("bead", 20, 14, [](double u, double v) { double a = u * tau, b = v * tau / 2, r = std::max(.024 * sin(b), .0003); return V{r * cos(a), -.024 * cos(b), r * sin(a)}; }, [](V, double, double) { return skin(0x120C08, .06); });
+  vector<V> leg{{.001, 0, 0}, {.058, 0, 0}, {.062, .03, 0}, {.048, .09, 0}, {.043, .12, 0}, {.04, .28, 0}, {.05, .4, 0}, {.075, .56, 0}, {.001, .6, 0}};
+  turned("leg", 26, 40, [=](double v) { return along(leg, v); }, [](V p, double, double) { return p.y < .1 ? skin(0x33261D, .5) : mix(skin(0xE4D3B4, .9), skin(0xF7EDD8, .9), p.y * 2); });
+  // A tub cut from an old tyre, as they are used everywhere.
+  vector<V> tub{{0, .05, 0}, {.34, .05, 0}, {.42, .09, 0}, {.47, .2, 0}, {.47, .24, 0}, {.5, .262, 0}, {.535, .25, 0}, {.55, .18, 0}, {.53, .06, 0}, {.46, 0, 0}, {0, 0, 0}};
+  turned("tub", 96, 50, [=](double v) { return along(tub, v); }, [](V p, double u, double v) { Skin s = skin(0x34383B, .62); if (v > .66 && p.y > .05) s = shade(s, .8 + .4 * step(-.2, .3, sin(u * tau * 28 + p.y * 30))); s.ao = v < .4 ? .55 + .45 * step(.05, .24, p.y) : 1; return s; }, true);
+  mesh("crust", 34, 18, [](double u, double v) { double a = u * tau, b = v * tau / 2, k = 1 + .22 * noise(a * 1.4 + 3, v * 4, 221) + .1 * noise(a * 4, v * 9, 223), r = std::max(sin(b), .003) * k; return V{.15 * r * cos(a), -.045 * cos(b) * k, .11 * r * sin(a)}; },
+    [](V p, double u, double v) { return mix(skin(0xE6C48A, .9), skin(0xA5662B, .85), .4 + .9 * fbm(p.x * 16 + u, p.z * 16 + v, 225)); });
+}
+// --- a shawarma: thin bread rolled around meat, half in its paper
+static void wrap() {
+  auto roll = [](double u, double v, double r0) { double a = u * tau, x = -.8 + 1.6 * v, r = r0 * (1 - .22 * step(.55, 0, v)) * (1 + .02 * sin(a * 3 + x * 6)); return V{x, r + r * sin(a) * .94, r * cos(a)}; };
+  mesh("roll", 84, 90, [=](double u, double v) { V p = roll(u, v, .235); double a = u * tau; p.y += .012 * step(.25, .35, a / tau) * step(.8, .5, v); return p; },
+    [](V p, double u, double v) { double n = fbm(u * 5, p.x * 3, 231); Cell c = cell(u * 13, p.x * 6, 233); Skin s = mix(skin(0xF0D6A2, .8), skin(0xD9A661, .78), .45 + .8 * n); s = mix(s, skin(0x8A5122, .8), c.id > .55 ? step(.34, .1, c.d) * .75 : 0); return shade(s, 1 - .25 * step(.02, .0, fabs(u - .3))); }, true);
+  mesh("filling", 64, 24, [=](double u, double v) { double a = u * tau, r = std::max(.222 * (1 - v), .002), y = r * sin(a), z = r * cos(a); Cell c = cell(y * 17 + 5, z * 17 + 5, 235); return V{.775 + .075 * sqrt(std::max(0., 1 - c.d * c.d * 1.2)) * (1 - .5 * step(.17, .22, r)), .235 + y * .94, z}; },
+    [](V p, double, double) { double y = (p.y - .235) / .94; Cell c = cell(y * 17 + 5, p.z * 17 + 5, 235); Skin s = c.id < .5 ? mix(skin(0x8C4A22, .45), skin(0xC98246, .45), c.id * 2) : c.id < .68 ? skin(0xFDF6E6, .4) : c.id < .84 ? skin(0x7FA23C, .4) : skin(0xD5432B, .35); s.ao = 1 - .6 * step(.4, .8, c.d); return s; }, true);
+  mesh("paper", 108, 60, [=](double u, double v) { double w = v * .62, a = u * tau; V p = roll(u, w, .25 + .012 * noise(a * 3, v * 7, 241)); double end = step(.12, 0, v); p.y = .235 + (p.y - .235) * (1 - .8 * end); p.z *= 1 + .25 * end; p.x += v > .97 ? .02 * sin(a * 23) : 0; return p; },
+    [](V p, double u, double v) { double w = fabs(noise(u * 16, v * 6, 243)); Skin s = mix(skin(0xF7F3E8, .7), skin(0xD9D2BF, .7), step(.12, .0, w) * .6); double y = v * 9 + u * 3; return fabs(y - floor(y) - .5) < .13 ? mix(s, skin(0x2E6B4F, .6), .85) : s; }, true);
+}
+
 int main(int n, char **arg) {
   if (n != 3) return 1;
   string d = arg[1], what = arg[2];
@@ -298,6 +346,8 @@ int main(int n, char **arg) {
   if (what == "tray") sweets();
   else if (what == "bread") bread();
   else if (what == "factory") factory();
+  else if (what == "animals") sheep();
+  else if (what == "wrap") wrap();
   else if (what == "shop") { labneh(); tomato(); meat(); dish(); okra(); charms(); milk(); }
   else if (what == "app") { detail = .72; table(); sweets(); bread(); labneh(); tomato(); dish(); okra(); can(); milk(); }
   else return 3;
