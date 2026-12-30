@@ -92,7 +92,7 @@ Then write the code and the tests. Then tell me the exact command to check it.
 | 2 | 14.3: verification of people and shops | 32, 33 | the files of task 1, `api/admin.py` `services/admin.py` `services/listings.py` `worker.py` `core/config.py` |
 | 3 | 14.4: product names as typed, then a fixed list | 34 | `models/catalog.py` `services/listings.py` `services/feed.py` `core/arabic.py` `api/reference.py` `schemas/catalog.py` |
 | 4 | 14.5 and 17.3: market data, stored from the first offer, exported without persons | 35 (57 only after task 5) | `worker.py` `services/lifecycle.py` `services/admin.py` `models/catalog.py` `reference.py` |
-| 5 | 15.1 and 15.2: the price falls by itself, at cost, then free | 37, 38, 39 | `services/listings.py` `services/claims.py` `services/lifecycle.py` `services/feed.py` `worker.py` `models/catalog.py` |
+| 5 | 15.1 and 15.2: a lower price close to the expiry date, at cost | 37, 38, 39 | `services/listings.py` `services/claims.py` `services/lifecycle.py` `services/feed.py` `worker.py` `models/catalog.py` |
 | 6 | 15.3, 17.1 and 17.2: what is refused, meat, fish, cold food | the table part of 40, and 54, 55, 56 | `reference.py` `services/listings.py` `schemas/catalog.py` `models/catalog.py` |
 | 7 | 15.4: feed for animals | 40, 41 | `services/feed.py` `services/map.py` `services/listings.py` `schemas/catalog.py` |
 | 8 | 15.5: whole lots for charities, farms and companies | 42, 43 | `services/claims.py` `services/reports.py` `services/trace.py` `schemas/claims.py` |

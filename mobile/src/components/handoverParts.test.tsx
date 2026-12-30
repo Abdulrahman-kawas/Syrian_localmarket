@@ -74,13 +74,15 @@ describe('an offer in the list', () => {
     expect(screen.getByRole('button', { name: new RegExp(ar['offers.noMoney']) })).toBeTruthy();
     expect(screen.queryByText(/ل\.س/)).toBeNull();
   });
-  it('shows an expiry date only when it is near', async () => {
-    const expiry = (expiry_date: string) =>
+  it('shows the expiry date whenever there is one, near or far', async () => {
+    const expiry = (expiry_date: string | null) =>
       show(<OfferRow card={card({ expiry_date })} index={0} now={now} onPress={() => {}} />);
     await expiry('2026-05-14');
     expect(screen.getByText(/14\/5/)).toBeTruthy();
     await expiry('2026-09-01');
-    expect(screen.queryByText(/1\/9/)).toBeNull();
+    expect(screen.getByText(/1\/9/)).toBeTruthy();
+    await expiry(null);
+    expect(screen.queryByText(new RegExp(ar['offers.expiry'].split(' ')[0]!))).toBeNull();
   });
 });
 

@@ -29,8 +29,10 @@ export function when(iso) {
 }
 export const wrong = (e) => { const d = e.details ?? {}; return t(e.code === 'GOOGLE_REFUSED' && d.reason === 'use_email' ? 'errors.use_email' : t(`errors.${e.code}`) ? `errors.${e.code}` : 'errors.other', { ...d, until: d.until ?? d.available_at ? when(d.until ?? d.available_at) : '' }); };
 const area = (a) => a?.[`name_${lang}`] ?? a?.name_ar ?? '';
-const face = (o) => o.image?.url ?? o.images?.[0]?.url ?? `img/food_${STILL[o.category] ?? 'carton'}.webp`;
-const drawn = (o) => !(o.image?.url ?? o.images?.[0]?.url);
+const own = (o) => o.image?.url ?? o.images?.[0]?.url, shot = (o) => own(o) ?? `photo/${STILL[o.category] ?? 'carton'}_s.webp`;
+/** The giver's photograph. Without one: a photograph of that kind of food, and the card says that it is one. */
+const pic = (o, set) => h('span.pic', null, h('img', { src: shot(o), alt: '', ...set }), own(o) ? null : h('small', null, t('anyPic')));
+const day = (d) => { const [, m, x] = d.split('-').map(Number); return `${x}/${m}`; };
 export const coloured = (e, i) => { const [slug, , , deep, light] = GOVS[i]; for (const [k, v] of [['--g', deep], ['--gl', light], ['--motif', `url(${new URL(`img/motif_${slug}.png`, document.baseURI)})`]]) e.style.setProperty(k, v); return e; };
 
 // ---------- the frame: language, colours, header
@@ -70,9 +72,9 @@ async function load(more = false) {
 }
 function card(o, i) {
   const at = CODES.indexOf(o.governorate), u = user(), away = u && far(o.distance_m), giver = o.provider && (o.provider.name ?? t('house'));
-  const e = h(`a.card.lean${o.offer_type === 'free' ? '.gift' : ''}`, { href: `#offer=${o.id}`, 'data-id': o.id }, h('span.pic', null, h('img', { src: face(o), alt: '', width: 320, height: 320, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async', className: drawn(o) ? 'drawn' : 'photo' }), o.offer_type === 'free' ? h('b.tag.free', null, t('free')) : o.discount_percent ? h('b.tag', { dir: 'ltr' }, `-${o.discount_percent}%`) : null),
+  const e = h(`a.card.lean${o.offer_type === 'free' ? '.gift' : ''}`, { href: `#offer=${o.id}`, 'data-id': o.id }, pic(o, { width: 480, height: 480, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async' }), o.offer_type === 'free' ? h('b.tag.free', null, t('free')) : o.discount_percent ? h('b.tag', { dir: 'ltr' }, `-${o.discount_percent}%`) : null,
     h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [area(o.area), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join('، '))),
-      u ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.original_price && o.price ? h('s', null, money(o.original_price)) : null) : h('span.ask', null, t('see')), h('span.till', null, t('till', { t: when(o.pickup_end) }))));
+      u ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.original_price && o.price ? h('s', null, money(o.original_price)) : null) : h('span.ask', null, t('see')), h('span.till', null, o.expiry_date ? t('good', { d: day(o.expiry_date) }) : t('till', { t: when(o.pickup_end) }))));
   return h('li', { style: `--i:${i % 20}` }, at < 0 ? e : coloured(e, at));
 }
 function cards(more = false) {
@@ -191,7 +193,7 @@ function account() {
 async function offer(id) {
   if (!user()) {
     const o = S.items.find((x) => x.id === id) ?? await get(`/public/offers/${id}`).catch((e) => { open([h('h2', null, t('title')), h('p', null, wrong(e))], { shut: home }); });
-    if (!o) return; open([h('div.pair', null, h('span.pic', null, h('img', { src: face(o), alt: '', className: drawn(o) ? 'drawn' : 'photo' })), h('div', null, h('h2', null, o.title), h('p.by', null, area(o.area)), h('p', null, t('till', { t: when(o.pickup_end) })), h('p.sub', null, t('gate')), h('button.btn.wide', { type: 'button', onclick: () => door(() => { location.hash = `offer=${id}`; offer(id); }) }, t('inH'))))], { name: 'dish', shut: home });
+    if (!o) return; open([h('div.pair', null, pic(o), h('div', null, h('h2', null, o.title), h('p.by', null, area(o.area)), h('p', null, t('till', { t: when(o.pickup_end) })), h('p.sub', null, t('gate')), h('button.btn.wide', { type: 'button', onclick: () => door(() => { location.hash = `offer=${id}`; offer(id); }) }, t('inH'))))], { name: 'dish', shut: home });
     const i = CODES.indexOf(o.governorate); if (i >= 0) coloured(sheet, i); return;
   }
   let o; try { o = await get(`/listings/${id}`, S.me ?? {}); } catch (e) { return open([h('h2', null, t('title')), h('p', null, wrong(e))], { shut: home }); }
@@ -199,7 +201,7 @@ async function offer(id) {
   const step = (d) => { n = Math.max(1, Math.min(most, n + d)); count.textContent = n; if (o.price) total.textContent = money(o.price * n); };
   const take = h('button.btn.wide', { type: 'button', onclick: async () => { take.disabled = true; try { const c = await post('/claims', { listing_id: o.id, quantity: n }, { once }); location.hash = `claim=${c.id}`; } catch (e) { take.disabled = false; oops(say, e); } } }, t(free ? 'takeFree' : 'take'));
   const home_ = o.provider.kind === 'individual', trust = o.trust ?? {}, line = (k, ...v) => v.some(Boolean) ? h('div', null, h('dt', null, k), h('dd', null, ...v)) : null;
-  open([h('div.pair', null, h('span.pic', null, h('img', { src: face(o), alt: '', className: drawn(o) ? 'drawn' : 'photo' })), h('div', null, h('h2', null, o.title),
+  open([h('div.pair', null, pic(o), h('div', null, h('h2', null, o.title),
     h('p.cost', null, total, o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.discount_percent && o.price ? h('b.off', { dir: 'ltr' }, `-${o.discount_percent}%`) : null),
     h('p.by', null, h('b', null, o.provider.name ?? t('house')), ' ', trust.verified ? h('i.ok', null, '✓') : null, ' ', trust.deals ? t('deals', { n: trust.deals, p: trust.people }) : t('firstDeal')),
     o.description ? h('p', null, o.description) : null,
@@ -214,14 +216,14 @@ async function offer(id) {
 async function mine(state = 'open') {
   if (!user()) return door(() => mine()); const tabs = h('div.seg', { role: 'group' }, ['open', 'closed'].map((k) => h('button', { type: 'button', 'aria-pressed': k === state, onclick: () => mine(k) }, t(k)))), box = h('div', null, h('p.fine', null, t('loading')));
   open([h('h2', null, t('mineH')), tabs, box], { shut: home });
-  try { const { items } = await get('/claims', { role: 'receiver', state, limit: 50 }); box.replaceChildren(items.length ? h('ul.plainlist', null, items.map((c) => h('li', null, h('a.rowbtn', { href: `#claim=${c.id}` }, h('img', { src: face(c.listing), alt: '', width: 56, height: 56 }), h('b', null, c.listing.title), h('span', null, t(`states.${c.state}`)))))) : h('p.sub', null, t('noMine'))); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
+  try { const { items } = await get('/claims', { role: 'receiver', state, limit: 50 }); box.replaceChildren(items.length ? h('ul.plainlist', null, items.map((c) => h('li', null, h('a.rowbtn', { href: `#claim=${c.id}` }, h('img', { src: shot(c.listing), alt: '', width: 56, height: 56 }), h('b', null, c.listing.title), h('span', null, t(`states.${c.state}`)))))) : h('p.sub', null, t('noMine'))); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
 }
 let watch = 0;
 async function claim(id) {
   if (!user()) return door(() => claim(id)); let c; try { c = await get(`/claims/${id}`); } catch (e) { return open([h('h2', null, t('mineH')), h('p', null, wrong(e))], { shut: home }); }
   clearTimeout(watch); const back = h('a.link', { href: '#mine' }, t('mineH')), kit = c.proof_kit, place = c.pickup, say = h('p.fine', { role: 'status' });
   const stop = h('button.link', { type: 'button', onclick: () => { stop.replaceWith(h('span.row', null, t('sure'), h('button.link', { type: 'button', onclick: async () => { try { await post(`/claims/${id}/cancel`); } catch (e) { return oops(say, e); } claim(id); load(); refresh(); } }, t('yes')), h('button.link', { type: 'button', onclick: () => claim(id) }, t('no')))); } }, t('cancel'));
-  if (c.state === 'completed') return open([h('div.done', null, h('img', { src: face(c.listing), alt: '', width: 200, height: 200 }), h('h2', null, t('doneH')), h('p', { dir: 'auto' }, t('doneP', { n: c.record_no })), back)], { shut: home, name: 'won' });
+  if (c.state === 'completed') return open([h('div.done', null, h('img', { src: shot(c.listing), alt: '', width: 200, height: 200 }), h('h2', null, t('doneH')), h('p', { dir: 'auto' }, t('doneP', { n: c.record_no })), back)], { shut: home, name: 'won' });
   if (c.state === 'awaiting_giver') { open([h('h2', null, t('waitH')), h('p.sub', null, t('waitP', { t: when(c.accept_by) })), h('p', null, h('b', null, c.listing.title)), say, h('p.row', null, stop, back)], { shut: home }); watch = setTimeout(() => sheet.open && location.hash.includes(id) && claim(id), 8000); return; }
   if (c.state !== 'reserved' || !kit) return open([h('h2', null, c.listing.title), h('p.sub', null, t(`states.${c.state}`)), back], { shut: home });
   const { keyOf, bytes, stepOf, numberAt, qrText } = await import('./proof.js'), qr = (await import('../vendor/qrcode.mjs')).default, key = await keyOf(bytes(kit.live_key)), token = bytes(kit.qr_token);
@@ -252,7 +254,7 @@ $('#filters').addEventListener('submit', (e) => { e.preventDefault(); S.q = $('#
 $('#cat').addEventListener('change', (e) => { S.cat = e.target.value; again(); }); $('#sort').addEventListener('change', (e) => { S.sort = e.target.value; load(); });
 let typed = 0; $('#q').addEventListener('input', (e) => { clearTimeout(typed); typed = setTimeout(() => { S.q = e.target.value.trim(); load(); refresh(); }, 350); });
 $('#everywhere').addEventListener('click', () => { S.type = S.cat = S.q = ''; $('#q').value = ''; S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(null); }); $('#more').addEventListener('click', () => load(true));
-addEventListener('theme', () => S.street?.look(sight())); onSession(() => frame());
+addEventListener('theme', () => S.street?.look(sight())); Light($('#wall')); onSession(() => frame());
 // The picture of the pressed card grows into the offer.
 document.addEventListener('click', (e) => { const c = e.target.closest('a.card'); if (!c || e.metaKey || e.ctrlKey || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return; e.preventDefault(); const img = $('img', c); img.style.viewTransitionName = 'food'; const t0 = document.startViewTransition(async () => { img.style.viewTransitionName = ''; history.pushState(null, '', c.getAttribute('href')); await offer(c.dataset.id); }); t0.finished.catch(() => {}); });
 

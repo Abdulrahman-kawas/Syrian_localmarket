@@ -89,6 +89,9 @@ function Offer({ teaser }: { teaser: Teaser }) {
         <Facts
           facts={[
             { label: t('listing.where'), value: areaName(teaser.area, i18n) },
+            ...(teaser.expiry_date
+              ? [{ label: t('listing.expiry'), value: i18n.date(teaser.expiry_date) }]
+              : []),
             { label: t('listing.pickup'), value: i18n.until(new Date(teaser.pickup_end), now) },
             { label: t('offers.category'), value: t(`category.${teaser.category}`) },
           ]}

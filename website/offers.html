@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>لمّة: العروض</title>
-<meta name="description" content="شي طيّب لأيام معيّنة بكل محافظات سوريا، بسعر أقل أو هدية.">
+<meta name="description" content="منتجات قرّب تاريخ صلاحيتها بكل محافظات سوريا، بسعر أقل أو هدية.">
 <meta name="theme-color" content="#EAF5ED">
 <script>try { const m = localStorage.getItem('theme'); if (m) document.documentElement.dataset.theme = m; } catch {}</script>
 <link rel="preload" href="fonts/lalezar-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -26,7 +26,7 @@
 <p id="demo" class="demo" data-t="demo" hidden></p>
 <main id="main" class="board">
   <section class="stage" id="stage" data-label="map">
-    <div class="motif" aria-hidden="true"></div>
+    <div class="motif" aria-hidden="true"></div><canvas id="wall" class="light" aria-hidden="true"></canvas>
     <div class="map3" id="country"><canvas></canvas><div class="names" role="group" data-label="syria"></div></div>
     <div id="street" class="street" hidden></div>
     <p id="mapNote" class="mapnote" role="status" hidden></p>
@@ -55,6 +55,7 @@
 <script src="strings.js"></script>
 <script src="scene.js"></script>
 <script src="react.js"></script>
+<script src="light.js"></script>
 <script type="module" src="market/page.js"></script>
 </body>
 </html>

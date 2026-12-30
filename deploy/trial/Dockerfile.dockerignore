@@ -13,3 +13,4 @@
 **/.env*
 backend/media_store
 backend/tests
+website/3d

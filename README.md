@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.webp" width="100%" alt="Four arches of pale stone on deep green with mujaddara, sweets, bread and tomatoes in them, beside the name Lamma in English and Arabic and the words: Here for one another">
+  <img src="docs/images/banner.webp" width="100%" alt="Four arches of pale stone on deep green with photographs of kunafa, bread, white cheese and baklava in them, beside the name Lamma in English and Arabic and the words: Here for one another">
 </p>
 
 <h1 align="center">Lamma · لمّة</h1>
@@ -29,9 +29,9 @@
 
 ---
 
-Trader and neighbour alike, we all need each other. Anybody can offer a certain food here, **from the day they choose to the day they choose**, and a seller gets part of the cost back. A single loaf is as welcome as a whole carton, and nobody has to count. It helps people, it helps sellers, it lets people help one another, and it means less waste and smaller losses for traders, factories and farms.
+Trader and neighbour alike, we all need each other. **When a product comes close to its expiry date, its price goes down here**, or it becomes a gift, and it reaches somebody while it is good. The seller gets part of the cost back and decides from which date to which date. A single loaf is as welcome as a whole carton. It helps people, it helps sellers, it lets people help one another, and it means less waste and smaller losses for traders, factories and farms.
 
-- **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is close to its date, at least 10 % below its usual price. The price can fall by itself from day to day.
+- **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is close to its date, at least 10 % below its usual price. Every offer shows its expiry date, the old price and the new one.
 - **Sakbeh.** A plate for the neighbours, an old Syrian habit. Anybody, homes included, gives food as a gift. One portion goes to exactly one person.
 - **For animals.** What is no longer for people becomes feed. A collector calls on everybody in one round and brings it to a farm.
 - **A record for every handover.** Who gave, who took, what, when, and how we know. Nobody can change or delete it afterwards.
@@ -70,11 +70,11 @@ Colour means place. Damascus has damask, Aleppo its stacked laurel soap, Hama th
 
 ## The website
 
-<img src="docs/images/website.webp" width="100%" alt="The website by day and by night, the offers page with a street map of Damascus and prices on it, and two phones in Arabic with the map of Syria and an Awassi sheep at its tub">
+<img src="docs/images/website.webp" width="100%" alt="The website by day and by night, the offers page with a street map of Damascus and prices on it, and two phones in Arabic with the map of Syria and a plate of cheese close to its expiry date">
 
-Pick a food and move through its days: reduced, at cost, a gift, and in the end feed for animals. Then try "I have food": what, from which day to which day, and how. Food and sheep are modelled with formulas in the way of the [Saql engine](https://github.com/Pythonation/saql-3d-stores) and drawn live, without a framework and without a single downloaded 3D file.
+Pick a product and see its expiry date, the old price, the new one and the dates of the offer. Then try "I have food": what it is, when it expires, from which date to which date, and how. The food is shown in real photographs, each one with [the name of who took it](website/photos.html) (CC BY 2.0).
 
-The second page has the offers: Syria as 14 inlaid blocks, then streets with the price at every door. Anybody can look. Price, place and reserving come after signing in with one press (Google) or a code by e-mail. A shop puts itself on the map street by street. Day and night look, and an ornament that stays quiet until your mouse passes over it.
+The second page has the offers: Syria as 14 inlaid blocks, then streets with the price at every door. Anybody can look. Price, place and reserving come after signing in with one press (Google) or a code by e-mail. A shop puts itself on the map street by street. A look for the day and one for the night; behind both, an ornament whose lines are lit very softly from behind, as if they were cut through.
 
 ## Run it
 
@@ -167,7 +167,7 @@ npm run lint && npm run typecheck && npm test
 ```mermaid
 flowchart LR
     M["App<br/>Expo, React Native"] --> API
-    S["Website<br/>plain web, live 3D"] --> API
+    S["Website<br/>plain web, map in 3D"] --> API
     W["Admin web<br/>React"] --> API
     API["API<br/>FastAPI, any number of copies"] --> PG[("PostgreSQL 16<br/>+ PostGIS")]
     API --> ST["Pictures<br/>disk, S3 or Azure Blob"]
@@ -192,9 +192,9 @@ How this was measured, and what it does not show: [PERFORMANCE.md](docs/PERFORMA
 
 | | |
 |---|---|
-| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with live 3D and offers |
+| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with offers and a map of Syria in 3D |
 | 🔨 Being built now | trust marks and verified shops, aliases, a fixed list of products, market figures without personal data; signing in with Google or an e-mail code in the app |
-| 📋 Decided, next | offers from one day to another without counting, prices that fall by themselves, factory lots, animal feed and its collectors, rules for meat, fish and chilled food, medicines through pharmacies (switched off at first) |
+| 📋 Decided, next | offers without counting, a reminder before the expiry date, factory lots, animal feed and its collectors, rules for meat, fish and chilled food, medicines through pharmacies (switched off at first) |
 | ⚠️ Not tried yet | real phones, the Google button with a real client ID, the camera on a device, push messages, a public server |
 
 ## Design
@@ -209,7 +209,7 @@ The app wears its first design. Four more were drawn for the same screens, and t
 backend/      API and worker
 mobile/       the app
 admin-web/    the administrators' website
-website/      the public website and its 3D models
+website/      the public website, its photographs and its map in 3D
 infra/        the backend on Azure, described with Bicep
 deploy/trial/ everything in one container, for trying it with a few friends (steps in Arabic)
 docs/         documents

@@ -38,6 +38,8 @@ _COLUMNS = (
     Listing.area_ar,
     Listing.area_en,
     Listing.discount_percent,
+    Listing.expiry_date,
+    Listing.expiry_class,
     Listing.pickup_end,
 )
 
@@ -119,6 +121,8 @@ def _describe(db: Session, rows: Any) -> list[dict[str, Any]]:
             "governorate": row.governorate,
             "area": _area(row),
             "discount_percent": row.discount_percent,
+            "expiry_date": row.expiry_date,
+            "expiry_class": row.expiry_class,
             "pickup_end": row.pickup_end,
         }
         for row in rows

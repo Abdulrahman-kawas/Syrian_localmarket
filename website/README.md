@@ -5,14 +5,15 @@ Two pages, Arabic and English, no framework and nothing to install: the front pa
 | File | What it is |
 |---|---|
 | `index.html` `style.css` | the page and its look |
-| `strings.js` | every sentence in both languages, the governorates, the foods with their days and prices, the sample offers |
-| `site.js` | the food and its days, "I have food", the collector's round, offers, handover, factories, languages. `APP` at the top is the address of the app; while it is empty the page shows no button for it |
+| `strings.js` | every sentence in both languages, the governorates, the products with their expiry dates and prices, the sample offers |
+| `site.js` | the product close to its expiry date, "I have food", the collector's round, offers, handover, factories, languages. `APP` at the top is the address of the app; while it is empty the page shows no button for it |
 | `offers.html` `offers.css` `market/` | the offers page, see below |
 | `react.js` | how both pages answer to the mouse (barely: a slight lean, a slightly darker line) and to a press (the ornament spreads from the pressed spot), and the button for day and night |
 | `vendor/` | the map engine MapLibre GL JS (BSD) and a QR code maker (MIT), as delivered by their makers |
-| `scene.js` `things.js` | draws the models with WebGL 2, and puts them together |
-| `models/` `img/food_*` | made by `3d/`, not by hand |
-| `3d/` | the models as formulas (C++), in the way of the [Saql engine](https://github.com/Pythonation/saql-3d-stores), whose header and MIT licence are in `3d/saql/` |
+| `light.js` | the ornament as a pierced wall: only its lines are lit, very faintly, from behind |
+| `photo/` `photos.html` | real photographs of food, 1000 px and a square of 480 px (`_s`), and the page that names who took each one (CC BY 2.0, found through Open Images). A new photograph needs its line there |
+| `scene.js` | draws the map of Syria with WebGL 2 |
+| `3d/` | no longer on the pages: the food models as formulas (C++), what they were built into, and their pictures, in the way of the [Saql engine](https://github.com/Pythonation/saql-3d-stores), whose header and MIT licence are in `3d/saql/` |
 
 ## The offers page
 
@@ -27,16 +28,14 @@ Two pages, Arabic and English, no framework and nothing to install: the front pa
 | `proof.js` | the number and the QR code, byte for byte as in `docs/CONTRACT.md` section 8 |
 | `words.js` | every sentence in both languages |
 
-A visitor sees what there is, where roughly, and until when. Price, place, giver and reserving come after signing in.
+A visitor sees what there is, where roughly, and its expiry date. Price, place, giver and reserving come after signing in.
 
 ## Work on it
 
 See it: `python3 -m http.server 8090` in this folder, then http://localhost:8090.
 
-Change a model: edit `3d/food.cpp`, then `python3 3d/build.py`. New still pictures: `node 3d/stills.cjs` (needs Playwright), then turn the PNG files into WebP. `models/shop.js` is used only for those pictures and is not kept.
+**Two looks.** Day: pearl, white, light green. Night: deep green. Behind the words a very faint ornament whose lines are lit softly from behind, as if they were cut through, and photographs in plain stone arches. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
 
-**Two looks.** Day: pearl, white, light green. Night: deep green. Behind the words a very faint, still ornament and a plain stone arch: no glow, no shine, nothing that follows the mouse. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
-
-Without WebGL 2 the page shows still pictures. With "reduce motion" nothing moves by itself.
+Without WebGL 2 the ornament is a still drawing and Syria a flat map. With "reduce motion" nothing moves by itself.
 
 **Samples:** the shops, prices and numbers of handovers are samples and the page says so. They come from the API once it is online.

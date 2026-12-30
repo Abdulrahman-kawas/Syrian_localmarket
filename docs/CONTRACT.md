@@ -838,7 +838,7 @@ Insights { rows: int,           // offers that ended in the range
 35. The export of a group with 4 givers shows only `other`, and neither `other`, nor two exports subtracted, nor one grouping subtracted from another shows that group; a giver with one very large handover among many small ones is not shown either; the database columns of both fact tables and of `market_groups` hold no id of a person, provider or listing.
 36. The load test of item 15 still passes with trust on every card, and so does the map with `verified=true`.
 
-## 15. Everything has its use: the giver's days, falling prices, and animals at the end (rewritten 30 Dec 2026)
+## 15. Everything has its use: a lower price close to the expiry date, the giver's dates, and animals at the end (rewritten 30 Dec 2026)
 
 **What the owner wants, in short.** Most food that is thrown away was still good a day, three days or a week before. Whoever has it, a home, a shop or a factory, offers it in time: **the giver decides from which day to which day**, and whether to sell it for less, at cost, or give it away. What comes in makes up for part of the loss. What people can no longer eat goes to animals, quickly, also through somebody who collects it from everybody. Nothing is left to throw away. **The product is about days and about where the food goes next, not about counting what is left.** Built after section 18. Where this section and an earlier one differ, this one wins.
 
@@ -851,13 +851,14 @@ Insights { rows: int,           // offers that ended in the range
 - Lists, maps and teasers never show how many are left. The page of one offer does, only when the giver typed a number.
 - An offer that starts later is seen by others from its first day on. The giver sees it as planned.
 
-### 15.1 The price falls by itself, if the giver wants
+### 15.1 The price is lowered when the expiry date comes close
 
-- `ListingInput` (sale) gains `price_steps?: [{at: Ts, price: Money}]` (max 10, times rising between `pickup_start` and `pickup_end`, prices falling) and `then_free_at?: Ts` (after the last step, at least 30 min before `pickup_end`). The form offers "cheaper every day", "at cost on the last day" and "free on the last day" as one press each.
-- **The price of a claim is fixed when it is made** and is worked out from the steps and the server's clock, never from the stored column, so nobody pays an old price because a job ran late. The worker updates `price` and `discount_percent` for the feed within 60 s of each step.
-- `then_free_at`: the worker ends the sale listing and opens a **new free listing** with what is left, one portion per person, `continued_from: Uuid`. Units already held stay with the sale. `Trace` shows both as one story.
-- Only the owner sees the coming steps (`OwnerCard.price_steps`, `then_free_at`). Everybody else sees the price now, and `Card.price_was: Money|null` when it fell in the last 24 h. Showing the next step would teach people to wait.
-- Editing steps with live claims is allowed: it cannot touch what is already claimed.
+This is what the project is for: a product comes close to the end of its shelf life, so its price goes down and it reaches somebody while it is good.
+
+- **The giver sets the price.** Nothing falls by itself and no screen shows a ladder of days. (An earlier draft let the price fall step by step; the owner took it out on 30 December 2026.)
+- Every card, page and teaser shows the **expiry date** when it is known, the old price and the new one. The offer runs from one date to another (15.0), and an offer for people never ends after its expiry date.
+- The notice `expiry_soon` (15.6) asks the giver in time whether to lower the price or give the product away.
+- `price` can be changed while the offer is live. **The price of a claim is the one at which it was made**: a change never touches what is already reserved.
 
 ### 15.2 At cost
 
@@ -895,7 +896,7 @@ Insights { rows: int,           // offers that ended in the range
 
 ```ts
 ShelfItem { id, provider_id, product: Product|null, title, category, unit_label, unit_kg, original_price, image: Image|null, contains, storage_note,
-            purpose, days: int /* 1-30 */, daily_hours: {from, to}|null, steps: [{minutes_before_end: int, percent_off: int}], then_free_minutes: int|null,
+            purpose, days: int /* 1-30 */, daily_hours: {from, to}|null, percent_off: int|null,
             remind: {days: int[] /* 0-6 */, at: "HH:MM"}|null, active: boolean }
 ```
 
@@ -921,9 +922,9 @@ Somebody with a cart or a van collects from everybody and brings it to people wh
 
 ### 15.9 Acceptance, added to the list
 
-37. With the worker stopped, a claim after a step's time still gets the lower price.
-38. At `then_free_at` the remaining units become one free listing, held units stay paid, and one trace shows both.
-39. No response to anybody but the giver's members shows a coming step.
+37. Changing the price of a live offer leaves every claim that was already made at its own price.
+38. An offer for people cannot be published or edited to end after its expiry date.
+39. A visitor, too, sees the expiry date of every offer that has one.
 40. Every cell of the table in 15.3 has a test; feed never appears without `purpose=animals`, over every route that lists or counts offers.
 41. Feed cannot become food by any edit, shelf item or continuation.
 42. A bulk free lot goes to one verified charity; a person without one is refused; ordinary free meals behave as before.
@@ -931,7 +932,7 @@ Somebody with a cart or a van collects from everybody and brings it to people wh
 44. From a saved shelf item to a live offer in two taps, measured on the screen.
 45. One product shows the offers of several givers, nearest and cheapest.
 46. `/impact` equals a count made by hand over the demo data.
-64. A home offers a tin for a week, cheaper every day and free on the last, without typing a quantity: what, days, how, publish.
+64. A home offers a tin that expires in two weeks, from one date to another, for less, without typing a quantity: what, expiry date, dates, how, publish.
 65. An open offer takes claims from many people at once without a lost or doubled one, stops at "gone", and no response invents a number for it.
 66. No list, map or teaser holds a count of what is left.
 67. An offer that ends with something left asks its giver once, and one press with the three confirmations puts it on the feed map. Nothing gets there without a person.
@@ -1064,7 +1065,7 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 
 ```ts
 Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|null, governorate: string,
-         area: Area, discount_percent: int|null, pickup_end: Ts }
+         area: Area, discount_percent: int|null, expiry_date: string|null, expiry_class: string|null, pickup_end: Ts }
 ```
 
 - A teaser holds **no price, no name of a giver, no distance, no point and no quantity**. That is what signing in is for, and it keeps the market's data from being copied by a program that never signed in.

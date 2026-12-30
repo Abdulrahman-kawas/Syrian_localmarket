@@ -545,6 +545,8 @@ export interface Teaser {
   governorate: GovernorateCode;
   area: Area;
   discount_percent: number | null;
+  expiry_date: string | null;
+  expiry_class: string | null;
   pickup_end: Ts;
 }
 export type TeaserFilters = Pick<FeedFilters, 'governorate' | 'category' | 'offer_type'>;

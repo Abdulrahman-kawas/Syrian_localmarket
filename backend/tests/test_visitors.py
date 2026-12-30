@@ -57,6 +57,8 @@ TEASER = {
     "governorate",
     "area",
     "discount_percent",
+    "expiry_date",
+    "expiry_class",
     "pickup_end",
 }
 

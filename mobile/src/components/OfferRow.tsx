@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import type { Card } from '@/api/types';
 import { useI18n } from '@/i18n';
-import { expiryIsNear, whereLine } from '@/lib/describe';
+import { whereLine } from '@/lib/describe';
 import { parts } from '@/looks/parts';
 import { courseState } from './timeCourse';
 
@@ -22,10 +22,7 @@ export const OfferRow = memo(function OfferRow({ card, index, now, onPress }: Of
   const where = i18n.list([whereLine(card, i18n), deals > 0 && count('trust.deals', deals)]);
   const closes = until(ends, now);
   const free = card.offer_type === 'free';
-  const expiry =
-    card.expiry_date && expiryIsNear(card, now)
-      ? t('offers.expiry', { date: date(card.expiry_date, true) })
-      : null;
+  const expiry = card.expiry_date ? t('offers.expiry', { date: date(card.expiry_date, true) }) : null;
   const cost = free
     ? `${t('offers.sakbeh')}. ${t('offers.noMoney')}`
     : `${price(Number(card.price))}. ${t('offers.was', { price: price(Number(card.original_price)) })}`;

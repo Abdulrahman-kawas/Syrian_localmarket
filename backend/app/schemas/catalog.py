@@ -169,6 +169,8 @@ class Teaser(Out):
     governorate: GovernorateCode
     area: Area
     discount_percent: int | None
+    expiry_date: date | None
+    expiry_class: ExpiryClass | None
     pickup_end: Ts
 
 

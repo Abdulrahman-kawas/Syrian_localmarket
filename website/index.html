@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لمّة: الناس لبعضها</title>
-<meta name="description" content="فكرة بين الناس: شي معيّن، من تاريخ لتاريخ، بسعر أقل، أو بالرسمال، أو هدية. من البيوت والمحلات والمعامل بسوريا.">
+<meta name="description" content="منتجات قرّب تاريخ صلاحيتها، بسعر أقل أو هدية، من البيوت والمحلات والمعامل بسوريا.">
 <meta name="theme-color" content="#EAF5ED">
 <script>try { const m = localStorage.getItem('theme'); if (m) document.documentElement.dataset.theme = m; } catch {}</script>
 <link rel="preload" href="fonts/lalezar-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,26 +29,17 @@
 </header>
 <main id="main">
   <section class="hero">
-    <div class="motif" aria-hidden="true"></div>
+    <div class="motif" aria-hidden="true"></div><canvas id="wall" class="light" aria-hidden="true"></canvas>
     <div class="words">
       <h1 data-t="h1">الناس لبعضها</h1>
       <p class="lead" data-t="lead"></p>
       <div id="foods" role="group" data-label="pick"></div>
     </div>
-    <div class="view tray">
-      <div class="niche" aria-hidden="true"><div class="arch"><i></i></div></div>
-      <img id="still" src="img/food_sweets.webp" alt="" width="480" height="480">
-      <canvas id="tray" tabindex="0" role="img" data-label="drag"></canvas>
-      <p class="note" data-t="still"></p>
-    </div>
+    <div class="tray"><div class="arch"><i><img id="shot" src="photo/cheese.webp" alt="" width="1000" height="667" fetchpriority="high"></i></div></div>
     <div class="deal" aria-live="polite">
-      <p class="what"><span id="fname"></span> <b id="now"></b></p>
-      <p class="cost"><strong id="price"></strong> <s id="old" hidden></s></p>
-      <p class="state"><b id="stage"></b> <span id="then"></span></p>
-    </div>
-    <div class="clock">
-      <input id="hour" type="range" min="0" max="3" step="1" value="0" data-label="timeLabel" aria-label="اليوم">
-      <ul id="marks"></ul>
+      <p class="what" id="fname"></p>
+      <p class="cost"><strong id="price"></strong> <s id="old"></s> <b id="cut" class="off" dir="ltr"></b></p>
+      <dl><div><dt data-t="expiry"></dt><dd id="exp"></dd></div><div><dt data-t="offer"></dt><dd id="span"></dd></div></dl>
       <p class="go"><a class="btn pull" href="#give" data-t="give"></a> <a class="btn ghost pull" href="offers.html" data-t="see"></a></p>
     </div>
   </section>
@@ -68,16 +59,16 @@
       <div class="maker">
         <div class="ask">
           <h3 data-t="q1"></h3><div id="have" class="pics"></div>
-          <h3 data-t="q2"></h3><div id="days"></div>
-          <h3 data-t="q3"></h3><div id="ways"></div><p id="why" class="fine" role="status"></p>
+          <h3 data-t="q2"></h3><p class="days"><label><span data-t="expiry"></span><input type="date" id="exDate"></label></p>
+          <h3 data-t="q3"></h3><p class="days"><label><span data-t="fromDay"></span><input type="date" id="fromDate"></label><label><span data-t="toDay"></span><input type="date" id="toDate"></label></p><p id="late" class="fine" role="status"></p>
+          <h3 data-t="q4"></h3><div id="ways"></div><div id="cuts" role="group" data-label="cutLabel"></div><p id="why" class="fine" role="status"></p>
         </div>
         <div class="offer lit" role="status">
           <p class="cap" data-t="yours"></p>
-          <img id="oImg" src="img/food_cans.webp" alt="" width="480" height="480">
-          <h3 id="oName"></h3><p id="oDays"></p>
+          <img id="oImg" class="shot" src="photo/cheese.webp" alt="" width="1000" height="667" loading="lazy">
+          <h3 id="oName"></h3>
           <p class="oCost"><strong id="oPrice"></strong> <s id="oOld"></s> <b id="oOff" class="off" dir="ltr"></b></p>
-          <label id="oDown"><input type="checkbox" id="down" checked> <span data-t="down"></span></label>
-          <ol id="oSteps"></ol><p id="oNote" class="fine"></p>
+          <dl><div><dt data-t="expiry"></dt><dd id="oExp"></dd></div><div><dt data-t="offer"></dt><dd id="oDays"></dd></div></dl><p id="oNote" class="fine"></p>
         </div>
       </div>
       <ul id="shoplist"></ul>
@@ -93,10 +84,7 @@
       </div>
       <div class="trip">
         <svg id="map" viewBox="0 0 600 300" role="img" data-label="mapLabel"></svg>
-        <div class="view flock">
-          <img src="img/food_sheep.webp" alt="" width="480" height="480" loading="lazy">
-          <canvas id="sheep" tabindex="0" role="img" data-label="drag"></canvas>
-        </div>
+        <img class="shot" src="photo/sheep.webp" alt="" width="1000" height="662" loading="lazy">
         <button id="round" class="btn" type="button" data-t="round"></button>
       </div>
     </div>
@@ -108,7 +96,7 @@
       <p class="sub" data-t="offersP"></p>
       <div id="products"></div>
       <div class="split">
-        <figure><img id="big" src="img/food_bread.webp" alt="" width="480" height="480"><figcaption><span id="pname"></span> <small id="cold" hidden data-t="cold"></small></figcaption></figure>
+        <figure><img id="big" class="shot" src="photo/bread.webp" alt="" width="1000" height="744" loading="lazy"><figcaption><span id="pname"></span> <small id="cold" hidden data-t="cold"></small></figcaption></figure>
         <div>
           <div class="sort"><button id="near" type="button" data-t="near"></button><button id="cheap" type="button" data-t="cheap"></button></div>
           <ul id="shops"></ul>
@@ -119,16 +107,13 @@
   </section>
 
   <section id="handover" class="second">
-    <div class="motif" aria-hidden="true"></div>
+    <div class="motif" aria-hidden="true"></div><canvas id="wall2" class="light" aria-hidden="true"></canvas>
     <div class="wrap" id="hand">
       <div class="words">
         <h2 data-t="handH"></h2>
         <p class="sub" data-t="handP"></p>
       </div>
-      <div class="view loaf">
-        <img src="img/food_bread.webp" alt="" width="480" height="480" loading="lazy">
-        <canvas id="bread" tabindex="0" role="img" data-label="drag"></canvas>
-      </div>
+      <div class="loaf"><div class="arch"><i><img src="photo/kunafa.webp" alt="" width="1000" height="750" loading="lazy"></i></div></div>
       <div class="desk">
         <div class="phone"><span data-t="her"></span><img src="img/pic_9.webp" alt="" width="64" height="64"><b dir="ltr">9560</b></div>
         <div class="act">
@@ -155,10 +140,7 @@
         <div id="cases"></div>
       </div>
       <div class="result">
-        <div class="view goods">
-          <img src="img/food_carton.webp" alt="" width="480" height="480" loading="lazy">
-          <canvas id="goods" tabindex="0" role="img" data-label="drag"></canvas>
-        </div>
+        <img id="goods" class="shot" src="photo/carton.webp" alt="" width="1000" height="750" loading="lazy">
         <div id="route" role="status"><h3 id="routeH"></h3><p id="routeP"></p></div>
       </div>
     </div>
@@ -172,11 +154,10 @@
     </div>
   </section>
 </main>
-<footer><div class="motif" aria-hidden="true"></div><b class="brand"><svg class="ar" viewBox="0 0 1442 770" aria-hidden="true"><use href="#mark-ar"/></svg><svg class="la" viewBox="0 0 3731 881" aria-hidden="true"><use href="#mark-la"/></svg><span data-t="name">لمّة</span></b><p data-t="foot"></p></footer>
+<footer><div class="motif" aria-hidden="true"></div><canvas id="wall3" class="light" aria-hidden="true"></canvas><b class="brand"><svg class="ar" viewBox="0 0 1442 770" aria-hidden="true"><use href="#mark-ar"/></svg><svg class="la" viewBox="0 0 3731 881" aria-hidden="true"><use href="#mark-la"/></svg><span data-t="name">لمّة</span></b><p><span data-t="foot"></span> <a href="photos.html" data-t="photos"></a></p></footer>
 <script src="strings.js"></script>
-<script src="scene.js"></script>
-<script src="things.js"></script>
 <script src="react.js"></script>
+<script src="light.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 export const WORDS = {
   ar: {
     name: 'لمّة', other: 'English', otherLang: 'en', skip: 'للمحتوى', home: 'الصفحة الأولى', title: 'العروض', here: 'المحافظة', all: 'كل سوريا',
-    h1: 'شو في اليوم؟', sub: 'شي طيّب لأيام معيّنة، بسعر أقل أو هدية.', kinds: 'نوع العرض', any: 'الكل', sale: 'بتخفيض', free: 'هدية', cats: 'كل الأصناف', cat: 'الصنف',
+    h1: 'شو في عروض؟', sub: 'منتجات قرّب تاريخ صلاحيتها، بسعر أقل أو هدية.', good: 'الصلاحية {d}', anyPic: 'صورة للصنف، مو للمنتج نفسه', kinds: 'نوع العرض', any: 'الكل', sale: 'بتخفيض', free: 'هدية', cats: 'كل الأصناف', cat: 'الصنف',
     search: 'دوّر على أكل', sort: 'الترتيب', ending_soon: 'يلي بيسكّر أول', nearest: 'الأقرب', discount: 'أكبر تخفيض', newest: 'الأجدد', near: 'قريب مني', list: 'قائمة', map: 'خريطة', more: 'عروض تانية',
     offers: { one: 'عرض واحد', two: 'عرضين', few: '{n} عروض', many: '{n} عرض' }, none: 'ما في عروض هون هلأ.', noneP: 'جرّب محافظة تانية، أو شيل الفلتر. وأول صحن ممكن يكون من عندك.', wide: 'شوف كل سوريا',
     see: 'السعر والمكان', seeOne: 'شوف العرض', gate: 'السعر، والمكان، وصاحب العرض بيبينوا بعد الدخول.', enter: 'دخول', leave: 'خروج', mine: 'حجوزاتي', give: 'عندي أكل',
@@ -22,7 +22,7 @@ export const WORDS = {
   },
   en: {
     name: 'Lamma', other: 'عربي', otherLang: 'ar', skip: 'To the content', home: 'Front page', title: 'Offers', here: 'Governorate', all: 'All of Syria',
-    h1: 'What is there today?', sub: 'Something good for certain days, for less or as a gift.', kinds: 'Kind of offer', any: 'All', sale: 'Reduced', free: 'Free', cats: 'All kinds of food', cat: 'Kind of food',
+    h1: 'What is on offer?', sub: 'Products close to their expiry date, for less or as a gift.', good: 'Expires {d}', anyPic: 'A picture of the kind, not of this product', kinds: 'Kind of offer', any: 'All', sale: 'Reduced', free: 'Free', cats: 'All kinds of food', cat: 'Kind of food',
     search: 'Search for food', sort: 'Order', ending_soon: 'Closing first', nearest: 'Nearest', discount: 'Biggest reduction', newest: 'Newest', near: 'Near me', list: 'List', map: 'Map', more: 'More offers',
     offers: { one: '1 offer', two: '2 offers', few: '{n} offers', many: '{n} offers' }, none: 'No offers here right now.', noneP: 'Try another governorate, or remove the filter. The first plate could be yours.', wide: 'See all of Syria',
     see: 'Price and place', seeOne: 'See the offer', gate: 'You see the price, the place and the giver after signing in.', enter: 'Sign in', leave: 'Sign out', mine: 'My pickups', give: 'I have food',
@@ -44,4 +44,4 @@ export const WORDS = {
 // API code -> place in GOVS (strings.js), and back.
 export const CODES = ['SY-DI', 'SY-RD', 'SY-HL', 'SY-HI', 'SY-HM', 'SY-LA', 'SY-TA', 'SY-ID', 'SY-RA', 'SY-DY', 'SY-HA', 'SY-DR', 'SY-SU', 'SY-QU'];
 // The picture for an offer without a photo.
-export const STILL = { bread: 'bread', vegetables: 'tomatoes', fruit: 'tomatoes', cooked: 'mujaddara', sweets: 'sweets', dairy_eggs: 'labneh', meat: 'meat', fish: 'meat', pantry: 'mujaddara', packaged: 'cans', frozen: 'carton', drinks: 'carton', snacks: 'sweets', mixed_box: 'carton', other_food: 'carton' };
+export const STILL = { bread: 'bread', vegetables: 'vegetables', fruit: 'tomatoes', cooked: 'rice', sweets: 'sweets', dairy_eggs: 'cheese', meat: 'meat', fish: 'meat', pantry: 'cans', packaged: 'cans', frozen: 'carton', drinks: 'carton', snacks: 'sweets', mixed_box: 'carton', other_food: 'carton' };
