@@ -194,4 +194,4 @@ Implement with `react-native-reanimated` (or Moti). **Respect reduced-motion** (
 - [ ] Tabular figures on all timers/prices.
 - [ ] AA contrast confirmed in **both** themes.
 
-*Placeholder brand name in the prototype: **فرصة / Farṣa** ("an opportunity"). Rename freely — only the name, not the tokens.*
+*The name is **لمّة / Lamma**, people coming together. There is one wordmark for each language: "لمّة" with two eight-pointed stars as its dots, and "Lamma" with the same golden shadda above its double m.*

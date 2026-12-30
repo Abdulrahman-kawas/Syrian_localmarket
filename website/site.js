@@ -56,6 +56,7 @@ trayView.yaw = 0;
 const tray = stage($('#tray'), 'models/tray.js', trayView);
 const leave = slide(900, (x) => { away = x; trayView.yaw = VIEW.sheep[4] * x; tray.ask(); }), jump = slide(520, (x) => { hop = x % 1; tray.ask(); }), graze = slide(2600, (x) => { low = x; tray.ask(); });
 const priceOf = ([, , how, price]) => how === 'free' || how === 'animals' ? t('free') : money(price);
+const SIDES = ['mujaddara', 'sweets', 'bread', 'tomatoes']; // the picture in each arch of "the idea"
 const say = (group, how, n) => TEXT[lang][group][how].replace('{n}', n);
 const cut = (now, old) => Math.round((1 - now / old) * 100);
 let hops = 0;
@@ -179,6 +180,7 @@ function speak() {
   $('#foods').replaceChildren(...FOODS.map((f, i) => { const b = el('button', '', f[lang]); b.type = 'button'; b.onclick = () => { hands(); serve(i); }; return b; }));
   $('#aniList').replaceChildren(...TEXT[lang].ani.map((x) => el('li', '', x)));
   $('#govs').replaceChildren(...GOVS.map((g, i) => { const b = el('a', 'lit lean'); b.href = 'offers.html'; b.style.cssText = `--i:${i};--g:${g[3]};--gl:${g[4]};--motif:url(img/motif_${g[0]}.png)`; b.append(el('b', '', g[lang === 'ar' ? 1 : 2]), el('span', '', g[lang === 'ar' ? 6 : 7])); b.onclick = () => { keep('gov', i); keep('offers.all', 'no'); }; return b; }));
+  $('#sides').replaceChildren(...TEXT[lang].why.map((s, i) => { const li = el('li', 'lit'), arch = el('div', 'arch'), pic = el('img'); arch.append(el('i')); Object.assign(pic, { src: `img/food_${SIDES[i]}.webp`, alt: '', width: 480, height: 480, loading: 'lazy' }); li.append(arch, pic, el('h3', '', s.h), el('p', '', s.p)); return li; }));
   $('#shoplist').replaceChildren(...TEXT[lang].keep.map((s) => { const li = el('li'); li.append(el('h3', '', s.h), el('p', '', s.p)); return li; }));
   $('#trust').textContent = t('deals', { d: 48, p: 31 });
   showMode(); evening(); maker(); drawMap(); offers(); hand(); factory();

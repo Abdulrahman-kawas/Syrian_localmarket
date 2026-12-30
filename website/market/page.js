@@ -27,7 +27,7 @@ export function when(iso) {
   const d = cut(new Date(iso)), n = cut(new Date()), H = Number(d.hour), ago = d.days - n.days, clock = `${(H + 11) % 12 + 1}${d.minute === '00' ? '' : `:${d.minute}`} ${t(H < 12 ? 'am' : H < 16 ? 'noon' : 'pm')}`;
   return `${ago === 0 ? t('today') : ago === 1 ? t('tomorrow') : `${Number(d.day)}/${Number(d.month)}`} ${clock}`;
 }
-export const wrong = (e) => { const d = e.details ?? {}; return t(e.code === 'GOOGLE_REFUSED' && d.reason === 'use_email' ? 'errors.use_email' : t(`errors.${e.code}`) ? `errors.${e.code}` : 'errors.other', { ...d, until: d.until ? when(d.until) : '' }); };
+export const wrong = (e) => { const d = e.details ?? {}; return t(e.code === 'GOOGLE_REFUSED' && d.reason === 'use_email' ? 'errors.use_email' : t(`errors.${e.code}`) ? `errors.${e.code}` : 'errors.other', { ...d, until: d.until ?? d.available_at ? when(d.until ?? d.available_at) : '' }); };
 const area = (a) => a?.[`name_${lang}`] ?? a?.name_ar ?? '';
 const face = (o) => o.image?.url ?? o.images?.[0]?.url ?? `img/food_${STILL[o.category] ?? 'carton'}.webp`;
 const drawn = (o) => !(o.image?.url ?? o.images?.[0]?.url);
@@ -122,7 +122,7 @@ function pressed(p) {
 }
 const route = (at) => `https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}`;
 export const addressLine = (a) => !a ? '' : [a.quarter, a.street, a.building && `${t('building')} ${a.building}`, a.floor && `${t('floor')} ${a.floor}`, a.landmark].filter(Boolean).join('، ');
-const shopCard = (s) => open([h('h2', null, s.name), h('p.by', null, t(`shopKinds.${s.kind}`) ?? '', ' · ', s.verified ? h('span.off', null, `${t('verified')} ✓`) : t('unverified')), h('p', null, addressLine(s.address)), s.live_offers === 0 ? h('p.fine', null, t('noOffers')) : null, h('p.row', null, h('a.btn', { href: route(s), target: '_blank', rel: 'noopener' }, t('visit')), user() || s.live_offers === 0 ? null : h('button.btn.line', { type: 'button', onclick: () => door() }, t('see')))]);
+const shopCard = (s) => open([h('h2', null, s.name), h('p.by', null, t(`shopKinds.${s.kind}`) ?? '', ' · ', s.verified ? h('span.mark.ok', null, `${t('verified')} ✓`) : t('unverified')), h('p', null, addressLine(s.address)), s.live_offers === 0 ? h('p.fine', null, t('noOffers')) : null, h('p.row', null, h('a.btn', { href: route(s), target: '_blank', rel: 'noopener' }, t('visit')), user() || s.live_offers === 0 ? null : h('button.btn.line', { type: 'button', onclick: () => door() }, t('see')))]);
 async function onStreet(label, name, at) {
   S.street.colourStreet(name); open([h('h2', null, t('shopsOn', { s: label })), h('p.fine', null, t('loading'))]);
   const { items } = await get('/shops/on-street', { street: label, lat: at.lat, lng: at.lng }).catch(() => ({ items: [] }));

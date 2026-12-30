@@ -120,7 +120,7 @@ dialog .seg { margin-top: 14px; }
 .number { font: 400 clamp(3rem, 13vw, 4.4rem)/1.1 Lalezar, Plex, sans-serif; letter-spacing: .05em; } .number.new { animation: flip .45s; } @keyframes flip { from { transform: rotateX(80deg); opacity: 0; } }
 .ring { width: 80%; height: 6px; border-radius: 3px; background: linear-gradient(var(--b), var(--b)) 0/calc(var(--left, 1) * 100%) 100% no-repeat, rgb(255 255 255 / .25); }
 .proof canvas { width: 100%; height: auto; border-radius: 20px; background: #fff; align-self: center; image-rendering: pixelated; }
-.paper { font-size: .98rem; } .paper b { display: inline-block; margin-inline-start: 10px; font-size: 1.3rem; font-weight: 600; white-space: nowrap; }
+.paper { font-size: .98rem; } .paper b { display: inline-block; margin-inline: 10px; font-size: 1.3rem; font-weight: 600; white-space: nowrap; }
 .done { text-align: center; } .done h2 { padding: 0; } .done img { animation: land .7s cubic-bezier(.2, .9, .3, 1.4); } @keyframes land { from { transform: translateY(-60px) scale(.7); opacity: 0; } }
 
 /* Your shop on the map */
@@ -146,7 +146,7 @@ dialog .seg { margin-top: 14px; }
   .side { grid-row: 2; padding-top: 22px; }
 }
 @media (max-width: 620px) {
-  .bar { gap: 6px; padding-inline: 12px; } .bar .brand { font-size: 1.55rem; } .bar select { max-width: 34vw; padding: 0 6px; } .bar #lang, .bar #who { padding: 0 10px; min-width: 0; } .bar .in span { display: none; } .bar .in { width: 44px; justify-content: center; } .bar .plain { display: none; } .bar button { flex: none; }
+  .bar { gap: 6px; padding-inline: 12px; } .bar .brand { font-size: 1.75rem; } .bar select { max-width: 34vw; padding: 0 6px; } .bar #lang, .bar #who { padding: 0 10px; min-width: 0; } .bar .in span { display: none; } .bar .in { width: 44px; justify-content: center; } .bar .plain { display: none; } .bar button { flex: none; }
   .cards { gap: 12px; }
   .card { flex-direction: row; border-radius: 18px; } .card .pic { flex: 0 0 36%; aspect-ratio: auto; min-height: 138px; } .txt { padding: 12px 14px; } .tag { top: 8px; inset-inline-start: 8px; padding: 0 9px; font-size: .92rem; }
   .filters select, .filters input { flex: 1 1 130px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 6px; }
@@ -159,3 +159,4 @@ dialog .seg { margin-top: 14px; }
 @media (max-width: 400px) { .bar select { flex: 0 1 auto; min-width: 0; } .bar #lang { padding: 0 8px; } .bar #who span { display: none; } .bar #who { width: 44px; justify-content: center; } }
 @media (max-width: 860px) { .full[open] { grid-template: minmax(230px, 44dvh) minmax(0, 1fr) / minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::view-transition-group(*) { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+@media (max-width: 359px) { .bar .brand { font-size: 1.5rem; } :root[lang=en] .bar .brand { font-size: 1.2rem; } .bar #lang { width: 44px; padding: 0; font-size: 0; } .bar #lang::after { content: "En"; font-size: 1rem; } :root[lang=en] .bar #lang::after { content: "ع"; } }

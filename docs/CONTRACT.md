@@ -838,7 +838,7 @@ Insights { rows: int,           // offers that ended in the range
 35. The export of a group with 4 givers shows only `other`, and neither `other`, nor two exports subtracted, nor one grouping subtracted from another shows that group; a giver with one very large handover among many small ones is not shown either; the database columns of both fact tables and of `market_groups` hold no id of a person, provider or listing.
 36. The load test of item 15 still passes with trust on every card, and so does the map with `verified=true`.
 
-## 15. Nothing is thrown away: the giver's days, falling prices, and animals at the end (rewritten 30 Dec 2026)
+## 15. Everything has its use: the giver's days, falling prices, and animals at the end (rewritten 30 Dec 2026)
 
 **What the owner wants, in short.** Most food that is thrown away was still good a day, three days or a week before. Whoever has it, a home, a shop or a factory, offers it in time: **the giver decides from which day to which day**, and whether to sell it for less, at cost, or give it away. What comes in makes up for part of the loss. What people can no longer eat goes to animals, quickly, also through somebody who collects it from everybody. Nothing is left to throw away. **The product is about days and about where the food goes next, not about counting what is left.** Built after section 18. Where this section and an earlier one differ, this one wins.
 

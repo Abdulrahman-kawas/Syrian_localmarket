@@ -7,9 +7,9 @@
 @font-face { font-family: Plex; font-weight: 600; src: url(fonts/ibm-plex-sans-arabic-arabic-600.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; font-display: swap; }
 @font-face { font-family: Plex; font-weight: 600; src: url(fonts/ibm-plex-sans-arabic-latin-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; font-display: swap; }
 
-:root { --paper: #F8FCF8; --card: #FFFFFF; --ink: #0B2A23; --soft: #48625B; --line: #CDE0D5; --a: #0B5A47; --b: #9BE3B6; --tone: #0B6B53; --gold: #8A6817; --red: #A92B33; --wall: #EAF5ED; --field: #DDF2E4; --on: #0B2A23; --onsoft: rgb(11 42 35 / .82); --veil: rgb(11 90 71 / .1); --veil2: rgb(11 90 71 / .18); --btn: #0B5A47; --onbtn: #FFFFFF; --deep: #07372C; --orn: url(img/ornament.svg); color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; color-scheme: dark; } }
-:root[data-theme=dark] { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; color-scheme: dark; }
+:root { --paper: #F8FCF8; --card: #FFFFFF; --ink: #0B2A23; --soft: #48625B; --line: #CDE0D5; --a: #0B5A47; --b: #9BE3B6; --tone: #0B6B53; --gold: #8A6817; --red: #A92B33; --wall: #EAF5ED; --field: #DDF2E4; --on: #0B2A23; --onsoft: rgb(11 42 35 / .82); --veil: rgb(11 90 71 / .1); --veil2: rgb(11 90 71 / .18); --btn: #0B5A47; --onbtn: #FFFFFF; --deep: #07372C; --stone1: #CBE9D6; --stone2: #FFFFFF; --pane: #E9F4E6; --glow: #F6E7BD; --orn: url(img/ornament.svg); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; --stone1: #1B6B55; --stone2: #0C4337; --pane: #0D4639; --glow: #3E8F68; color-scheme: dark; } }
+:root[data-theme=dark] { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; --stone1: #1B6B55; --stone2: #0C4337; --pane: #0D4639; --glow: #3E8F68; color-scheme: dark; }
 /* Always deep, by day as well */
 .second, footer { --paper: #07372C; --card: #0F4A3D; --ink: #F2FBF4; --soft: #B5D5C7; --line: #2A6555; --tone: #9BE3B6; --gold: #E0C074; --on: #FFFFFF; --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; color: var(--ink); background: var(--deep); }
 
@@ -36,7 +36,8 @@ button, select { min-height: 44px; cursor: pointer; }
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 max(20px, 50vw - 590px); color: var(--on); transition: background .3s, color .3s; }
 .top::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--gold); opacity: 0; transition: opacity .3s; }
 .top.on { background: var(--card); color: var(--ink); } .top.on::after { opacity: .7; }
-.top .brand { font-size: 1.9rem; line-height: 1; margin-inline-end: auto; color: var(--tone); }
+.brand { position: relative; display: inline-flex; --star: var(--gold); } .brand svg { display: block; height: 1em; width: auto; } .brand .la { height: .92em; } :root[lang=ar] .brand .la, :root[lang=en] .brand .ar { display: none; } .brand span { position: absolute; inset: 0; overflow: hidden; opacity: 0; font-size: 1px; } .hold { position: absolute; }
+.top .brand { font-size: 2.1rem; line-height: 1; margin-inline-end: auto; color: var(--tone); }
 .top nav { display: flex; gap: 2px; }
 .top nav a { position: relative; text-decoration: none; padding: 9px 12px; min-height: 44px; }
 .top nav a::after { content: ""; position: absolute; inset: auto 12px 6px; height: 2px; background: var(--gold); transform: scaleX(0); transition: transform .3s cubic-bezier(.2, .8, .3, 1); }
@@ -213,6 +214,17 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 .trip .btn { background: var(--a); color: #fff; min-width: 190px; justify-content: center; }
 .trip .btn:disabled { opacity: .6; }
 
+/* the idea: four arches side by side, a dish in each */
+#sides { --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 112' preserveAspectRatio='none'%3E%3Cpath d='M0 112V64C0 36 22 14 50 0c28 14 50 36 50 64v48z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); margin-top: 44px; }
+#sides li { position: relative; }
+.arch { aspect-ratio: 100 / 112; padding: 9% 9% 0; background: repeating-linear-gradient(var(--stone1) 0 9%, var(--stone2) 9% 18%); -webkit-mask: var(--cut); mask: var(--cut); }
+.arch i { display: block; height: 100%; background: radial-gradient(circle at 50% 78%, var(--glow), transparent 68%), var(--pane); -webkit-mask: var(--cut); mask: var(--cut); position: relative; }
+.arch i::before { content: ''; position: absolute; inset: 0; background: var(--orn) center top / 118px; opacity: .07; transition: opacity .5s; }
+#sides li:hover .arch i::before { opacity: .24; }
+#sides img { position: absolute; inset-inline: 9%; top: 0; width: 82%; height: auto; aspect-ratio: 82 / 98; object-fit: contain; object-position: 50% 78%; transition: transform .5s cubic-bezier(.2, .8, .3, 1); }
+#sides li:hover img { transform: translateY(-6px) scale(1.04); }
+#sides h3 { margin-top: 18px; font-size: 1.35rem; }
+#sides p { margin-top: 6px; color: var(--soft); }
 #shoplist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; margin-top: 34px; }
 #shoplist li { border-top: 4px solid var(--gold); padding-top: 16px; }
 #shoplist h3 { font-size: 1.25rem; }
@@ -232,7 +244,7 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 #govs.seen button::before { animation: gleam 9s calc(var(--i) * 140ms) ease-in-out infinite; }
 @keyframes gleam { 0%, 62% { --gleam: 130%; } 92%, 100% { --gleam: -30%; } }
 footer { position: relative; isolation: isolate; overflow: hidden; padding: 64px max(20px, 50vw - 590px); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; }
-footer .brand { font-size: 2.6rem; line-height: 1; color: var(--b); } footer::before { inset: 0 0 auto; }
+footer .brand { font-size: 3.6rem; line-height: 1; color: var(--ink); --star: var(--gold); } footer::before { inset: 0 0 auto; }
 
 /* Answers to the mouse and to a press (react.js). */
 .lit::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgb(134 221 166 / .34), transparent 70%); }
@@ -269,6 +281,7 @@ footer .brand { font-size: 2.6rem; line-height: 1; color: var(--b); } footer::be
   .flock { height: 250px; margin-top: 0; }
   #foods { margin-top: 12px; flex-wrap: nowrap; overflow-x: auto; margin-inline: -20px; padding-inline: 20px; scrollbar-width: none; }
   #foods button { flex: none; padding: 0 14px; }
+  #sides { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 16px; margin-top: 30px; } #sides h3 { font-size: 1.15rem; }
   #shoplist { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   #govs { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   #govs a { min-height: 120px; }
@@ -288,3 +301,4 @@ footer .brand { font-size: 2.6rem; line-height: 1; color: var(--b); } footer::be
   .btn { padding: 0 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+@media (max-width: 359px) { .deal .state { grid-column: 1 / -1; text-align: start; padding-bottom: 0; } .deal .state b { display: inline; margin-inline-end: 8px; } }

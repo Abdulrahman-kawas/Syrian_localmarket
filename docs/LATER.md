@@ -16,7 +16,7 @@
 git fetch origin
 git switch -c release origin/main
 git merge --squash origin/<work-branch>      # كل الشغل، بلا الكوميتات القديمة
-git commit -m "Forsa: food that would be thrown away finds somebody"
+git commit -m "Lamma: here for one another"
 git push origin release:main
 git push origin --delete <work-branch>
 ```

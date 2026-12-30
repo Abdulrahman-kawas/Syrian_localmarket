@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/images/banner.webp" width="100%" alt="A round blue table with labneh, mujaddara, bread, tomatoes, sweets and cans, beside the words: Good food, before it goes to waste">
+  <img src="docs/images/banner.webp" width="100%" alt="Four arches of pale stone on deep green with mujaddara, sweets, bread and tomatoes in them, beside the name Lamma in English and Arabic and the words: Here for one another">
 </p>
 
-<h1 align="center">Forsa <sup><sub>working title</sub></sup></h1>
+<h1 align="center">Lamma · لمّة</h1>
 
 <p align="center">
-  A Syrian app for sharing food instead of throwing it away.<br>
+  A Syrian idea between people: a certain thing, from this date to this date, for less or as a gift.<br>
   Arabic and English, all 14 governorates, built for large numbers from the first day.
 </p>
 
@@ -29,11 +29,11 @@
 
 ---
 
-Most food that goes to waste was still good a day earlier. A tin near its date, a tray of sweets that is over tomorrow, shawarma before closing time: anybody who has food can put it up here, **from the day they choose to the day they choose**, and get part of its cost back instead of throwing it out. Nobody has to count what is left.
+Trader and neighbour alike, we all need each other. Anybody can offer a certain food here, **from the day they choose to the day they choose**, and a seller gets part of the cost back. A single loaf is as welcome as a whole carton, and nobody has to count. It helps people, it helps sellers, it lets people help one another, and it means less waste and smaller losses for traders, factories and farms.
 
-- **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is near its end, at least 10 % below its usual price. The price can fall by itself from day to day.
-- **Sakbeh.** Anybody, homes included, gives food away. One portion goes to exactly one person.
-- **For animals.** What people cannot eat any more becomes feed. A collector passes by everybody in one round and brings it to a farm.
+- **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is close to its date, at least 10 % below its usual price. The price can fall by itself from day to day.
+- **Sakbeh.** A plate for the neighbours, an old Syrian habit. Anybody, homes included, gives food as a gift. One portion goes to exactly one person.
+- **For animals.** What is no longer for people becomes feed. A collector calls on everybody in one round and brings it to a farm.
 - **A record for every handover.** Who gave, who took, what, when, and how we know. Nobody can change or delete it afterwards.
 
 ## The app
@@ -70,9 +70,11 @@ Colour means place. Damascus has damask, Aleppo its stacked laurel soap, Hama th
 
 ## The website
 
-<img src="docs/images/website.webp" width="100%" alt="The website on a computer in English and on a phone in Arabic, with 3D food, a line of its last days, and an Awassi sheep at its tub">
+<img src="docs/images/website.webp" width="100%" alt="The website by day and by night, the offers page with a street map of Damascus and prices on it, and two phones in Arabic with the map of Syria and an Awassi sheep at its tub">
 
-Pick a food and move through its last days: reduced, at cost, free, and in the end feed for animals. Then try "I have food": what, from which day to which day, and how. Food and sheep are modelled with formulas in the way of the [Saql engine](https://github.com/Pythonation/saql-3d-stores) and drawn live, without a framework and without a single downloaded 3D file.
+Pick a food and move through its days: reduced, at cost, a gift, and in the end feed for animals. Then try "I have food": what, from which day to which day, and how. Food and sheep are modelled with formulas in the way of the [Saql engine](https://github.com/Pythonation/saql-3d-stores) and drawn live, without a framework and without a single downloaded 3D file.
+
+The second page has the offers: Syria as 14 inlaid blocks, then streets with the price at every door. Anybody can look. Price, place and reserving come after signing in with one press (Google) or a code by e-mail. A shop puts itself on the map street by street. Day and night look, and an ornament that stays quiet until your mouse passes over it.
 
 ## Run it
 
@@ -190,10 +192,10 @@ How this was measured, and what it does not show: [PERFORMANCE.md](docs/PERFORMA
 
 | | |
 |---|---|
-| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with live 3D |
-| 🔨 Being built now | trust marks and verified shops, aliases, a fixed list of products, market figures without personal data; signing in with Google or an e-mail code, offers on the website |
+| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with live 3D and offers |
+| 🔨 Being built now | trust marks and verified shops, aliases, a fixed list of products, market figures without personal data; signing in with Google or an e-mail code in the app |
 | 📋 Decided, next | offers from one day to another without counting, prices that fall by themselves, factory lots, animal feed and its collectors, rules for meat, fish and chilled food, medicines through pharmacies (switched off at first) |
-| ⚠️ Not tried yet | real phones, the camera on a device, push messages, a public server |
+| ⚠️ Not tried yet | real phones, the Google button with a real client ID, the camera on a device, push messages, a public server |
 
 ## Design
 
@@ -209,6 +211,7 @@ mobile/       the app
 admin-web/    the administrators' website
 website/      the public website and its 3D models
 infra/        the backend on Azure, described with Bicep
+deploy/trial/ everything in one container, for trying it with a few friends (steps in Arabic)
 docs/         documents
 ```
 
@@ -227,4 +230,4 @@ docs/         documents
 
 ## About the name
 
-*Forsa* (فرصة, "a chance") is a placeholder. To change it: `APP_NAME_AR` and `APP_NAME_EN` in `.env`, [`mobile/src/brand.json`](mobile/src/brand.json), `name` and `title` in [`website/strings.js`](website/strings.js) and the head of [`website/index.html`](website/index.html). The banner above carries no name, so it can stay.
+*Lamma* (لمّة) is people coming together. It has one wordmark for each language: in Arabic two eight-pointed stars are its dots, and in English the Arabic sign for a double letter sits above the double m. To change the name: `APP_NAME_AR` and `APP_NAME_EN` in `.env`, [`mobile/src/brand.json`](mobile/src/brand.json), `name` and `title` in [`website/strings.js`](website/strings.js) and [`website/market/words.js`](website/market/words.js), and the head of [`website/index.html`](website/index.html) and [`website/offers.html`](website/offers.html), which also hold the wordmark (`#mark-ar`, `#mark-la`).
