@@ -1,32 +1,19 @@
 #!/usr/bin/env bash
-# Wait for Postgres, apply migrations, seed reference data, then start the API.
+# api      bring the database to the newest version, then serve on port 8000
+# worker   the background process
+# migrate  only the database
+# Anything else runs as it is.
 set -euo pipefail
 
-echo "[entrypoint] waiting for database..."
-python - <<'PY'
-import os
-import time
-
-from sqlalchemy import create_engine, text
-
-url = os.environ["DATABASE_URL"]
-for attempt in range(60):
-    try:
-        create_engine(url).connect().execute(text("SELECT 1"))
-        print("[entrypoint] database is ready")
-        break
-    except Exception as exc:  # noqa: BLE001
-        print(f"[entrypoint] db not ready ({attempt}): {exc}")
-        time.sleep(2)
-else:
-    raise SystemExit("[entrypoint] database never became ready")
-PY
-
-echo "[entrypoint] running migrations..."
-alembic upgrade head
-
-echo "[entrypoint] seeding reference data..."
-python -m app.db.seed || echo "[entrypoint] seed skipped/failed (non-fatal)"
-
-echo "[entrypoint] starting API..."
-exec "$@"
+case "${1:-api}" in
+  api)
+    # Safe with several copies: they wait for each other (alembic/env.py).
+    alembic upgrade head
+    # The app reads X-Forwarded-For itself (TRUSTED_PROXY_HOPS). WEB_CONCURRENCY sets the
+    # number of processes. No access log: its lines would hold people's coordinates.
+    exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --no-access-log
+    ;;
+  worker) exec python -m app.worker ;;
+  migrate) exec alembic upgrade head ;;
+  *) exec "$@" ;;
+esac

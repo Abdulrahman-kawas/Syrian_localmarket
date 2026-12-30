@@ -1,0 +1,5 @@
+#!/bin/sh
+here=$(dirname "$0")
+if ! grep -v '^#' "$1" | "$here/names"; then echo "Stopped: the message credits a tool. See AGENTS.md." >&2; exit 1; fi
+if ! git var GIT_AUTHOR_IDENT | "$here/names" || git var GIT_AUTHOR_IDENT | grep -qi '^cl''aude '; then echo "Stopped: the author is a tool. See AGENTS.md for the two lines that set it." >&2; exit 1; fi
+if ! git diff --cached -U0 --no-color -- . ':!.githooks' ':!AGENTS.md' ':!docs/LATER.md' | grep '^+' | "$here/names"; then echo "Stopped: a file credits a tool. See AGENTS.md." >&2; exit 1; fi

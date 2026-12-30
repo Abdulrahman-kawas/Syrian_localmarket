@@ -1,162 +1,217 @@
-"""Admin back-office router: moderation queue, users, audit log.
-
-Every mutating action is recorded in ``admin_actions`` for audit (SECURITY.md §7/§9).
-No automated bans — admins act manually.
-"""
+"""Section 11: administration."""
 
 from __future__ import annotations
 
 import uuid
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Query
+from fastapi import status as http
 
-from app.api.deps import require_admin
-from app.core.errors import not_found
-from app.db.session import get_db
-from app.models.complaint import AdminAction, Complaint
-from app.models.enums import (
-    AdminActionType,
-    AdminTargetType,
-    ComplaintStatus,
-)
-from app.models.user import User
+from app.api.deps import Admin, Db
+from app.core.errors import AppError
+from app.core.pages import Cursor, Limit, Page
+from app.core.types import TsIn
+from app.reference import GovernorateCode, ListingStatus, ReportKind, ReportStatus
 from app.schemas.admin import (
-    AdminActionOut,
-    AdminUserOut,
-    ComplaintResolve,
-    ReputationAdjust,
-    SuspendRequest,
+    AdminProvider,
+    AdminReport,
+    AdminUser,
+    AdminUserDetail,
+    AuditOut,
+    CustodyEventOut,
+    Hits,
+    JobOut,
+    Notified,
+    NotifyTakersIn,
+    Overview,
+    ReasonIn,
+    ReportPatch,
+    SuspendIn,
+    Trace,
 )
-from app.schemas.interactions import ComplaintOut
+from app.schemas.catalog import ListingOut, OwnerCard
+from app.schemas.common import NO_NUL
+from app.services import admin, reports, trace
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
+Query2 = Annotated[str, Query(min_length=2, max_length=100, pattern=NO_NUL)]
+AccountStatus = Literal["active", "suspended"]
 
-def _audit(
-    db: Session,
-    admin_id: uuid.UUID,
-    action: AdminActionType,
-    target_id: uuid.UUID,
-    target_type: AdminTargetType,
-    notes: str | None,
-) -> None:
-    db.add(
-        AdminAction(
-            admin_id=admin_id,
-            action_type=action,
-            target_id=target_id,
-            target_type=target_type,
-            notes=notes,
+
+def _suspended(status: AccountStatus | None) -> bool | None:
+    return None if status is None else status == "suspended"
+
+
+@router.get("/overview", response_model=Overview)
+def get_overview(_: Admin, db: Db) -> Any:
+    return admin.overview(db)
+
+
+@router.get("/search", response_model=Hits)
+def get_search(who: Admin, db: Db, q: Query2) -> Any:
+    return admin.search(db, who, q)
+
+
+@router.get("/trace", response_model=Trace | Page[CustodyEventOut])
+def get_trace(
+    who: Admin,
+    db: Db,
+    claim_id: uuid.UUID | None = None,
+    listing_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
+    provider_id: uuid.UUID | None = None,
+    since: Annotated[TsIn | None, Query(alias="from")] = None,
+    before: Annotated[TsIn | None, Query(alias="to")] = None,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+) -> Any:
+    targets = {
+        "claim": claim_id,
+        "listing": listing_id,
+        "user": user_id,
+        "provider": provider_id,
+    }
+    chosen = [(kind, target) for kind, target in targets.items() if target]
+    if len(chosen) != 1:
+        raise AppError("BAD_REQUEST", "Give one of claim_id, listing_id, user_id, provider_id")
+    kind, target = chosen[0]
+    result: dict[str, Any]
+    if claim_id:
+        result = trace.of_claim(db, claim_id)
+    elif listing_id:
+        result = trace.of_listing(db, listing_id)
+    else:
+        result = trace.of_party(
+            db,
+            user_id=user_id,
+            provider_id=provider_id,
+            since=since,
+            before=before,
+            limit=limit,
+            cursor=cursor,
         )
-    )
-
-
-@router.get("/complaints", response_model=list[ComplaintOut])
-def list_complaints(
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-    status_filter: ComplaintStatus | None = Query(default=None, alias="status"),
-) -> list[ComplaintOut]:
-    query = db.query(Complaint)
-    if status_filter is not None:
-        query = query.filter(Complaint.status == status_filter)
-    rows = query.order_by(Complaint.created_at.desc()).limit(500).all()
-    return [ComplaintOut.model_validate(c) for c in rows]
-
-
-@router.put("/complaints/{complaint_id}/resolve", response_model=ComplaintOut)
-def resolve_complaint(
-    complaint_id: uuid.UUID,
-    payload: ComplaintResolve,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-) -> ComplaintOut:
-    complaint = db.get(Complaint, complaint_id)
-    if complaint is None:
-        raise not_found("Complaint not found")
-    complaint.status = payload.status
-    complaint.admin_notes = payload.admin_notes
-    complaint.reviewed_by = admin.id
-    _audit(
-        db,
-        admin.id,
-        AdminActionType.resolve_complaint,
-        complaint.id,
-        AdminTargetType.complaint,
-        payload.admin_notes,
-    )
+    admin.audit(db, who, "trace_read", kind, target)
     db.commit()
-    db.refresh(complaint)
-    return ComplaintOut.model_validate(complaint)
+    return result
 
 
-@router.get("/users", response_model=list[AdminUserOut])
-def list_users(
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-    q: str | None = Query(default=None, max_length=100),
-) -> list[AdminUserOut]:
-    query = db.query(User)
-    if q:
-        like = f"%{q}%"
-        query = query.filter((User.email.ilike(like)) | (User.phone.ilike(like)))
-    rows = query.order_by(User.created_at.desc()).limit(500).all()
-    return [AdminUserOut.model_validate(u) for u in rows]
+# --- Reports ------------------------------------------------------------------
+@router.get("/reports", response_model=Page[AdminReport])
+def get_reports(
+    _: Admin,
+    db: Db,
+    status: ReportStatus | None = None,
+    kind: ReportKind | None = None,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+) -> Any:
+    return reports.search(db, status, kind, limit, cursor)
 
 
-@router.put("/users/{user_id}/suspend", response_model=AdminUserOut)
-def suspend_user(
-    user_id: uuid.UUID,
-    payload: SuspendRequest,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-) -> AdminUserOut:
-    user = db.get(User, user_id)
-    if user is None:
-        raise not_found("User not found")
-    user.is_suspended = payload.suspended
-    _audit(
-        db,
-        admin.id,
-        AdminActionType.suspend,
-        user.id,
-        AdminTargetType.user,
-        payload.notes,
-    )
-    db.commit()
-    db.refresh(user)
-    return AdminUserOut.model_validate(user)
+@router.patch("/reports/{report_id}", response_model=AdminReport)
+def patch_report(report_id: uuid.UUID, data: ReportPatch, who: Admin, db: Db) -> Any:
+    return admin.settle_report(db, who, report_id, data.status, data.admin_note)
 
 
-@router.put("/users/{user_id}/reputation", response_model=AdminUserOut)
-def adjust_reputation(
-    user_id: uuid.UUID,
-    payload: ReputationAdjust,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-) -> AdminUserOut:
-    user = db.get(User, user_id)
-    if user is None:
-        raise not_found("User not found")
-    user.reputation_score = payload.reputation_score
-    _audit(
-        db,
-        admin.id,
-        AdminActionType.adjust_reputation,
-        user.id,
-        AdminTargetType.user,
-        payload.notes,
-    )
-    db.commit()
-    db.refresh(user)
-    return AdminUserOut.model_validate(user)
+# --- Listings -----------------------------------------------------------------
+@router.get("/listings", response_model=Page[OwnerCard])
+def get_listings(
+    _: Admin,
+    db: Db,
+    q: Query2 | None = None,
+    governorate: GovernorateCode | None = None,
+    status: ListingStatus | None = None,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+) -> Any:
+    return admin.find_listings(db, q, governorate, status, limit, cursor)
 
 
-@router.get("/actions", response_model=list[AdminActionOut])
-def list_actions(
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-) -> list[AdminActionOut]:
-    rows = db.query(AdminAction).order_by(AdminAction.created_at.desc()).limit(500).all()
-    return [AdminActionOut.model_validate(a) for a in rows]
+@router.post("/listings/{listing_id}/notify-takers", response_model=Notified)
+def notify_takers(listing_id: uuid.UUID, data: NotifyTakersIn, who: Admin, db: Db) -> Any:
+    return {"notified": admin.notify_takers(db, who, listing_id, data)}
+
+
+@router.post("/listings/{listing_id}/{action}", response_model=ListingOut)
+def moderate_listing(
+    listing_id: uuid.UUID,
+    action: Literal["freeze", "unfreeze", "hide", "unhide"],
+    data: ReasonIn,
+    who: Admin,
+    db: Db,
+) -> Any:
+    return admin.moderate(db, who, listing_id, action, data.reason)
+
+
+# --- People and businesses ----------------------------------------------------
+@router.get("/providers", response_model=Page[AdminProvider])
+def get_providers(
+    who: Admin,
+    db: Db,
+    q: Query2 | None = None,
+    governorate: GovernorateCode | None = None,
+    status: AccountStatus | None = None,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+) -> Any:
+    return admin.find_providers(db, who, q, governorate, _suspended(status), limit, cursor)
+
+
+@router.get("/providers/{provider_id}", response_model=AdminProvider)
+def get_provider(provider_id: uuid.UUID, who: Admin, db: Db) -> Any:
+    return admin.provider_detail(db, who, provider_id)
+
+
+@router.post("/providers/{provider_id}/suspend", response_model=AdminProvider)
+def suspend_provider(provider_id: uuid.UUID, data: SuspendIn, who: Admin, db: Db) -> Any:
+    return admin.suspend_provider(db, who, provider_id, data.on, data.reason)
+
+
+@router.get("/users", response_model=Page[AdminUser])
+def get_users(
+    who: Admin,
+    db: Db,
+    q: Query2 | None = None,
+    governorate: GovernorateCode | None = None,
+    status: AccountStatus | None = None,
+    limit: Limit = 20,
+    cursor: Cursor = None,
+) -> Any:
+    return admin.find_users(db, who, q, governorate, _suspended(status), limit, cursor)
+
+
+@router.get("/users/{user_id}", response_model=AdminUserDetail)
+def get_user(user_id: uuid.UUID, who: Admin, db: Db) -> Any:
+    return admin.user_detail(db, who, user_id)
+
+
+@router.post("/users/{user_id}/suspend", response_model=AdminUser)
+def suspend_user(user_id: uuid.UUID, data: SuspendIn, who: Admin, db: Db) -> Any:
+    return admin.suspend_user(db, who, user_id, data.on, data.reason)
+
+
+# --- Machinery ----------------------------------------------------------------
+@router.get("/jobs", response_model=list[JobOut])
+def get_jobs(_: Admin, db: Db, state: Literal["dead", "due"] = "dead") -> Any:
+    return [
+        {
+            "id": job.id,
+            "kind": job.kind,
+            "run_at": job.run_at,
+            "attempts": job.attempts,
+            "last_error": job.last_error,
+        }
+        for job in admin.jobs(db, state)
+    ]
+
+
+@router.post("/jobs/{job_id}/retry", status_code=http.HTTP_204_NO_CONTENT)
+def retry_job(job_id: int, who: Admin, db: Db) -> None:
+    admin.retry_job(db, who, job_id)
+
+
+@router.get("/audit", response_model=Page[AuditOut])
+def get_audit(_: Admin, db: Db, limit: Limit = 20, cursor: Cursor = None) -> Any:
+    return admin.audit_log(db, limit, cursor)

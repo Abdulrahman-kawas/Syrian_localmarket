@@ -1,30 +1,29 @@
 [project]
 name = "localmarket-backend"
 version = "0.1.0"
-description = "LocalMarket API - Syrian Marketplace Backend"
+description = "Discounted and free food near you: the API"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.109.0",
     "uvicorn[standard]>=0.27.0",
-    "sqlalchemy>=2.0.25",
+    "sqlalchemy>=2.1.0",
     "alembic>=1.13.0",
     "psycopg2-binary>=2.9.9",
     "geoalchemy2>=0.14.0",
     "shapely>=2.0.0",
     "pydantic[email]>=2.5.0",
     "pydantic-settings>=2.1.0",
-    "bleach>=6.1.0",
-    "python-jose[cryptography]>=3.3.0",
+    "pyjwt>=2.8",
     "bcrypt>=4.1.0",
     "python-multipart>=0.0.6",
     "httpx>=0.26.0",
+    "redis>=5.0",
+    "tzdata",
+    "cryptography>=42.0",
     "azure-storage-blob>=12.19.0",
-    "azure-identity>=1.15.0",
-    "azure-keyvault-secrets>=4.7.0",
     "azure-communication-email>=1.0.0",
     "azure-communication-messages>=1.0.0",
     "Pillow>=10.2.0",
-    "qrcode[pil]>=7.4",
 ]
 
 [project.optional-dependencies]
@@ -36,9 +35,7 @@ dev = [
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.1.0",
     "httpx>=0.26.0",
-    "types-bleach>=6.1.0",
-    "types-python-jose>=3.3.0",
-    "types-qrcode>=7.4",
+    "types-shapely>=2.0",
 ]
 
 [tool.ruff]
@@ -49,7 +46,8 @@ line-length = 100
 # NOTE: TCH (flake8-type-checking) is intentionally excluded — this is a
 # FastAPI/Pydantic app where annotations are resolved at runtime, so imports
 # used only in annotations must remain importable at runtime.
-select = ["E", "F", "I", "N", "W", "UP", "B", "A", "C4", "SIM"]
+# DTZ: "today" and "now" must name their time zone (see app/core/clock.py).
+select = ["E", "F", "I", "N", "W", "UP", "B", "A", "C4", "SIM", "DTZ"]
 ignore = [
     "E501",   # line length handled by formatter
     "B008",   # FastAPI Depends() in argument defaults is idiomatic
@@ -60,6 +58,7 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
+known-third-party = ["alembic"]  # not the folder of the same name
 
 [tool.black]
 line-length = 100
@@ -79,21 +78,18 @@ module = ["tests.*"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
 
-# The Azure Functions job logic (shared.*) lives in the sibling functions/
-# project and is added to sys.path at runtime by the tests; mypy can't resolve
-# it from the backend package.
-[[tool.mypy.overrides]]
-module = ["shared.*"]
-ignore_missing_imports = true
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "-v --cov=app --cov-report=term-missing"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
 
 [build-system]
 requires = ["setuptools>=69.0.0"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["app"]
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["geo/*.json", "geo/*.csv"]

@@ -1,41 +1,87 @@
-"""Shared schema primitives."""
+"""Shapes used all over the API. Response fields have no defaults on purpose: a service
+that forgets one fails its tests instead of sending an incomplete answer."""
 
 from __future__ import annotations
 
-from typing import Generic, TypeVar
+import uuid
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-T = TypeVar("T")
+from app.core.types import Ts
+from app.reference import ProviderKind
 
-
-class ORMModel(BaseModel):
-    """Base for response models read from ORM objects."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class GeoPoint(BaseModel):
-    """GeoJSON Point: coordinates are [longitude, latitude]."""
-
-    type: str = "Point"
-    coordinates: list[float]
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+# PostgreSQL cannot store the character NUL, and nobody types it.
+NO_NUL = r"^[^\x00]*$"
 
 
-class LatLng(BaseModel):
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+def text(minimum: int, maximum: int) -> StringConstraints:
+    return StringConstraints(
+        strip_whitespace=True, min_length=minimum, max_length=maximum, pattern=NO_NUL
+    )
 
 
-class LocationInput(BaseModel):
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
-    plus_code: str | None = Field(default=None, max_length=20)
-    description: str | None = Field(default=None, max_length=2000)
+Name = Annotated[str, text(1, 50)]
 
 
-class Page(BaseModel, Generic[T]):
-    items: list[T]
-    total: int
-    page: int
-    per_page: int
+class Out(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Image(Out):
+    id: uuid.UUID
+    w240: str
+    w640: str
+    w1280: str
+    width: int
+    height: int
+    color: str
+
+
+class Area(Out):
+    name_ar: str
+    name_en: str
+
+
+class Point(Out):
+    lat: float
+    lng: float
+
+
+class PublicPoint(Point):
+    exact: bool
+
+
+class ProviderRef(Out):
+    id: uuid.UUID
+    name: str | None
+    kind: ProviderKind
+
+
+class Created(Out):
+    id: uuid.UUID
+
+
+class DeviceLocation(BaseModel):
+    lat: Latitude
+    lng: Longitude
+    accuracy_m: float | None = None
+
+
+__all__ = [
+    "Area",
+    "Created",
+    "DeviceLocation",
+    "Image",
+    "Latitude",
+    "Longitude",
+    "Name",
+    "Out",
+    "Point",
+    "ProviderRef",
+    "PublicPoint",
+    "Ts",
+    "text",
+]

@@ -1,0 +1,65 @@
+// A stand-in for the server, for looking at the page before there is one. Same requests, same answers (docs/CONTRACT.md).
+// Nothing leaves this browser. Delete this file once config.js has an address.
+import { Refused } from './api.js';
+import { CODES } from './words.js';
+
+const HOUR = 36e5, now = Date.now(), iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z';
+const PLACE = { 'SY-DI': [33.513, 36.292, 'دمشق', 'Damascus'], 'SY-RD': [33.571, 36.402, 'دوما', 'Douma'], 'SY-HL': [36.202, 37.134, 'حلب', 'Aleppo'], 'SY-HI': [34.732, 36.713, 'حمص', 'Homs'], 'SY-HM': [35.131, 36.757, 'حماة', 'Hama'], 'SY-LA': [35.531, 35.79, 'اللاذقية', 'Latakia'], 'SY-TA': [34.889, 35.886, 'طرطوس', 'Tartus'], 'SY-ID': [35.93, 36.633, 'إدلب', 'Idlib'], 'SY-RA': [35.951, 39.009, 'الرقة', 'Raqqa'], 'SY-DY': [35.336, 40.146, 'دير الزور', 'Deir ez-Zor'], 'SY-HA': [36.503, 40.748, 'الحسكة', 'Hasakah'], 'SY-DR': [32.625, 36.106, 'درعا', 'Daraa'], 'SY-SU': [32.709, 36.569, 'السويداء', 'As-Suwayda'], 'SY-QU': [33.125, 35.824, 'القنيطرة', 'Quneitra'] };
+const WHAT = [  // title, category, price, old price, giver, kind, hours left
+  ['خبز تنّور، ربطة', 'bread', 35, 60, 'فرن النور', 'bakery', 5], ['صينية حلو مشكّل', 'sweets', 220, 400, 'حلويات السلام', 'sweets', 30], ['مجدرة، حصة لشخص', 'cooked', 0, 0, null, 'individual', 3],
+  ['علب حمص، قرّب تاريخها', 'packaged', 40, 80, 'بقالية الحارة', 'grocery', 120], ['لبنة بلدية، نص كيلو', 'dairy_eggs', 170, 300, 'ألبان الوادي', 'grocery', 26], ['بندورة، صندوق 5 كيلو', 'vegetables', 110, 200, 'سوق الخضرة', 'produce', 9],
+  ['شاورما آخر الليل، بالرسمال', 'cooked', 35, 60, 'مطعم الساحة', 'restaurant', 2], ['لحمة عجل، كيلو', 'meat', 900, 1400, 'ملحمة الشام', 'butcher', 4]];
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const offers = [];
+CODES.forEach((g, k) => { const [lat, lng, ar, en] = PLACE[g], many = [8, 5, 7, 6, 4, 6, 4, 3, 3, 3, 4, 3, 3, 2][k]; for (let i = 0; i < many; i++) { const [title, category, price, old, who, kind, h] = WHAT[(i + k) % 8], n = offers.length + 1, home = kind === 'individual', at = [lat + Math.sin(n * 5) * .006 * (1 + n % 3), lng + Math.cos(n * 3) * .007 * (1 + n % 3)];
+  offers.push({ id: id(n), offer_type: price ? 'sale' : 'free', status: 'active', title, category, image: null, provider: { id: id(9000 + n), name: who, kind, verified: !home && i % 3 !== 2, deals: 12 + n * 3 }, area: { name_ar: ar, name_en: en }, governorate: g, price: price ? `${price}.00` : null, original_price: price ? `${old}.00` : null, discount_percent: price ? Math.floor((1 - price / old) * 100) : null, currency: 'SYP', unit_label: null, quantity_available: null, expiry_date: null, expiry_class: null, pickup_start: iso(now - HOUR), pickup_end: iso(now + (h > 100 ? h + n : 1 + n * 13 % (h < 6 ? 17 : 41)) * HOUR), distance_m: null, location_exact: !home,
+    description: null, storage_note: null, contains: [], images: [], location: { lat: at[0], lng: at[1], exact: !home }, pickup_place: home ? 'landmark' : 'premises', address_note: home ? null : 'جنب الجامع', phone: null, hold_minutes: home ? 60 : null, max_per_person: price ? 3 : null, is_mine: false, auto_accept: !home, my_claim: null, claim_block: null, trust: { verified: !home && i % 3 !== 2, deals: 12 + n * 3, people: 9 + n * 2 } }); } });
+{ const at = Object.fromEntries(CODES.map((g) => [g, 0])); for (const o of offers) o.turn = at[o.governorate]++; offers.sort((a, b) => a.turn - b.turn); }  // mixed, so that the whole country shows
+const teaser = ({ id, offer_type, title, category, image, governorate, area, discount_percent, pickup_end }) => ({ id, offer_type, title, category, image, governorate, area, discount_percent, pickup_end });
+// Shops without an offer today, too. A shop that somebody adds here is kept in this browser.
+const spare = [['صيدلية الشفاء', 'other'], ['مطعم الشرفة', 'restaurant'], ['بقالية النجمة', 'grocery'], ['محمصة الركن', 'other']], STREETS = [['شارع الياسمين', 'Yasmin Street'], ['شارع النارنج', 'Naranj Street'], ['طلعة السنديان', 'Sindyan Rise']];
+const shops = [...offers.filter((o) => o.provider.name).map((o, i) => ({ id: o.provider.id, name: o.provider.name, kind: o.provider.kind, lat: o.location.lat, lng: o.location.lng, verified: o.provider.verified, address: { street: STREETS[i % 3][0], building: String(3 + i % 40), floor: null, landmark: 'جنب الجامع', quarter: null }, live_offers: 1 })),
+  ...CODES.flatMap((g, k) => spare.map(([name, kind], i) => ({ id: id(5000 + k * 10 + i), name, kind, lat: PLACE[g][0] + Math.sin(k + i * 2) * .006, lng: PLACE[g][1] + Math.cos(k + i * 2.4) * .007, verified: i === 1, address: { street: STREETS[i % 3][0], building: null, floor: null, landmark: null, quarter: null }, live_offers: 0 })))];
+const added = (v) => { try { if (v) localStorage.setItem('demo.shops', JSON.stringify(v)); return JSON.parse(localStorage.getItem('demo.shops')) ?? []; } catch { return v ?? []; } };
+const store = (v) => { try { if (v) localStorage.setItem('demo.claims', JSON.stringify(v)); return JSON.parse(localStorage.getItem('demo.claims')) ?? []; } catch { return v ?? []; } };
+const far = (a, b) => Math.round(Math.hypot((a.lat - b.lat) * 111320, (a.lng - b.lng) * 90000) / 10) * 10;
+const b64 = (n) => btoa(String.fromCharCode(...Array.from({ length: n }, (_, i) => (i * 37 + 11) & 255))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const NAMES = { bread: ['خبز ومعجنات', 'Bread & pastries'], vegetables: ['خضرة', 'Vegetables'], cooked: ['طبخ ووجبات', 'Cooked meals'], sweets: ['حلويات', 'Sweets'], dairy_eggs: ['ألبان وأجبان وبيض', 'Dairy & eggs'], meat: ['لحوم وفروج', 'Meat & poultry'], packaged: ['معلبات ومغلفات', 'Canned & packaged'] };
+let names = null;
+
+export async function answer(method, path, body = {}, access) {
+  await new Promise((r) => setTimeout(r, 120));
+  const [p, qs] = path.split('?'), q = Object.fromEntries(new URLSearchParams(qs)), no = (status, code, details) => { throw new Refused(status, { code, details }); };
+  const pick = (all) => all.filter((o) => (!q.governorate || o.governorate === q.governorate) && (!q.category || o.category === q.category) && (!q.offer_type || o.offer_type === q.offer_type) && (!q.q || o.title.includes(q.q)) && (!q.ids || q.ids.split(',').includes(o.id)));
+  if (p === '/config') return { sign_in: { google_client_id: null, email: true, password: false }, map: { provider: 'openfreemap', tilejson_url: 'https://tiles.openfreemap.org/planet', attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap' }, features: {} };
+  if (p === '/categories') return Object.entries(NAMES).map(([slug, [name_ar, name_en]]) => ({ slug, name_ar, name_en }));
+  if (p === '/governorates') return CODES.map((code) => ({ code, center: { lat: PLACE[code][0], lng: PLACE[code][1] } }));
+  if (p === '/public/map') return { items: CODES.map((g) => ({ governorate: g, offers: offers.filter((o) => o.governorate === g).length, free: 0 })), total: offers.length };
+  if (p === '/public/offers') { const all = pick(offers); return { items: all.slice(0, Number(q.limit) || 12).map(teaser), total: all.length, capped: false }; }
+  if (p.startsWith('/public/offers/')) return teaser(offers.find((o) => o.id === p.slice(15)) ?? no(404, 'NOT_FOUND'));
+  if (p === '/auth/email/start') return { expires_in: 600, resend_after: 60, dev_code: '246810' };
+  if (p === '/auth/email/verify') { if (body.code !== '246810') no(422, 'WRONG_CODE'); if (!body.first_name && !names) no(409, 'NAME_NEEDED', { first_name: null, last_name: null }); names ??= [body.first_name, body.last_name]; return { access_token: 'demo', refresh_token: 'demo', user: { id: id(1), first_name: names[0], last_name: names[1], email: body.email } }; }
+  if (p === '/auth/logout') return null;
+  if (p === '/geo/coverage') { const inside = q.lat > 32.3 && q.lat < 37.4 && q.lng > 35.6 && q.lng < 42.4; return { supported: inside, country_name_ar: null, country_name_en: null, governorate: inside ? CODES.reduce((a, b) => far({ lat: PLACE[a][0], lng: PLACE[a][1] }, q) < far({ lat: PLACE[b][0], lng: PLACE[b][1] }, q) ? a : b) : null }; }
+  const all = [...added(), ...shops];
+  if (p === '/shops') { const [w, s, e, n] = q.bbox.split(',').map(Number); return { items: all.filter((o) => o.lng > w && o.lng < e && o.lat > s && o.lat < n).map((o) => ({ ...o, live_offers: access ? o.live_offers : null })), capped: false }; }
+  if (p === '/shops/on-street') return { items: all.filter((o) => o.address?.street === q.street && far(o, { lat: Number(q.lat), lng: Number(q.lng) }) < 1500) };
+  if (p === '/geo/address') { const k = Math.abs(Math.round(q.lat * 2000) + Math.round(q.lng * 2000)); return { supported: true, governorate: null, place: null, quarter: null, streets: [0, 1].map((i) => ({ name_ar: STREETS[(k + i) % 3][0], name_en: STREETS[(k + i) % 3][1], distance_m: 6 + i * 21 })), near: all.map((o) => ({ id: o.id, name: o.name, kind: o.kind, distance_m: far(o, { lat: Number(q.lat), lng: Number(q.lng) }) })).filter((o) => o.distance_m <= 40).slice(0, 5) }; }
+  if (p === '/geo/search') return [...CODES.map((g) => ({ type: 'place', id: g, name_ar: PLACE[g][2], name_en: PLACE[g][3], governorate: g, lat: PLACE[g][0], lng: PLACE[g][1] })), ...all.map((o) => ({ type: 'shop', id: o.id, name_ar: o.name, name_en: null, governorate: null, lat: o.lat, lng: o.lng }))].filter((o) => o.name_ar.includes(q.q) || o.name_en?.toLowerCase().includes(q.q.toLowerCase())).slice(0, 8);
+  if (!access) no(401, 'UNAUTHORIZED');
+  if (p === '/providers' && method === 'POST') { const o = { id: crypto.randomUUID(), name: body.name, kind: body.kind, lat: body.lat, lng: body.lng, verified: false, address: body.address, live_offers: 0 }; added([o, ...added()]); return o; }
+  const mine = store(), seen = (o) => ({ ...o, distance_m: q.lat ? far(o.location, { lat: Number(q.lat), lng: Number(q.lng) }) : null, my_claim: mine.filter((c) => c.listing.id === o.id && c.state === 'reserved').map((c) => ({ id: c.id, state: c.state }))[0] ?? null });
+  if (p === '/listings') { const all = pick(offers).map(seen); all.sort((a, b) => q.sort === 'nearest' ? a.distance_m - b.distance_m : q.sort === 'discount' ? (b.discount_percent ?? 100) - (a.discount_percent ?? 100) : a.pickup_end < b.pickup_end ? -1 : 1); const s = Number(q.cursor) || 0; return { items: all.slice(s, s + 20), has_more: all.length > s + 20, next_cursor: String(s + 20) }; }
+  if (p.startsWith('/listings/')) return seen(offers.find((o) => o.id === p.slice(10)) ?? no(404, 'NOT_FOUND'));
+  if (p === '/map') { const [w, s, e, n] = q.bbox.split(',').map(Number); return { mode: 'places', clusters: [], places: pick(offers).filter(({ location: l }) => l.lng > w && l.lng < e && l.lat > s && l.lat < n).map((o) => ({ key: o.id, kind: 'provider', ...o.location, name: o.provider.name, listing_count: 1, free_count: o.price ? 0 : 1, from_price: o.price, listing_ids: [o.id] })) }; }
+  if (p === '/claims' && method === 'POST') {
+    const o = offers.find((x) => x.id === body.listing_id), amount = body.quantity ?? 1; if (mine.filter((c) => c.state === 'reserved').length >= 3) no(409, 'CLAIM_LIMIT', { max: 3 });
+    const c = { id: crypto.randomUUID(), record_no: `DI-7W0X-${100 + mine.length}`, role: 'receiver', state: 'reserved', quantity: amount, is_free: !o.price, total_price: o.price ? (Number(o.price) * amount).toFixed(2) : null, created_at: iso(Date.now()), accept_by: null, hold_expires_at: o.pickup_end, server_time: iso(Date.now()), listing: o, provider: o.provider, counterparty: { first_name: null, phone: null }, pickup: { place: 'premises', ...o.location, address_note: o.address_note ?? 'عند باب البناية' }, proof_kit: { live_key: b64(32), qr_token: b64(104), pickup_code: '042917' }, handover: null };
+    store([c, ...mine]); return c;
+  }
+  if (p === '/claims') return { items: mine.filter((c) => (c.state === 'reserved') === (q.state === 'open')), has_more: false, next_cursor: null };
+  const [, , cid, act] = p.split('/'), c = mine.find((x) => x.id === cid) ?? no(404, 'NOT_FOUND');
+  if (act === 'presence') return { server_time: iso(Date.now()), show_step: Math.floor(Date.now() / 6e4), changes_at: iso((Math.floor(Date.now() / 6e4) + 1) * 6e4), tap_allowed: true, claim_state: c.state, poll_after_s: 4 };
+  if (act === 'cancel') { c.state = 'cancelled'; c.proof_kit = null; store(mine); }
+  return { ...c, server_time: iso(Date.now()) };
+}

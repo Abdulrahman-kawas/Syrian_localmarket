@@ -1,10 +1,10 @@
-"""Structured error envelope and exception handlers (matches docs/API.md)."""
+"""The one error shape of the API (docs/CONTRACT.md section 1)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -13,94 +13,122 @@ from app.core.logging import get_logger
 
 logger = get_logger("app.errors")
 
+# Every code a client may meet, with its status. An unknown code is a bug, so AppError
+# looks its status up here instead of taking one.
+STATUS: dict[str, int] = {
+    "BAD_REQUEST": 400,
+    "UNAUTHORIZED": 401,
+    "INVALID_CREDENTIALS": 401,
+    "REFRESH_INVALID": 401,
+    "FORBIDDEN": 403,
+    "NOT_VERIFIED": 403,
+    "ACCOUNT_SUSPENDED": 403,
+    "BLOCKED": 403,
+    "CHAT_NOT_OPEN": 403,
+    "NOT_FOUND": 404,
+    "ALREADY_TAKEN": 409,
+    "NOT_ENOUGH_LEFT": 409,
+    "LISTING_CLOSED": 409,
+    "OWN_LISTING": 409,
+    "ALREADY_CLAIMED": 409,
+    "FREE_LIMIT": 409,
+    "CLAIM_LIMIT": 409,
+    "FREE_COOLDOWN": 409,
+    "FREE_PAUSED": 409,
+    "HOME_CLAIMS_PAUSED": 409,
+    "AWAITING_GIVER": 409,
+    "INVALID_STATE": 409,
+    "ALREADY_COMPLETED": 409,
+    "HAS_LIVE_CLAIMS": 409,
+    "LISTING_LIMIT": 409,
+    "PHONE_TAKEN": 409,
+    "EMAIL_TAKEN": 409,
+    "TAP_DISABLED": 409,
+    "TYPE_DISABLED": 409,
+    "PICKUP_CODE_DISABLED": 409,
+    "PICKUP_CODE_LOCKED": 409,
+    "HOLD_EXPIRED": 410,
+    "TILES_EXPIRED": 410,
+    "CODE_EXPIRED": 410,
+    "FILE_TOO_LARGE": 413,
+    "UNSUPPORTED_MEDIA": 415,
+    "VALIDATION_ERROR": 422,
+    "WRONG_CODE": 422,
+    "QR_INVALID": 422,
+    "QR_OTHER_CLAIM": 422,
+    "PAST_USE_BY": 422,
+    "DISCOUNT_TOO_SMALL": 422,
+    "COUNTRY_NOT_SUPPORTED": 422,
+    "RATE_LIMITED": 429,
+    "INTERNAL_ERROR": 500,
+    "FEATURE_OFF": 501,
+    "SERVICE_UNAVAILABLE": 503,
+}
+_BY_STATUS = {
+    400: "BAD_REQUEST",
+    401: "UNAUTHORIZED",
+    403: "FORBIDDEN",
+    404: "NOT_FOUND",
+    413: "FILE_TOO_LARGE",
+    415: "UNSUPPORTED_MEDIA",
+    503: "SERVICE_UNAVAILABLE",
+}
+
 
 class AppError(Exception):
-    """Domain error carrying an HTTP status, machine code and safe message."""
+    """A refusal the client can act on. ``details`` values must be JSON-ready."""
 
     def __init__(
         self,
-        message: str,
-        code: str = "ERROR",
-        status_code: int = status.HTTP_400_BAD_REQUEST,
-        details: dict[str, Any] | None = None,
+        code: str,
+        message: str | None = None,
+        *,
+        headers: dict[str, str] | None = None,
+        **details: Any,
     ) -> None:
-        super().__init__(message)
-        self.message = message
         self.code = code
-        self.status_code = status_code
-        self.details = details or {}
+        self.status_code = STATUS[code]
+        self.message = message or code.replace("_", " ").capitalize()
+        self.details = details
+        self.headers = headers
+        super().__init__(self.message)
 
 
-# Convenience factories for common cases -------------------------------------
-def not_found(message: str = "Resource not found") -> AppError:
-    return AppError(message, code="NOT_FOUND", status_code=status.HTTP_404_NOT_FOUND)
+def invalid(field: str, issue: str) -> AppError:
+    return AppError("VALIDATION_ERROR", "Invalid input", field=field, issue=issue)
 
 
-def forbidden(message: str = "Not authorized") -> AppError:
-    return AppError(message, code="FORBIDDEN", status_code=status.HTTP_403_FORBIDDEN)
+def body(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {"error": {"code": code, "message": message, "details": details or {}}}
 
 
-def unauthorized(message: str = "Authentication required") -> AppError:
-    return AppError(message, code="UNAUTHORIZED", status_code=status.HTTP_401_UNAUTHORIZED)
-
-
-def conflict(message: str = "Conflict") -> AppError:
-    return AppError(message, code="CONFLICT", status_code=status.HTTP_409_CONFLICT)
-
-
-def bad_request(message: str, details: dict[str, Any] | None = None) -> AppError:
-    return AppError(
-        message, code="VALIDATION_ERROR", status_code=status.HTTP_400_BAD_REQUEST, details=details
-    )
-
-
-def _envelope(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
-    body: dict[str, Any] = {"error": {"code": code, "message": message}}
-    if details:
-        body["error"]["details"] = details
-    return body
+def _field(location: tuple[int | str, ...]) -> str:
+    return ".".join(str(part) for part in location if part not in ("body", "query", "path"))
 
 
 def register_error_handlers(app: FastAPI) -> None:
-    """Attach handlers that return the standard error envelope for all failures."""
+    """Attach handlers that return the error envelope for all failures."""
 
     @app.exception_handler(AppError)
-    async def _handle_app_error(_: Request, exc: AppError) -> JSONResponse:
+    async def _app_error(_: Request, exc: AppError) -> JSONResponse:
         return JSONResponse(
-            status_code=exc.status_code,
-            content=_envelope(exc.code, exc.message, exc.details),
+            body(exc.code, exc.message, exc.details), exc.status_code, headers=exc.headers
         )
 
     @app.exception_handler(StarletteHTTPException)
-    async def _handle_http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
-        code = {
-            401: "UNAUTHORIZED",
-            403: "FORBIDDEN",
-            404: "NOT_FOUND",
-            409: "CONFLICT",
-            429: "RATE_LIMITED",
-        }.get(exc.status_code, "ERROR")
+    async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = _BY_STATUS.get(exc.status_code, "BAD_REQUEST")
         message = exc.detail if isinstance(exc.detail, str) else "Request failed"
-        return JSONResponse(status_code=exc.status_code, content=_envelope(code, message))
+        return JSONResponse(body(code, message), exc.status_code, headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
-    async def _handle_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
         first = exc.errors()[0] if exc.errors() else {}
-        field = ".".join(str(p) for p in first.get("loc", []) if p != "body")
-        return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            content=_envelope(
-                "VALIDATION_ERROR",
-                "Invalid input",
-                {"field": field, "issue": first.get("msg", "invalid")},
-            ),
-        )
+        details = {"field": _field(first.get("loc", ())), "issue": first.get("msg", "invalid")}
+        return JSONResponse(body("VALIDATION_ERROR", "Invalid input", details), 422)
 
     @app.exception_handler(Exception)
-    async def _handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
+    async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
         # Never leak stack traces to clients; log server-side only.
         logger.error("unhandled_exception", exc_info=exc)
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content=_envelope("INTERNAL_ERROR", "An unexpected error occurred"),
-        )
+        return JSONResponse(body("INTERNAL_ERROR", "An unexpected error occurred"), 500)

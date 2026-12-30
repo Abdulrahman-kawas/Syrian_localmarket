@@ -1,66 +1,46 @@
-# Dependencies
-node_modules/
-venv/
-env/
+# Secrets and personal settings (.env.local-keys: made once per machine)
 .env
-.env.local
+.env.*
+!.env.example
+
+# Signing keys and store credentials: never in git
+*.keystore
+*.jks
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+
+# JavaScript
+node_modules/
+dist/
+*.tsbuildinfo
 
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
+.venv/
+venv/
 *.egg-info/
-.installed.cfg
-*.egg
-pip-log.txt
-pip-delete-this-directory.txt
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
 
-# Backend
-backend/localmarket_backend.egg-info/
-backend/.pytest_cache/
-backend/.coverage
+# Pictures uploaded while developing
+backend/media_store/
 
-# IDE
+# Editors and systems
 .vscode/
 .idea/
 *.swp
-*.swo
 *~
-.DS_Store
-
-# Mobile
-mobile/.expo/
-mobile/.env.local
-mobile/dist/
-mobile/npm-debug.log
-
-# Azure
-.azure/
-
-# OS
 .DS_Store
 Thumbs.db
 
 # Local agent environment
-agent/
-
-# Local build / tooling artifacts
-.venv/
-.ruff_cache/
-.mypy_cache/
-backend/media_store/
-mobile/.expo/
+/agent/
+.azure/

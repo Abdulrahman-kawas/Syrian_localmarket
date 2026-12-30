@@ -1,0 +1,302 @@
+"""Sections 3, 4 and 6: reference data, providers, listings, map."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, create_model
+
+from app.core.pages import Page
+from app.core.types import Money, MoneyIn, Ts, TsIn
+from app.reference import (
+    CategorySlug,
+    ClaimState,
+    Contains,
+    ExpiryClass,
+    ListingStatus,
+    MemberRole,
+    OfferType,
+    PickupPlace,
+    ProviderKind,
+)
+from app.schemas.common import (
+    Area,
+    Image,
+    Latitude,
+    Longitude,
+    Out,
+    Point,
+    ProviderRef,
+    PublicPoint,
+    text,
+)
+
+AddressNote = Annotated[str, text(1, 300)]
+PhoneText = Annotated[str, text(6, 40)]
+
+
+# --- Reference data -----------------------------------------------------------
+class GovernorateOut(Out):
+    code: str
+    name_ar: str
+    name_en: str
+    center: Point
+    bbox: tuple[float, float, float, float]
+    active_count: int
+
+
+class CategoryOut(Out):
+    slug: str
+    name_ar: str
+    name_en: str
+    price_hint_max: Money
+
+
+class CoverageOut(Out):
+    supported: bool
+    country_code: str | None
+    country_name_ar: str | None
+    country_name_en: str | None
+    governorate: str | None
+
+
+class PlaceOut(Out):
+    id: uuid.UUID
+    name_ar: str
+    name_en: str
+    governorate: str
+    lat: float
+    lng: float
+
+
+# --- Providers ----------------------------------------------------------------
+class ProviderOut(Out):
+    id: uuid.UUID
+    name: str | None
+    kind: ProviderKind
+    governorate: str
+    area: Area
+    address_note: str | None
+    photo: Image | None
+    phone: str | None
+    phone_public: bool
+    handovers_count: int
+    member_since: Ts
+    location: PublicPoint
+    my_role: MemberRole | None
+
+
+BusinessKind = Literal[
+    "restaurant",
+    "cafe",
+    "bakery",
+    "sweets",
+    "grocery",
+    "supermarket",
+    "butcher",
+    "produce",
+    "wholesaler",
+    "warehouse",
+    "factory",
+    "farm",
+    "company",
+    "hotel",
+    "event_hall",
+    "charity",
+    "other",
+]
+
+
+class ProviderIn(BaseModel):
+    name: Annotated[str, text(2, 80)]
+    kind: BusinessKind
+    lat: Latitude
+    lng: Longitude
+    address_note: AddressNote | None = None
+    phone: PhoneText | None = None
+    phone_public: bool = True
+    photo_media_id: uuid.UUID | None = None
+
+
+class ProviderPatch(BaseModel):
+    name: Annotated[str, text(2, 80)] | None = None
+    kind: BusinessKind | None = None
+    lat: Latitude | None = None
+    lng: Longitude | None = None
+    address_note: AddressNote | None = None
+    phone: PhoneText | None = None
+    phone_public: bool | None = None
+    photo_media_id: uuid.UUID | None = None
+
+
+class MemberIn(BaseModel):
+    phone: PhoneText
+
+
+class MemberOut(Out):
+    user_id: uuid.UUID
+    first_name: str
+    last_name: str
+    role: MemberRole
+    added_at: Ts
+
+
+# --- Listings -----------------------------------------------------------------
+class Card(Out):
+    id: uuid.UUID
+    offer_type: OfferType
+    status: ListingStatus
+    title: str
+    category: CategorySlug
+    image: Image | None
+    provider: ProviderRef
+    area: Area
+    governorate: str
+    price: Money | None
+    original_price: Money | None
+    discount_percent: int | None
+    currency: Literal["SYP"]
+    unit_label: str | None
+    quantity_available: int
+    quantity_total: int
+    feeds_people: int | None
+    expiry_date: date | None
+    expiry_class: ExpiryClass | None
+    pickup_start: Ts
+    pickup_end: Ts
+    distance_m: int | None
+    location_exact: bool
+    within_radius: bool | None
+
+
+class OwnerCard(Card):
+    quantity_reserved: int
+    quantity_handed: int
+    live_claims: int
+
+
+class MyClaim(Out):
+    id: uuid.UUID
+    state: ClaimState
+
+
+class ClaimBlock(Out):
+    code: str
+    until: Ts | None
+
+
+class ListingOut(Card):
+    description: str | None
+    storage_note: str | None
+    contains: list[Contains]
+    cooked_at: Ts | None
+    images: list[Image]
+    location: PublicPoint
+    pickup_place: PickupPlace
+    address_note: str | None
+    phone: str | None
+    hold_minutes: int | None
+    max_per_person: int | None
+    created_at: Ts
+    is_mine: bool
+    auto_accept: bool
+    my_claim: MyClaim | None
+    claim_block: ClaimBlock | None
+
+
+class ListingFields(BaseModel):
+    """What may also be edited later. ``None`` in an edit clears an optional field."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: Annotated[str, text(2, 80)]
+    category: CategorySlug
+    description: Annotated[str, text(0, 1000)] | None = None
+    storage_note: Annotated[str, text(0, 300)] | None = None
+    contains: list[Contains] = Field(default_factory=list, max_length=10)
+    cooked_at: TsIn | None = None
+    media_ids: list[uuid.UUID] = Field(default_factory=list, max_length=5)
+    price: MoneyIn | None = None
+    original_price: MoneyIn | None = None
+    quantity: int = Field(ge=1, le=60_000)
+    unit_label: Annotated[str, text(0, 30)] | None = None
+    feeds_people: int | None = Field(default=None, ge=1, le=50)
+    max_per_person: int | None = Field(default=None, ge=1, le=60_000)
+    expiry_date: date | None = None
+    expiry_class: ExpiryClass | None = None
+    pickup_start: TsIn
+    pickup_end: TsIn
+    hold_minutes: int | None = Field(default=None, ge=30, le=180)
+    lat: Latitude | None = None
+    lng: Longitude | None = None
+    address_note: Annotated[str, text(0, 300)] | None = None
+    pickup_place: Literal["door", "landmark"] | None = None
+    auto_accept: bool = False
+
+
+class ListingInput(ListingFields):
+    provider_id: uuid.UUID | None = None
+    offer_type: OfferType
+
+
+class _StatusPatch(BaseModel):
+    status: Literal["active", "paused"] | None = None
+
+
+# Any subset of ListingFields. The service merges it with the stored listing and checks
+# the result as a whole, because most rules concern several fields together.
+ListingPatch: Any = create_model(
+    "ListingPatch",
+    __base__=_StatusPatch,
+    **{name: (field.annotation | None, None) for name, field in ListingFields.model_fields.items()},  # type: ignore[call-overload, operator]
+)
+
+
+class StockIn(BaseModel):
+    quantity_available: int = Field(ge=0, le=60_000)
+
+
+class ListingReportIn(BaseModel):
+    kind: Literal["not_food", "not_as_described", "behaviour", "other"]
+    note: Annotated[str, text(0, 1000)] | None = None
+
+
+class FeedSummary(Out):
+    count: int
+    capped: bool
+    closing_soon: int
+
+
+class Feed(Page[Card]):
+    summary: FeedSummary | None
+
+
+# --- Map ----------------------------------------------------------------------
+class MapPlace(Out):
+    key: str
+    kind: Literal["provider", "home_area"]
+    lat: float
+    lng: float
+    exact: bool
+    name: str | None
+    provider_kind: ProviderKind
+    listing_count: int
+    free_count: int
+    from_price: Money | None
+    listing_ids: list[uuid.UUID]
+
+
+class Cluster(Out):
+    lat: float
+    lng: float
+    count: int
+    free_count: int
+    bbox: tuple[float, float, float, float]
+
+
+class MapResponse(Out):
+    mode: Literal["places", "clusters"]
+    places: list[MapPlace]
+    clusters: list[Cluster]

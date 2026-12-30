@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Stills</title><style>body{margin:0;background:transparent}canvas{display:block;width:640px;height:640px}</style><body>
+<script src="../scene.js"></script><script src="../models/tray.js"></script><script src="../models/bread.js"></script><script src="../models/factory.js"></script><script src="../models/animals.js"></script><script src="../models/wrap.js"></script><script src="../models/shop.js"></script><script src="../things.js"></script>
+<script>
+// Opened by stills.cjs: one picture for every kind of food, from the same models the page shows live.
+const warm = [.85, .78, .7], views = {
+  sweets: { items: Things.tray(0), pitch: .85, distance: 3.95, bounce: warm },
+  bread: { items: Things.bread(0), pitch: .9, yaw: .3, distance: 3.55, bounce: warm },
+  labneh: { items: Things.bowl(), pitch: .72, distance: 3.1, look: [0, .16, 0], reach: 1.4, bounce: warm },
+  tomatoes: { items: Things.tomatoes(), pitch: .55, distance: 3.1, look: [0, .22, 0], reach: 1.4, bounce: warm },
+  cans: { items: Things.cans(), pitch: .4, distance: 2.15, look: [0, .24, 0], reach: 1, bounce: warm },
+  meat: { items: Things.meat(), pitch: .8, yaw: .25, distance: 3.55, look: [0, .06, 0], reach: 1.4, bounce: warm },
+  mujaddara: { items: Things.dish(), pitch: .7, distance: 3.2, look: [0, .1, 0], reach: 1.4, bounce: warm },
+  carton: { items: Things.carton(1), pitch: .55, yaw: .6, distance: 3.7, look: [0, .3, 0], bounce: warm },
+  sack: { items: Things.sack(), pitch: .32, yaw: .4, distance: 2.5, look: [0, .42, 0], reach: 1.2, bounce: warm },
+  sheep: { items: Things.sheep(1), pitch: .22, yaw: -.35, distance: 5.6, look: [.3, .58, 0], reach: 2, bounce: warm },
+  wrap: { items: Things.wrap(), pitch: .62, distance: 3.1, look: [0, .2, 0], reach: 1.4, bounce: warm },
+  okra: { items: Things.okra(), pitch: .75, distance: 3.2, look: [0, .1, 0], reach: 1.4, bounce: warm },
+};
+// The nine things of the handover number: from the side, upright, on a round ground.
+[[.68, 2.15], [.3, 2.3], [.42, 2.15], [.38, 1.65], [.56, 1.85], [.66, 2.15], [.3, 2.2], [.6, 2.25], [.62, 1.95]].forEach(([y, d], i) => { views['charm' + (i + 1)] = { items: Things.charms[i](), pitch: i === 6 ? .5 : i === 1 ? .55 : .18, distance: d * 1.42, look: [i === 2 ? .05 : i === 7 ? .18 : i === 5 ? .1 : i === 4 ? .06 : 0, y, 0], reach: 1.5, bounce: warm }; });
+window.shoot = (name) => { document.querySelector('canvas')?.remove(); const c = document.createElement('canvas'); document.body.prepend(c); Scene(c).draw(views[name]); };
+</script>

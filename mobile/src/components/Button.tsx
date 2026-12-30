@@ -1,79 +1,109 @@
-import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { theme } from '../theme';
+import { StyleSheet } from 'react-native';
+import { useI18n } from '@/i18n';
+import { parts } from '@/looks/parts';
+import { useTheme } from '@/theme/ThemeProvider';
+import { border, radius, size, space } from '@/theme/tokens';
+import { Icon } from './Icon';
+import type { IconName } from './icons';
+import { Press } from './Press';
+import { Txt } from './Txt';
 
 interface ButtonProps {
-  title: string;
+  label: string;
   onPress: () => void;
-  variant?: 'primary' | 'ghost';
-  loading?: boolean;
+  /** Second line, e.g. "kept for you until 9:15". Primary only. */
+  note?: string;
+  icon?: IconName;
+  /** primary: the one main act of a screen. quiet: a text link. */
+  kind?: 'primary' | 'secondary' | 'danger' | 'quiet';
   disabled?: boolean;
+  busy?: boolean;
+  /** As high as a primary button, for two answers side by side. */
+  tall?: boolean;
+  /** Only on the button that reserves food. */
+  reserves?: boolean;
 }
 
-const Button: React.FC<ButtonProps> = ({
-  title,
+export function Button({
+  label,
+  note,
+  icon,
+  kind = 'primary',
+  disabled,
+  busy,
+  tall,
+  reserves,
   onPress,
-  variant = 'primary',
-  loading = false,
-  disabled = false,
-}) => {
-  const isPrimary = variant === 'primary';
+}: ButtonProps) {
+  const { colors, accent } = useTheme();
+  const { t } = useI18n();
+  const off = Boolean(disabled || busy);
+  const text = busy ? t('control.working') : label;
+  if (kind === 'primary') {
+    return (
+      <parts.MainButton
+        label={text}
+        note={busy ? undefined : note}
+        icon={icon}
+        spoken={note ? `${text}. ${note}` : text}
+        off={off}
+        busy={Boolean(busy)}
+        reserves={reserves}
+        onPress={onPress}
+      />
+    );
+  }
 
+  const ink = off
+    ? colors.inkSoft
+    : kind === 'danger'
+      ? colors.danger
+      : kind === 'quiet'
+        ? accent
+        : colors.ink;
   return (
-    <TouchableOpacity
-      style={[
-        styles.button,
-        isPrimary ? styles.primary : styles.ghost,
-        disabled && styles.disabled,
-      ]}
+    <Press
       onPress={onPress}
-      disabled={disabled || loading}
+      disabled={off}
+      aria-label={text}
+      aria-disabled={off}
+      aria-busy={Boolean(busy)}
+      style={[
+        styles.outline,
+        tall && styles.tall,
+        kind !== 'quiet' && {
+          borderWidth: border.control,
+          borderColor: off ? colors.line : kind === 'danger' ? colors.danger : colors.control,
+          backgroundColor: colors.raised,
+        },
+      ]}
+      pressedStyle={{ backgroundColor: colors.pressed }}
     >
-      {loading ? (
-        <ActivityIndicator color={isPrimary ? theme.colors.light.onPrimary : theme.colors.light.text} />
-      ) : (
-        <Text
-          style={[
-            styles.text,
-            isPrimary ? styles.primaryText : styles.ghostText,
-          ]}
-        >
-          {title}
-        </Text>
-      )}
-    </TouchableOpacity>
+      {icon ? <Icon name={icon} color={ink} size={20} /> : null}
+      <Txt
+        variant="heading"
+        color={ink}
+        align="center"
+        numberOfLines={2}
+        style={[styles.shrink, kind === 'quiet' && styles.link]}
+      >
+        {text}
+      </Txt>
+    </Press>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  button: {
+  outline: {
+    minHeight: size.touch + 2,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: theme.borderRadius.button,
-    height: 50,
     justifyContent: 'center',
-    paddingHorizontal: theme.spacing.xl,
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.control,
   },
-  disabled: {
-    opacity: 0.5,
-  },
-  ghost: {
-    backgroundColor: theme.colors.light.bgSunk,
-    borderColor: theme.colors.light.line,
-    borderWidth: 1,
-  },
-  ghostText: {
-    color: theme.colors.light.text,
-  },
-  primary: {
-    backgroundColor: theme.colors.pine,
-  },
-  primaryText: {
-    color: theme.colors.light.onPrimary,
-  },
-  text: {
-    fontSize: theme.typography.sizes.body,
-    fontWeight: theme.typography.weights.bold,
-  },
+  tall: { minHeight: size.button },
+  link: { textDecorationLine: 'underline' },
+  shrink: { flexShrink: 1 },
 });
-
-export default Button;

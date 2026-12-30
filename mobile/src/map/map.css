@@ -1,0 +1,25 @@
+html,
+body {
+  margin: 0;
+  overscroll-behavior: none;
+}
+.market-map {
+  position: absolute;
+  inset: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.market-map .maplibregl-canvas:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: -3px;
+}
+.market-map .maplibregl-ctrl-attrib {
+  background: var(--note-ground);
+  color: var(--note-ink);
+  font:
+    11px/18px var(--note-font),
+    sans-serif;
+  border-radius: 0;
+}
+.market-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}

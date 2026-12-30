@@ -6,93 +6,95 @@ on:
   pull_request:
     branches: [main, develop]
 
+# A newer push makes the older run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   backend:
-    name: Backend Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
-
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: localmarket
+          POSTGRES_PASSWORD: localmarket
+          POSTGRES_DB: localmarket
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U localmarket"
+          --health-interval 3s --health-timeout 3s --health-retries 40
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: "pip"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.lock
+      - run: pip install --require-hashes -r requirements-dev.lock
+      - run: ruff check .
+      - run: black --check .
+      - run: mypy .
+      # Some tests start a real Redis of their own.
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends redis-server
+      # In parallel, each runner with its own database (backend/tests/parallel.py).
+      - run: python -m tests.parallel
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg2://localmarket:localmarket@localhost:5432/localmarket_test
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Lint with ruff
-        run: ruff check .
-
-      - name: Format check with black
-        run: black --check .
-
-      - name: Type check with mypy
-        run: mypy .
-
-      - name: Run tests
-        run: pytest --cov=app --cov-report=xml
-
-      - name: Upload coverage
-        uses: codecov/codecov-action@v3
-        with:
-          files: backend/coverage.xml
-          flags: backend
-
-  mobile:
-    name: Mobile Lint & Typecheck
+  # The commands of the README: build, start, fill, look.
+  stack:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose config --quiet
+      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - run: docker compose exec -T api python -m app.db.demo
+      - name: The feed has offers and the admin web answers
+        run: |
+          curl -fsS 'http://localhost:8000/api/v1/listings?lat=33.51&lng=36.29' | jq -e '.items | length > 0'
+          curl -fsS -o /dev/null http://localhost:5173/
+      - if: failure()
+        run: docker compose logs --tail 200
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: admin-web, build: npm run build }
+          - { app: mobile, build: npm run export:web }
     defaults:
       run:
-        working-directory: mobile
-
+        working-directory: ${{ matrix.app }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: mobile/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Type check
-        run: npm run typecheck
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: ${{ matrix.build }}
 
   infra:
-    name: Infrastructure Validation
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: infra
-
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-
-      # Credential-free validation: compile every Bicep file (building main.bicep
-      # also compiles the modules it references). The Azure CLI ships on the
-      # ubuntu-latest runner; `az bicep install` pins the Bicep toolchain.
-      - name: Set up Bicep CLI
-        run: az bicep install
-
-      - name: Validate Bicep
-        shell: bash
-        run: |
-          shopt -s globstar
-          for f in **/*.bicep; do
-            echo "Validating $f"
-            az bicep build --file "$f" --stdout > /dev/null
-          done
+      - uses: actions/checkout@v7
+      - run: az bicep install
+      - run: az bicep build --file infra/main.bicep --stdout > /dev/null

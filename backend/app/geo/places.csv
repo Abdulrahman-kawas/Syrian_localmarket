@@ -1,0 +1,177 @@
+name_ar,name_en,governorate,lat,lng,size
+دمشق,Damascus,SY-DI,33.5102,36.2913,1
+أبو رمانة,"Abu Rummaneh, Damascus",SY-DI,33.521,36.282,3
+المزة,"Al-Mazzeh, Damascus",SY-DI,33.502,36.246,3
+الميدان,"Al-Midan, Damascus",SY-DI,33.493,36.296,3
+المهاجرين,"Al-Muhajirin, Damascus",SY-DI,33.527,36.276,3
+القابون,"Al-Qaboun, Damascus",SY-DI,33.546,36.333,3
+القدم,"Al-Qadam, Damascus",SY-DI,33.472,36.289,3
+الصالحية,"As-Salihiyah, Damascus",SY-DI,33.523,36.291,3
+الشاغور,"Ash-Shaghour, Damascus",SY-DI,33.502,36.307,3
+التضامن,"At-Tadamon, Damascus",SY-DI,33.476,36.315,3
+باب توما,"Bab Tuma, Damascus",SY-DI,33.513,36.316,3
+برزة,"Barzeh, Damascus",SY-DI,33.553,36.314,3
+دمر,"Dummar, Damascus",SY-DI,33.537,36.226,3
+جوبر,"Jobar, Damascus",SY-DI,33.527,36.334,3
+كفرسوسة,"Kafr Sousa, Damascus",SY-DI,33.496,36.27,3
+ركن الدين,"Rukn al-Din, Damascus",SY-DI,33.537,36.298,3
+اليرموك,"Yarmouk, Damascus",SY-DI,33.475,36.303,3
+درعا,Daraa,SY-DR,32.6189,36.1021,1
+الصنمين,As-Sanamayn,SY-DR,33.0719,36.1832,2
+بصرى الشام,Busra al-Sham,SY-DR,32.5174,36.4816,2
+إنخل,Inkhil,SY-DR,33.0181,36.1283,2
+إزرع,Izra,SY-DR,32.8671,36.2507,2
+جاسم,Jasim,SY-DR,32.9913,36.0609,2
+نوى,Nawa,SY-DR,32.889,36.04,2
+الشيخ مسكين,Shaykh Miskin,SY-DR,32.8267,36.1605,2
+طفس,Tafas,SY-DR,32.7371,36.0665,2
+الحراك,Al-Hirak,SY-DR,32.7495,36.3058,3
+درعا البلد,Daraa al-Balad,SY-DR,32.611,36.105,3
+درعا المحطة,Daraa al-Mahatta,SY-DR,32.625,36.106,3
+خربة غزالة,Khirbet Ghazaleh,SY-DR,32.733,36.2,3
+دير الزور,Deir ez-Zor,SY-DY,35.3359,40.1408,1
+البوكمال,Abu Kamal,SY-DY,34.4523,40.9185,2
+الميادين,Al-Mayadin,SY-DY,35.0198,40.4515,2
+الجورة,"Al-Joura, Deir ez-Zor",SY-DY,35.34,40.108,3
+القصور,"Al-Qusour, Deir ez-Zor",SY-DY,35.336,40.129,3
+هجين,Hajin,SY-DY,34.6951,40.8314,3
+الحسكة,Hasakah,SY-HA,36.5024,40.7477,1
+القامشلي,Qamishli,SY-HA,37.052,41.231,1
+الدرباسية,Ad-Darbasiyah,SY-HA,37.0728,40.652,2
+المالكية,Al-Malikiyah (Derik),SY-HA,37.177,42.14,2
+عامودا,Amuda,SY-HA,37.1042,40.93,2
+الشدادي,Ash-Shaddadi,SY-HA,36.06,40.73,2
+رأس العين,Ras al-Ayn,SY-HA,36.85,40.07,2
+القحطانية,Al-Qahtaniyah,SY-HA,37.033,41.49,3
+تل تمر,Tell Tamer,SY-HA,36.653,40.37,3
+حمص,Homs,SY-HI,34.724,36.7256,1
+القريتين,Al-Qaryatayn,SY-HI,34.2296,37.2407,2
+القصير,Al-Qusayr,SY-HI,34.5078,36.5803,2
+الرستن,Ar-Rastan,SY-HI,34.9267,36.7324,2
+تدمر,Palmyra,SY-HI,34.5624,38.284,2
+تلبيسة,Talbiseh,SY-HI,34.8407,36.7309,2
+تلكلخ,Talkalakh,SY-HI,34.6684,36.26,2
+عكرمة,"Akrama, Homs",SY-HI,34.709,36.712,3
+الإنشاءات,"Al-Inshaat, Homs",SY-HI,34.723,36.697,3
+الخالدية,"Al-Khalidiyah, Homs",SY-HI,34.742,36.716,3
+المخرم الفوقاني,Al-Mukharram,SY-HI,34.8152,37.0868,3
+الوعر,"Al-Waer, Homs",SY-HI,34.74,36.672,3
+حسياء,Hisya,SY-HI,34.411,36.756,3
+كرم الشامي,"Karm al-Shami, Homs",SY-HI,34.718,36.707,3
+حلب,Aleppo,SY-HL,36.2012,37.1612,1
+عفرين,Afrin,SY-HL,36.5119,36.8695,2
+الباب,Al-Bab,SY-HL,36.3705,37.5157,2
+السفيرة,As-Safirah,SY-HL,36.077,37.3725,2
+عين العرب,Ayn al-Arab (Kobani),SY-HL,36.8909,38.3535,2
+أعزاز,Azaz,SY-HL,36.5866,37.0463,2
+دير حافر,Dayr Hafir,SY-HL,36.1569,37.7078,2
+جرابلس,Jarabulus,SY-HL,36.8175,38.0111,2
+منبج,Manbij,SY-HL,36.5281,37.9549,2
+تل رفعت,Tell Rifaat,SY-HL,36.4723,37.0947,2
+العزيزية,"Al-Aziziyah, Aleppo",SY-HL,36.211,37.153,3
+الفرقان,"Al-Furqan, Aleppo",SY-HL,36.208,37.118,3
+الحمدانية,"Al-Hamdaniyah, Aleppo",SY-HL,36.184,37.101,3
+الجميلية,"Al-Jamiliyah, Aleppo",SY-HL,36.208,37.144,3
+السليمانية,"As-Sulaymaniyah, Aleppo",SY-HL,36.217,37.161,3
+الشعار,"Ash-Shaar, Aleppo",SY-HL,36.206,37.183,3
+الشهباء,"Ash-Shahba, Aleppo",SY-HL,36.222,37.124,3
+حلب الجديدة,New Aleppo,SY-HL,36.198,37.096,3
+نبل,Nubl,SY-HL,36.3787,36.9929,3
+سيف الدولة,"Saif al-Dawla, Aleppo",SY-HL,36.193,37.127,3
+الشيخ مقصود,"Sheikh Maqsoud, Aleppo",SY-HL,36.235,37.154,3
+الشيخ نجار,Sheikh Najjar industrial city,SY-HL,36.27,37.25,3
+تادف,Tadef,SY-HL,36.3481,37.5309,3
+حماة,Hama,SY-HM,35.1318,36.7578,1
+السقيلبية,As-Suqaylabiyah,SY-HM,35.369,36.383,2
+محردة,Mahardah,SY-HM,35.2479,36.5725,2
+مصياف,Masyaf,SY-HM,35.0653,36.3406,2
+السلمية,Salamiyah,SY-HM,35.0113,37.0532,2
+الحاضر,"Al-Hader, Hama",SY-HM,35.139,36.758,3
+الشريعة,"Ash-Shariah, Hama",SY-HM,35.133,36.739,3
+حلفايا,Halfaya,SY-HM,35.2601,36.6058,3
+كفربهم,Kafr Buhum,SY-HM,35.06,36.7,3
+كفر زيتا,Kafr Zita,SY-HM,35.3743,36.6033,3
+مورك,Morek,SY-HM,35.3762,36.6897,3
+شطحة,Shathah,SY-HM,35.5051,36.2438,3
+صوران,Suran,SY-HM,35.2919,36.7485,3
+طيبة الإمام,Taybat al-Imam,SY-HM,35.2659,36.7122,3
+إدلب,Idlib,SY-ID,35.9306,36.6339,1
+الدانا,Ad-Dana,SY-ID,36.2125,36.77,2
+أريحا,Ariha,SY-ID,35.814,36.61,2
+بنش,Binnish,SY-ID,35.9566,36.7138,2
+جسر الشغور,Jisr al-Shughur,SY-ID,35.8142,36.3198,2
+كفرنبل,Kafr Nabl,SY-ID,35.6138,36.5645,2
+خان شيخون,Khan Shaykhun,SY-ID,35.4421,36.651,2
+معرة مصرين,Maarrat Misrin,SY-ID,36.0115,36.6718,2
+المعرة,Maarrat al-Numan,SY-ID,35.648,36.675,2
+سلقين,Salqin,SY-ID,36.1386,36.4524,2
+سراقب,Saraqib,SY-ID,35.8645,36.8059,2
+حارم,Harem,SY-ID,36.208,36.519,3
+كفر تخاريم,Kafr Takharim,SY-ID,36.1168,36.5152,3
+اللاذقية,Latakia,SY-LA,35.5312,35.7909,1
+القرداحة,Al-Qardaha,SY-LA,35.457,36.06,2
+جبلة,Jableh,SY-LA,35.3621,35.9276,2
+الحفة,Al-Haffah,SY-LA,35.597,36.035,3
+الرمل الشمالي,"Ar-Raml al-Shamali, Latakia",SY-LA,35.545,35.783,3
+الصليبة,"As-Sleibeh, Latakia",SY-LA,35.518,35.783,3
+الزراعة,"Az-Ziraah, Latakia",SY-LA,35.525,35.802,3
+برج إسلام,Burj Islam,SY-LA,35.674,35.8026,3
+كسب,Kessab,SY-LA,35.927,35.987,3
+الشيخ ضاهر,"Sheikh Daher, Latakia",SY-LA,35.521,35.779,3
+صلنفة,Slunfeh,SY-LA,35.598,36.198,3
+خان أرنبة,Khan Arnabeh,SY-QU,33.181,35.889,2
+مجدل شمس,Majdal Shams,SY-QU,33.269,35.77,2
+القنيطرة,Quneitra,SY-QU,33.126,35.8246,2
+بقعاثا,Buqata,SY-QU,33.2011,35.7792,3
+فيق,Fiq,SY-QU,32.778,35.7,3
+مدينة البعث,Madinat al-Baath,SY-QU,33.149,35.87,3
+مسعدة,Masada,SY-QU,33.233,35.756,3
+الرقة,Raqqa,SY-RA,35.9528,39.0079,1
+الطبقة,Al-Tabqah,SY-RA,35.8376,38.5483,2
+تل أبيض,Tell Abyad,SY-RA,36.697,38.956,2
+معدان,Maadan,SY-RA,35.752,39.612,3
+الضمير,Ad-Dumayr,SY-RD,33.645,36.693,2
+الكسوة,Al-Kiswah,SY-RD,33.3581,36.2419,2
+القطيفة,Al-Qutayfah,SY-RD,33.7385,36.6007,2
+النبك,An-Nabk,SY-RD,34.024,36.7285,2
+عربين,Arbin,SY-RD,33.5372,36.3663,2
+التل,At-Tall,SY-RD,33.6103,36.3107,2
+الزبداني,Az-Zabadani,SY-RD,33.7249,36.1005,2
+داريا,Darayya,SY-RD,33.4584,36.2326,2
+دوما,Douma,SY-RD,33.5718,36.4027,2
+حرستا,Harasta,SY-RD,33.5587,36.3651,2
+جرمانا,Jaramana,SY-RD,33.486,36.346,2
+جيرود,Jayrud,SY-RD,33.8071,36.7386,2
+قطنا,Qatana,SY-RD,33.4376,36.0789,2
+قدسيا,Qudsaya,SY-RD,33.559,36.214,2
+صحنايا,Sahnaya,SY-RD,33.425,36.225,2
+السيدة زينب,Sayyidah Zaynab,SY-RD,33.444,36.34,2
+يبرود,Yabroud,SY-RD,33.9692,36.6573,2
+عدرا,Adra,SY-RD,33.606,36.515,3
+عين الفيجة,Ain al-Fijah,SY-RD,33.615,36.184,3
+الهامة,Al-Hamah,SY-RD,33.565,36.215,3
+المعضمية,Al-Muaddamiyah,SY-RD,33.462,36.192,3
+المليحة,Al-Mulayhah,SY-RD,33.485,36.375,3
+ببيلا,Babbila,SY-RD,33.473,36.334,3
+بلودان,Bloudan,SY-RD,33.727,36.129,3
+ضاحية قدسيا,Dahiyat Qudsaya,SY-RD,33.536,36.188,3
+جديدة عرطوز,Jdaidet Artouz,SY-RD,33.43,36.156,3
+كفربطنا,Kafr Batna,SY-RD,33.513,36.372,3
+معلولا,Maaloula,SY-RD,33.8453,36.5451,3
+مضايا,Madaya,SY-RD,33.69,36.099,3
+قارة,Qarah,SY-RD,34.1556,36.7428,3
+صيدنايا,Saidnaya,SY-RD,33.695,36.377,3
+سقبا,Saqba,SY-RD,33.512,36.383,3
+زملكا,Zamalka,SY-RD,33.527,36.353,3
+السويداء,Suwayda,SY-SU,32.709,36.5695,1
+صلخد,Salkhad,SY-SU,32.492,36.711,2
+شهبا,Shahba,SY-SU,32.8524,36.6285,2
+القريا,Al-Qurayya,SY-SU,32.544,36.598,3
+شقا,Shaqqa,SY-SU,32.897,36.698,3
+طرطوس,Tartus,SY-TA,34.889,35.8866,1
+الدريكيش,Ad-Duraykish,SY-TA,34.8951,36.143,2
+بانياس,Baniyas,SY-TA,35.1819,35.9487,2
+صافيتا,Safita,SY-TA,34.821,36.1177,2
+القدموس,Al-Qadmus,SY-TA,35.101,36.162,3
+أرواد,Arwad,SY-TA,34.856,35.858,3
+الشيخ بدر,Ash-Shaykh Badr,SY-TA,34.992,36.08,3

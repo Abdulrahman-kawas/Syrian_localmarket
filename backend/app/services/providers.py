@@ -1,0 +1,294 @@
+"""Businesses, the people who work in them, and everybody's own household provider."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from typing import Any
+
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.core import clock
+from app.core.config import settings
+from app.core.errors import AppError, invalid
+from app.core.ids import uuid7
+from app.core.text import normalize_landline, normalize_phone
+from app.geo import Coverage, area_name, coverage, home_public_point, tile_of
+from app.models import Listing, Media, Provider, ProviderMember, User
+from app.reference import INDIVIDUAL
+from app.schemas.catalog import ProviderIn, ProviderPatch
+from app.services import media
+from app.services.accounts import required_phone
+
+
+# --- Who may act --------------------------------------------------------------
+def role_in(db: Session, provider_id: uuid.UUID, user: User | None) -> str | None:
+    if user is None:
+        return None
+    return db.scalar(
+        select(ProviderMember.role).where(
+            ProviderMember.provider_id == provider_id, ProviderMember.user_id == user.id
+        )
+    )
+
+
+def require_member(db: Session, provider_id: uuid.UUID, user: User, *, owner: bool = False) -> None:
+    role = role_in(db, provider_id, user)
+    if role is None or (owner and role != "owner"):
+        raise AppError("FORBIDDEN")
+
+
+def ids_of(db: Session, user: User) -> list[uuid.UUID]:
+    return list(
+        db.scalars(select(ProviderMember.provider_id).where(ProviderMember.user_id == user.id))
+    )
+
+
+# --- Places -------------------------------------------------------------------
+def syrian_point(lat: float, lng: float) -> Coverage:
+    found = coverage(lat, lng, settings.supported_countries)
+    if not found.supported or found.governorate is None:
+        country = found.country
+        raise AppError(
+            "COUNTRY_NOT_SUPPORTED",
+            country_code=country.code if country else None,
+            country_name_ar=country.name_ar if country else None,
+            country_name_en=country.name_en if country else None,
+        )
+    return found
+
+
+def _move(provider: Provider, lat: float, lng: float) -> None:
+    governorate = syrian_point(lat, lng).governorate
+    assert governorate
+    provider.lat, provider.lng, provider.governorate = lat, lng, governorate
+    # Named after the public point, so the name of a home's area cannot say more than it.
+    seen = home_public_point(lat, lng) if provider.kind == INDIVIDUAL else (lat, lng)
+    area = area_name(*seen, governorate)
+    provider.area_ar, provider.area_en = area.name_ar, area.name_en
+
+
+def household(db: Session, user: User, lat: float, lng: float) -> Provider:
+    """The caller's own provider, made on first use and moved to where they give now."""
+    provider = Provider(owner_id=user.id, kind=INDIVIDUAL)
+    _move(provider, lat, lng)
+    fresh = {
+        "governorate": provider.governorate,
+        "area_ar": provider.area_ar,
+        "area_en": provider.area_en,
+        "lat": lat,
+        "lng": lng,
+    }
+    now = clock.utcnow()
+    provider_id = db.scalar(
+        insert(Provider)
+        .values(
+            id=uuid7(),
+            owner_id=user.id,
+            kind=INDIVIDUAL,
+            phone_public=False,
+            handovers_count=0,
+            created_at=now,
+            **fresh,
+        )
+        .on_conflict_do_update(
+            index_elements=[Provider.owner_id],
+            index_where=Provider.kind == INDIVIDUAL,
+            set_=fresh,
+        )
+        .returning(Provider.id)
+    )
+    db.execute(
+        insert(ProviderMember)
+        .values(provider_id=provider_id, user_id=user.id, role="owner", added_at=now)
+        .on_conflict_do_nothing()
+    )
+    return db.get_one(Provider, provider_id, populate_existing=True)
+
+
+# --- Reading ------------------------------------------------------------------
+def get(db: Session, provider_id: uuid.UUID) -> Provider:
+    provider = db.get(Provider, provider_id)
+    if provider is None:
+        raise AppError("NOT_FOUND")
+    return provider
+
+
+def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, Any]:
+    role = role_in(db, provider.id, viewer)
+    home = provider.kind == INDIVIDUAL
+    lat, lng = provider.lat, provider.lng
+    if home:
+        lat, lng = home_public_point(lat, lng)
+    photo = db.get(Media, provider.photo_id) if provider.photo_id else None
+    may_see_phone = provider.phone_public or role is not None
+    return {
+        "id": provider.id,
+        "name": provider.name,
+        "kind": provider.kind,
+        "governorate": provider.governorate,
+        "area": {"name_ar": provider.area_ar, "name_en": provider.area_en},
+        "address_note": None if home else provider.address_note,
+        "photo": media.describe(photo) if photo else None,
+        "phone": provider.phone if may_see_phone and not home else None,
+        "phone_public": provider.phone_public,
+        "handovers_count": provider.handovers_count,
+        "member_since": provider.created_at,
+        "location": {"lat": lat, "lng": lng, "exact": not home},
+        "my_role": role,
+    }
+
+
+# --- Businesses ---------------------------------------------------------------
+def business_phone(raw: str) -> str:
+    """Shops often have only a landline, which no account can have."""
+    phone = normalize_phone(raw) or normalize_landline(raw)
+    if phone is None:
+        raise invalid("phone", "not a phone number")
+    return phone
+
+
+def create(db: Session, user: User, data: ProviderIn) -> dict[str, Any]:
+    provider = Provider(
+        owner_id=user.id,
+        kind=data.kind,
+        name=data.name,
+        address_note=data.address_note,
+        phone=business_phone(data.phone) if data.phone else None,
+        phone_public=data.phone_public,
+        photo_id=_photo(db, user, data.photo_media_id),
+        handovers_count=0,
+    )
+    _move(provider, data.lat, data.lng)
+    db.add(provider)
+    db.flush()
+    db.add(ProviderMember(provider_id=provider.id, user_id=user.id, role="owner"))
+    db.commit()
+    return describe(db, provider, user)
+
+
+def _photo(db: Session, user: User, media_id: uuid.UUID | None) -> uuid.UUID | None:
+    if media_id:
+        media.check_usable(db, user, [media_id], "photo_media_id")
+    return media_id
+
+
+def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) -> dict[str, Any]:
+    provider = get(db, provider_id)
+    require_member(db, provider_id, user, owner=True)
+    if provider.kind == INDIVIDUAL:
+        raise AppError("FORBIDDEN", "A household follows its listings")
+    # Offers before the business, as everywhere else, or a handover could wait for us
+    # while we wait for it.
+    open_offers = _lock_open_offers(db, provider_id)
+    given = patch.model_fields_set
+    for field in ("name", "kind", "lat", "lng", "phone_public"):
+        if field in given and getattr(patch, field) is None:
+            raise invalid(field, "cannot be empty")
+    if ("lat" in given) != ("lng" in given):
+        raise invalid("lng" if "lat" in given else "lat", "send both or neither")
+    for field in given & {"name", "kind", "address_note", "phone_public"}:
+        setattr(provider, field, getattr(patch, field))
+    if "phone" in given:
+        provider.phone = business_phone(patch.phone) if patch.phone else None
+    if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
+        provider.photo_id = _photo(db, user, patch.photo_media_id)
+    if patch.lat is not None and patch.lng is not None:
+        _move(provider, patch.lat, patch.lng)
+    db.flush()
+    _update_offers(db, provider, open_offers)
+    db.commit()
+    return describe(db, provider, user)
+
+
+def _lock_open_offers(db: Session, provider_id: uuid.UUID) -> Sequence[uuid.UUID]:
+    return db.scalars(
+        select(Listing.id)
+        .where(Listing.provider_id == provider_id, Listing.status.not_in(("withdrawn", "expired")))
+        .order_by(Listing.id)
+        .with_for_update(key_share=True)
+    ).all()
+
+
+def _update_offers(db: Session, provider: Provider, open_offers: Sequence[uuid.UUID]) -> None:
+    """Offers that are still open follow the business; finished ones stay as they were."""
+    from app.services.listings import geography
+
+    tile_x, tile_y = tile_of(provider.lat, provider.lng)
+    for listing_id in open_offers:
+        db.execute(
+            update(Listing)
+            .where(Listing.id == listing_id)
+            .values(
+                provider_name=provider.name,
+                provider_kind=provider.kind,
+                address_note=provider.address_note,
+                governorate=provider.governorate,
+                area_ar=provider.area_ar,
+                area_en=provider.area_en,
+                lat=provider.lat,
+                lng=provider.lng,
+                public_lat=provider.lat,
+                public_lng=provider.lng,
+                geo=geography(listing_id, provider.lat, provider.lng),
+                tile_x=tile_x,
+                tile_y=tile_y,
+            )
+        )
+
+
+# --- Staff --------------------------------------------------------------------
+def members(db: Session, provider_id: uuid.UUID, user: User) -> list[dict[str, Any]]:
+    get(db, provider_id)
+    require_member(db, provider_id, user)
+    rows = db.execute(
+        select(User, ProviderMember)
+        .join(ProviderMember, ProviderMember.user_id == User.id)
+        .where(ProviderMember.provider_id == provider_id)
+        .order_by(ProviderMember.role, ProviderMember.added_at)
+    ).all()
+    return [_member(row.User, row.ProviderMember) for row in rows]
+
+
+def _member(user: User, member: ProviderMember) -> dict[str, Any]:
+    return {
+        "user_id": user.id,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "role": member.role,
+        "added_at": member.added_at,
+    }
+
+
+def add_member(db: Session, provider_id: uuid.UUID, user: User, phone: str) -> dict[str, Any]:
+    provider = get(db, provider_id)
+    require_member(db, provider_id, user, owner=True)
+    if provider.kind == INDIVIDUAL:
+        raise AppError("FORBIDDEN", "A household has no staff")
+    person = db.scalars(
+        select(User).where(User.phone == required_phone(phone), User.verified_at.is_not(None))
+    ).first()
+    if person is None or person.suspended_at:
+        raise AppError("NOT_FOUND")
+    db.execute(
+        insert(ProviderMember)
+        .values(provider_id=provider_id, user_id=person.id, role="staff")
+        .on_conflict_do_nothing()
+    )
+    db.commit()
+    member = db.get_one(ProviderMember, (provider_id, person.id))
+    return _member(person, member)
+
+
+def remove_member(db: Session, provider_id: uuid.UUID, user: User, member_id: uuid.UUID) -> None:
+    get(db, provider_id)
+    require_member(db, provider_id, user, owner=True)
+    member = db.get(ProviderMember, (provider_id, member_id))
+    if member is None:
+        raise AppError("NOT_FOUND")
+    if member.role == "owner":
+        raise AppError("FORBIDDEN", "The owner cannot be removed")
+    db.delete(member)
+    db.commit()

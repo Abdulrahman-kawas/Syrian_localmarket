@@ -1,0 +1,85 @@
+// Every sentence on the page, in both languages. [data-t] in the HTML names a key; {x} is filled in by site.js.
+window.TEXT = {
+  ar: {
+    title: 'فرصة: اعرضه قبل ما تكبّه', name: 'فرصة', other: 'English',
+    navOffers: 'العروض', navHand: 'التسليم', navFactory: 'المعامل', open: 'فتح التطبيق', skip: 'للمحتوى',
+    h1: 'اعرضه قبل ما تكبّه', lead: 'أي أكل قرّب يخلص: بيعه أرخص أو وزّعه، من اليوم يلي بدك لليوم يلي بدك. ويلي ما بينفع للناس بيروح للحيوانات.',
+    free: 'ببلاش', money: '{n} ل.س', pm: 'المسا', noon: 'الضهر', timeLabel: 'اليوم', pick: 'شو عندك؟',
+    how: { normal: 'السعر العادي', off: 'تخفيض {n}%', cost: 'بالرسمال', free: 'ببلاش', animals: 'للحيوانات' },
+    then: { normal: 'لسا بوقته', off: 'بيعوّض جزء من ثمنه', cost: 'لا ربح ولا خسارة', free: 'كل حصة لشخص واحد', animals: 'ما انكب شي' },
+    see: 'شوف العروض', give: 'عندي أكل', drag: 'بيدور بالإيد',
+    giveH: 'أنت بتحدد من أي يوم لأي يوم', giveP: 'تلات أسئلة وبس، وما حدا بيعدّ كم ضل. لما يخلص بتضغط "خلص".',
+    q1: 'شو عندك؟', q2: 'من أي يوم لأي يوم؟', q3: 'كيف؟', today: 'اليوم', tomorrow: 'بكرا', oneDay: '{a} بس', range: 'من {a} لـ {b}', down: 'السعر ينزل كل يوم', onlyYou: 'الأيام الجاية بتبين لصاحب العرض بس', noMeat: 'فيها لحمة، ما بتنفع للحيوانات', notPeople: 'مو للأكل البشري', yours: 'هيك بيطلع العرض',
+    keep: [{ h: 'بيسألك قبل ما يخلص', p: 'قبل التاريخ بكم يوم: بتنزّل سعره؟ بتوزّعه؟' }, { h: 'السعر بينزل لحاله', p: 'إذا بدك. والزبون بيشوف سعر اليوم بس.' }, { h: 'يلي بتنزّله كل يوم محفوظ', p: 'بيرجع بضغطتين، بلا كتابة من جديد.' }],
+    navGive: 'عندي أكل', navAnimals: 'للحيوانات',
+    aniH: 'وآخر محطة، للحيوانات', aniP: 'خبز يابس، خضرة دبلانة، شي مرق تاريخه: بكبسة وحدة بيصير علف. واحد بيمر على الكل بجولة وحدة وبيوصّله للمزرعة.',
+    round: 'جولة على الكل', roundAgain: 'جولة تانية', stops: ['بيت', 'فرن', 'خضرجي', 'بقالية', 'مطعم', 'فرن', 'مزرعة'], mapLabel: 'خريطة جولة جامع العلف',
+    ani: ['بينزل العرض، وبيوصل خبر فوراً لكل مين عم يدور على علف قريب.', 'التطبيق بيرتّب الطريق الأقصر.', 'كل تسليم مسجّل: من الفرن، للجامع، للمزرعة.', 'العفن والنايلون واللحمة ممنوعين.'],
+    offersH: 'نفس المنتج، عند كل المحلات', offersP: 'اختار المنتج، وشوف مين عنده ياه هلأ وبقديش.', near: 'الأقرب', cheap: 'الأرخص', until: 'لحد {t}', was: 'كان {n}', verified: 'موثّق', notYet: 'لسا ما توثّق', deals: '{d} تسليم مع {p} شخص', cold: 'مبرّدة، مقصوصة اليوم', sample: 'المحلات والأسعار بهالصفحة عينات للعرض.',
+    m: '{n} م', km: '{n} كم',
+    handH: 'مين أخد من مين؟ معروف', handP: 'اللي عم ياخد بيبان على موبايله رقم بيتغيّر كل دقيقة. المعطي بيضغط نفس الرقم، وبينكتب التسليم عند الطرفين.',
+    her: 'موبايل سامية', ask: 'ضغط الرقم الظاهر عند سامية', wrong: 'مو هاد الرقم. الصورة فوق الرقم بتساعد.', done: 'تم التسليم', from: 'من', to: 'إلى', shopName: 'حلويات السلام', person: 'سامية', again: 'تجربة تانية', ways: 'وفي كمان مسح المربّع، وكتابة الرقم، وطريقة للموبايل الطافي.', alias: 'اسم مستعار',
+    facH: 'للمعامل والمستودعات', facP: 'شو وضع البضاعة؟', factories: [
+      { k: 'زايدة عن الطلب', h: 'للناس، أو لجمعية', p: 'بيع بالكرتونة بتخفيض، أو الكمية كلها ببلاش لجمعية موثّقة.' },
+      { k: 'وزنها ناقص', h: 'للناس، والمخالفة مكتوبة', p: 'الأكل سليم والوزن أقل من المكتوب. بتنباع أرخص، والزبون بيعرف السبب قبل ما يحجز.' },
+      { k: 'الكرتونة مضروبة', h: 'للناس، والمخالفة مكتوبة', p: 'العلب من جوا سليمة ومسكّرة. الكرتونة ما بتنأكل.' },
+      { k: 'خلصت صلاحيتها', h: 'علف، مو للأكل البشري', p: 'بتروح لمزرعة بقسم لحاله، وما فيها ترجع تنعرض كأكل أبداً.' },
+      { k: 'فيها عفن أو تلوّث', h: 'ممنوعة بالتطبيق', p: 'لا للناس ولا للحيوانات. التطبيق ما بيقبل العرض.' } ],
+    govH: 'كل محافظة بلونها', govP: 'اللون والنقشة من شي بيشبه المكان. ضغطة عليها بتلوّن الموقع كله.', here: 'المحافظة',
+    foot: 'أكل بس، بين الناس والمحلات والمعامل بسوريا. الدفع كاش وقت الاستلام.', still: 'المتصفح ما بيدعم العرض الحي، فهي صورة ثابتة.',
+  },
+  en: {
+    title: 'Forsa: offer it before you throw it out', name: 'Forsa', other: 'عربي',
+    navOffers: 'Offers', navHand: 'Handover', navFactory: 'Factories', open: 'Open the app', skip: 'Skip to content',
+    h1: 'Offer it before you throw it out', lead: 'Any food near its end: sell it for less or give it away, from the day you choose to the day you choose. What people cannot eat goes to animals.',
+    free: 'Free', money: 'SYP {n}', pm: 'pm', noon: 'pm', timeLabel: 'Day', pick: 'What do you have?',
+    how: { normal: 'Usual price', off: '{n}% off', cost: 'At cost', free: 'Free', animals: 'For animals' },
+    then: { normal: 'Still has time', off: 'Makes up for part of it', cost: 'No gain, no loss', free: 'One person for each portion', animals: 'Nothing thrown away' },
+    see: 'See the offers', give: 'I have food', drag: 'Turn it with your finger',
+    giveH: 'You choose from which day to which day', giveP: 'Three questions, and nobody has to count what is left. When it is gone, press "Gone".',
+    q1: 'What do you have?', q2: 'From which day to which day?', q3: 'How?', today: 'Today', tomorrow: 'Tomorrow', oneDay: '{a} only', range: '{a} to {b}', down: 'Cheaper every day', onlyYou: 'Only the giver sees the days to come', noMeat: 'It has meat in it, so it cannot go to animals', notPeople: 'Not for people', yours: 'This is how it will look',
+    keep: [{ h: 'It asks before the end', p: 'Some days before the date: lower the price, or give it away?' }, { h: 'The price falls by itself', p: 'If you want. Buyers see the price of today only.' }, { h: 'What you offer every day is saved', p: 'It comes back in two taps, with nothing to type again.' }],
+    navGive: 'I have food', navAnimals: 'For animals',
+    aniH: 'And the last stop: animals', aniP: 'Dry bread, tired vegetables, something past its date: one press turns it into feed. One person passes by everybody in a single round and brings it to the farm.',
+    round: 'Go round them all', roundAgain: 'Another round', stops: ['Home', 'Bakery', 'Greengrocer', 'Grocery', 'Restaurant', 'Bakery', 'Farm'], mapLabel: 'Map of a feed collector\'s round',
+    ani: ['The offer goes up, and whoever looks for feed nearby hears of it at once.', 'The app puts the stops in the shortest order.', 'Every handover is on record: bakery, collector, farm.', 'No mould, no plastic, no meat.'],
+    offersH: 'One product, every shop', offersP: 'Pick a product and see who has it now, and for how much.', near: 'Nearest', cheap: 'Cheapest', until: 'until {t}', was: 'was {n}', verified: 'Verified', notYet: 'Not verified yet', deals: '{d} handovers with {p} people', cold: 'Chilled, cut today', sample: 'The shops and prices on this page are samples.',
+    m: '{n} m', km: '{n} km',
+    handH: 'Who took from whom is on record', handP: 'The person collecting sees a number that changes every minute. The giver taps the same number, and both sides have the record.',
+    her: "Samia's phone", ask: "Tap the number on Samia's phone", wrong: 'Not that one. The picture above the number helps.', done: 'Handed over', from: 'From', to: 'To', shopName: 'Al Salam Sweets', person: 'Samia', again: 'Try again', ways: 'You can also scan the square, type the number, or use the way for a phone that is off.', alias: 'Alias',
+    facH: 'For factories and warehouses', facP: 'What is the matter with the goods?', factories: [
+      { k: 'More than was ordered', h: 'To people, or to a charity', p: 'Sold by the carton at a discount, or the whole lot free to a verified charity.' },
+      { k: 'Underweight', h: 'To people, with the fault stated', p: 'The food is sound and weighs less than the label says. It sells for less, and buyers know why before they book.' },
+      { k: 'Damaged carton', h: 'To people, with the fault stated', p: 'The tins inside are sound and sealed. Nobody eats the carton.' },
+      { k: 'Past its date', h: 'Feed, not for people', p: 'It goes to a farm through a section of its own and can never be offered as food again.' },
+      { k: 'Mould or contamination', h: 'Refused by the app', p: 'Not for people and not for animals. The app does not accept the offer.' } ],
+    govH: 'Every governorate has its colour', govP: 'Colour and pattern come from something that belongs to the place. Tap one to colour the whole site.', here: 'Governorate',
+    foot: 'Only food, between people, shops and factories in Syria. Cash on collection.', still: 'This browser cannot show the live model, so this is a still picture.',
+  },
+};
+// What the page shows at the top. stops: [when in Arabic, when in English, how, price]; the page works out the percentage.
+window.FOODS = [
+  { img: 'sweets', model: 'tray', ar: 'صينية حلو', en: 'A tray of sweets', old: 350, stops: [['اليوم', 'Today', 'off', 240], ['بكرا', 'Tomorrow', 'cost', 150], ['بعد بكرا', 'In 2 days', 'free', 0], ['بعدها', 'After that', 'animals', 0]] },
+  { img: 'cans', model: 'factory', ar: 'علبة حمص', en: 'A tin of chickpeas', old: 80, stops: [['قبل أسبوع', 'A week before', 'off', 64], ['قبل 3 أيام', '3 days before', 'off', 40], ['قبل يوم', 'A day before', 'cost', 30], ['آخر يوم', 'Last day', 'free', 0], ['مرق تاريخها', 'Past its date', 'animals', 0]] },
+  { img: 'wrap', model: 'wrap', meat: 1, ar: 'شاورما', en: 'Shawarma', old: 60, stops: [['المسا', 'Evening', 'normal', 60], ['آخر ساعة', 'Last hour', 'cost', 35], ['قبل التسكير', 'Before closing', 'free', 0]] },
+  { img: 'bread', model: 'bread', ar: 'ربطة خبز', en: 'A bag of bread', old: 40, stops: [['المسا', 'Evening', 'off', 28], ['خبز مبارح', 'A day old', 'free', 0], ['يبس', 'Dry', 'animals', 0]] },
+];
+window.HAVE = [['cans', 'علبة حمص', 'A tin of chickpeas', 80, 30], ['sweets', 'صينية حلو', 'A tray of sweets', 350, 150], ['wrap', 'شاورما', 'Shawarma', 60, 35, 1], ['bread', 'ربطة خبز', 'A bag of bread', 40, 18], ['labneh', 'لبنة، نص كيلو', 'Labneh, 500 g', 300, 170], ['tomatoes', 'بندورة، 5 كيلو', 'Tomatoes, 5 kg', 200, 90]];
+window.GOVS = [
+  ['damascus', 'دمشق', 'Damascus', '#1F4E96', '#A3C0F2', '#86CBBE', 'نسيج الدامسكو', 'Damask weave'], ['rif_dimashq', 'ريف دمشق', 'Rif Dimashq', '#A03363', '#F1A6C4', '#F6B26B', 'زهر المشمش والورد', 'Apricot blossom and rose'],
+  ['aleppo', 'حلب', 'Aleppo', '#4F6724', '#B9D184', '#E0A3B4', 'صابون الغار', 'Laurel soap'], ['homs', 'حمص', 'Homs', '#454C5C', '#B9C1D2', '#F2B99C', 'أعمدة تدمر', "Palmyra's colonnade"],
+  ['hama', 'حماة', 'Hama', '#693C70', '#D9AEE0', '#93CFC9', 'الناعورة', 'The noria'], ['latakia', 'اللاذقية', 'Latakia', '#0B5E8A', '#8CC8EE', '#F3C94B', 'مسمارية أوغاريت', 'Ugaritic script'],
+  ['tartus', 'طرطوس', 'Tartus', '#0E6657', '#80CDBB', '#F29C86', 'مراكب أرواد', 'Arwad boats'], ['idlib', 'إدلب', 'Idlib', '#626014', '#D3CE79', '#8FCBD6', 'غصن الزيتون', 'Olive branch'],
+  ['raqqa', 'الرقة', 'Raqqa', '#08676F', '#79CDD3', '#D3B8E0', 'خزف الرقة', 'Raqqa ware'], ['deir_ez_zor', 'دير الزور', 'Deir ez-Zor', '#23693C', '#8FCF9F', '#F1DB86', 'الجسر المعلّق', 'The suspension bridge'],
+  ['hasakah', 'الحسكة', 'Hasakah', '#8C4A1B', '#EDB48C', '#EBCB74', 'سنابل الجزيرة', 'Jazira wheat'], ['daraa', 'درعا', 'Daraa', '#A8351F', '#F5AA98', '#B4C2CA', 'مدرّج بصرى', 'Bosra theatre'],
+  ['suwayda', 'السويداء', 'As-Suwayda', '#5D3D8F', '#C9B2EF', '#E7CF87', 'أطباق القش', 'Straw trays'], ['quneitra', 'القنيطرة', 'Quneitra', '#7D5600', '#EDC36A', '#A8D08D', 'النفل والنحل', 'Clover and honeycomb'],
+];
+// Samples. shop: [ar, en, metres, price, old price, until, verified, deals, people]
+window.PRODUCTS = [
+  { img: 'bread', ar: 'خبز تنّور، 10 أرغفة', en: 'Tannour bread, 10 loaves', shops: [['فرن النور', 'Al Nour Bakery', 350, 60, 120, 21, 1, 212, 140], ['فرن الحارة', 'Al Hara Bakery', 620, 50, 110, 20, 1, 96, 71], ['مخبز السنابل', 'Al Sanabel Bakery', 1400, 45, 120, 22, 0, 8, 7]] },
+  { img: 'sweets', ar: 'حلو مشكّل، كيلو', en: 'Mixed sweets, 1 kg', shops: [['حلويات السلام', 'Al Salam Sweets', 900, 650, 1000, 22, 1, 48, 31], ['حلويات الورد', 'Al Ward Sweets', 1700, 520, 950, 23, 1, 130, 88], ['حلويات الياسمين', 'Al Yasmin Sweets', 2300, 480, 1100, 21, 0, 5, 5]] },
+  { img: 'meat', cold: 1, ar: 'لحمة عجل شرحات، كيلو', en: 'Beef slices, 1 kg', shops: [['ملحمة الشام', 'Al Sham Butcher', 520, 900, 1400, 20, 1, 118, 83], ['لحّام الساحة', 'Square Butcher', 850, 820, 1350, 19, 1, 64, 49], ['ملحمة الريف', 'Al Reef Butcher', 2600, 780, 1400, 18, 0, 6, 6]] },
+  { img: 'labneh', ar: 'لبنة بلدية، نص كيلو', en: 'Village labneh, 500 g', shops: [['ألبان الوادي', 'Al Wadi Dairy', 600, 180, 300, 19, 1, 164, 97], ['بقالية أبو سمير', 'Abu Samir Grocery', 240, 210, 300, 20, 1, 33, 26], ['ألبان الريف', 'Al Reef Dairy', 1900, 150, 290, 18, 0, 2, 2]] },
+  { img: 'tomatoes', ar: 'بندورة، صندوق 5 كيلو', en: 'Tomatoes, 5 kg box', shops: [['سوق الخضرة', 'The vegetable market', 1100, 110, 200, 19, 1, 75, 52], ['خضرجي الساحة', 'Square Greengrocer', 480, 130, 200, 20, 1, 41, 37], ['مزرعة الغوطة', 'Al Ghouta Farm', 3200, 90, 200, 18, 1, 58, 40]] },
+  { img: 'cans', ar: 'علب حمص حب، دزينة', en: 'Tinned chickpeas, dozen', shops: [['مستودع الخير', 'Al Khair Warehouse', 1600, 480, 960, 17, 1, 87, 60], ['سوبرماركت المدينة', 'City Supermarket', 700, 620, 960, 22, 1, 190, 151]] },
+];

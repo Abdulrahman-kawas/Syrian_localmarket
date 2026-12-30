@@ -1,0 +1,156 @@
+"""People, their sessions, codes, devices, notices and blocks."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import ForeignKey, Index, SmallInteger, String, Text, UniqueConstraint, Uuid, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import At, Base, CreatedAt, Id, one_of
+from app.reference import Channel, Locale, UserRole
+
+
+class User(Base):
+    """An account. It counts as active once one channel was proven (``verified_at``)."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        # Unfinished sign-ups may repeat a number; only a proven account owns it.
+        Index(
+            "uq_users_phone", "phone", unique=True, postgresql_where=text("verified_at IS NOT NULL")
+        ),
+        Index(
+            "uq_users_email", "email", unique=True, postgresql_where=text("verified_at IS NOT NULL")
+        ),
+        Index(
+            "ix_users_name",
+            # As PostgreSQL spells it back, so that migrations can be compared.
+            text("ar_tokens((first_name::text || ' '::text) || last_name::text)"),
+            postgresql_using="gin",
+        ),
+        one_of("role", UserRole),
+        one_of("locale", Locale),
+    )
+
+    id: Mapped[Id]
+    first_name: Mapped[str] = mapped_column(String(50))
+    last_name: Mapped[str] = mapped_column(String(50))
+    phone: Mapped[str | None] = mapped_column(String(16))
+    email: Mapped[str | None] = mapped_column(String(254))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    locale: Mapped[str] = mapped_column(String(2), default="ar")
+    governorate: Mapped[str | None] = mapped_column(String(5))
+    role: Mapped[str] = mapped_column(String(10), default="user")
+    verified_at: Mapped[At | None]
+    phone_verified_at: Mapped[At | None]
+    email_verified_at: Mapped[At | None]
+    suspended_at: Mapped[At | None]
+    deleted_at: Mapped[At | None]
+    free_paused_until: Mapped[At | None]
+    home_claims_paused_until: Mapped[At | None]
+    created_at: Mapped[CreatedAt]
+
+
+class AuthSession(Base):
+    """One signed-in install. ``number`` is the refresh token that is valid now."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[Id]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    number: Mapped[int] = mapped_column(default=1)
+    rotated_at: Mapped[At]
+    expires_at: Mapped[At] = mapped_column(index=True)
+    revoked_at: Mapped[At | None]
+    created_at: Mapped[CreatedAt]
+
+
+class AccountCode(Base):
+    """A six-digit code that was sent out. The digits are derived, never stored."""
+
+    __tablename__ = "account_codes"
+    __table_args__ = (
+        Index("ix_account_codes_user", "user_id", "purpose", "created_at"),
+        Index("ix_account_codes_target", "target", "created_at"),
+        one_of("channel", Channel),
+    )
+
+    id: Mapped[Id]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    purpose: Mapped[str] = mapped_column(String(10))  # verify | reset
+    channel: Mapped[str] = mapped_column(String(10))
+    target: Mapped[str] = mapped_column(String(254))
+    attempts: Mapped[int] = mapped_column(SmallInteger, default=0)
+    created_at: Mapped[CreatedAt]
+    expires_at: Mapped[At]
+    used_at: Mapped[At | None]
+
+
+class Device(Base):
+    __tablename__ = "devices"
+
+    id: Mapped[Id]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(10))
+    token: Mapped[str] = mapped_column(String(500), unique=True)
+    created_at: Mapped[CreatedAt]
+
+
+class Notice(Base):
+    __tablename__ = "notices"
+    __table_args__ = (
+        Index("ix_notices_user", "user_id", "id"),
+        Index("ix_notices_unread", "user_id", postgresql_where=text("read_at IS NULL")),
+    )
+
+    id: Mapped[Id]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    type: Mapped[str] = mapped_column(String(30))
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[CreatedAt] = mapped_column(index=True)
+    read_at: Mapped[At | None]
+
+
+class Block(Base):
+    """``provider_id`` is set when one side of the block acts for that provider."""
+
+    __tablename__ = "blocks"
+    __table_args__ = (
+        UniqueConstraint(
+            "blocker_id", "blocked_id", "provider_id", postgresql_nulls_not_distinct=True
+        ),
+    )
+
+    id: Mapped[Id]
+    blocker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    blocked_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("providers.id"), index=True)
+    created_at: Mapped[CreatedAt]
+
+
+class AuditRow(Base):
+    __tablename__ = "audit"
+    __table_args__ = (Index("ix_audit_target", "target_type", "target_id"),)
+
+    id: Mapped[Id]
+    admin_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    admin_name: Mapped[str] = mapped_column(String(101))
+    action: Mapped[str] = mapped_column(String(40))
+    target_type: Mapped[str] = mapped_column(String(20))
+    target_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[CreatedAt]
+
+
+__all__ = [
+    "AccountCode",
+    "AuditRow",
+    "AuthSession",
+    "Block",
+    "Device",
+    "Notice",
+    "User",
+]

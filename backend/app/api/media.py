@@ -1,27 +1,36 @@
-"""Media upload router."""
+"""Section 6: uploading a picture."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from typing import Any
 
-from app.api.deps import get_verified_user
+import anyio
+from fastapi import APIRouter, UploadFile, status
+from starlette.concurrency import run_in_threadpool
+
+from app.api.deps import Caller, Db
 from app.core.config import settings
-from app.core.errors import bad_request
+from app.core.ids import uuid7
+from app.core.rate_limit import spend
 from app.media.upload import process_upload
-from app.models.user import User
-from app.schemas.interactions import MediaUploadResponse
+from app.schemas.common import Image
+from app.services import media
 
 router = APIRouter(prefix="/media", tags=["media"])
 
+# Shrinking a photo keeps a CPU busy for a while; a few at a time leave the rest of the
+# server responsive, and the others wait their turn.
+_slots = anyio.CapacityLimiter(settings.image_workers)
 
-@router.post("/upload", response_model=MediaUploadResponse)
-async def upload(
-    file: UploadFile = File(...),
-    _: User = Depends(get_verified_user),
-) -> MediaUploadResponse:
-    content_type = file.content_type or ""
-    if content_type not in settings.allowed_image_types_set:
-        raise bad_request("Unsupported image type")
+
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=Image)
+async def post_media(file: UploadFile, user: Caller, db: Db) -> Any:
+    await run_in_threadpool(spend, "media", user.id)
     raw = await file.read()
-    url, thumb_url = process_upload(raw, content_type)
-    return MediaUploadResponse(url=url, thumbnail_url=thumb_url)
+    # The connection goes back to the pool while the CPU works.
+    await run_in_threadpool(db.commit)
+    media_id = uuid7()
+    stored = await anyio.to_thread.run_sync(
+        process_upload, raw, file.content_type or "", media_id, limiter=_slots
+    )
+    return await run_in_threadpool(media.add, db, user, media_id, stored)

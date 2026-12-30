@@ -3,22 +3,43 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 
-# pool_pre_ping avoids stale connections after Azure PostgreSQL idle timeouts.
-engine = create_engine(
-    settings.database_url,
-    pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
-    future=True,
-)
 
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+def connect_args(statement_timeout_ms: int) -> dict[str, Any]:
+    """Per-connection server settings.
+
+    JIT compilation costs more than it saves on this app's short queries. A pooler in
+    transaction mode rejects start-up options; set them on the database role instead
+    (``ALTER ROLE ... SET jit = off``) when DB_PGBOUNCER is true.
+    """
+    args: dict[str, Any] = {"connect_timeout": 5}
+    if not settings.db_pgbouncer:
+        args["options"] = f"-c jit=off -c timezone=UTC -c statement_timeout={statement_timeout_ms}"
+    return args
+
+
+def _build_engine() -> Engine:
+    return create_engine(
+        settings.database_url,
+        pool_pre_ping=True,  # managed Postgres drops idle connections
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=5,
+        hide_parameters=True,  # error logs must not repeat addresses or phone numbers
+        connect_args=connect_args(settings.db_statement_timeout_ms),
+    )
+
+
+engine = _build_engine()
+
+# Rows stay readable after a commit; whoever is about to change one locks and reloads it.
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
 def get_db() -> Generator[Session, None, None]:

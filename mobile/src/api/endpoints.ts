@@ -1,230 +1,145 @@
-// Typed endpoint helpers that map backend (snake_case) payloads to the shapes
-// the presentational feature components expect (camelCase).
-import { api } from './client';
+import { request, type RequestOptions } from './client';
+import type {
+  Block,
+  CategoryInfo,
+  Channel,
+  Claim,
+  ClaimReportKind,
+  CodeSent,
+  Config,
+  Conversation,
+  Coverage,
+  FeedFilters,
+  FeedPage,
+  GovernorateInfo,
+  HandoverEvent,
+  Image,
+  Listing,
+  ListingInput,
+  ListingPatch,
+  ListingReportKind,
+  MapFilters,
+  MapResponse,
+  Me,
+  Member,
+  Message,
+  Notice,
+  OwnerCard,
+  Page,
+  Place,
+  Point,
+  Presence,
+  Provider,
+  ProviderInput,
+  Role,
+  SyncAnswer,
+  Tiles,
+  Tokens,
+  Uuid,
+} from './types';
 
-// --- Backend response shapes -------------------------------------------------
-interface ApiSeller {
-  id: string;
-  user_id: string;
-  shop_name: string;
-  type: 'shop' | 'factory';
-  phone?: string | null;
+const get = <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) =>
+  request<T>('GET', path, { query, signal });
+const post = <T>(path: string, body: unknown = {}, extra: RequestOptions = {}) =>
+  request<T>('POST', path, { body, ...extra });
+const open = { anonymous: true };
+
+export interface SignupInput {
+  first_name: string;
+  last_name: string;
+  phone: string;
+  email?: string;
+  password: string;
+  locale: 'ar' | 'en';
+  channel: Channel;
 }
 
-interface ApiProduct {
-  id: string;
-  seller_id: string;
-  type: 'regular' | 'market_discount' | 'near_expiry';
-  title: string;
-  description: string | null;
-  images: string[];
-  original_price: number;
-  discounted_price: number;
-  currency: string;
-  expiry_date: string | null;
-  expiry_class: 'best_before' | 'use_by' | null;
-  quantity: number;
-  status: string;
-  seller?: ApiSeller | null;
-}
+/** One function per endpoint of the contract. */
+export const api = {
+  config: () => get<Config>('/config'),
+  governorates: () => get<GovernorateInfo[]>('/governorates'),
+  categories: () => get<CategoryInfo[]>('/categories'),
+  coverage: (at: Point) => get<Coverage>('/geo/coverage', { ...at }),
+  places: (q: string, governorate?: string, signal?: AbortSignal) =>
+    get<Place[]>('/geo/places', { q, governorate, limit: 8 }, signal),
 
-interface ApiPage<T> {
-  items: T[];
-  total: number;
-  page: number;
-  per_page: number;
-}
+  signup: (input: SignupInput) => post<CodeSent>('/auth/signup', input, open),
+  resend: (user_id: Uuid) => post<CodeSent>('/auth/resend', { user_id }, open),
+  verify: (user_id: Uuid, code: string) => post<Tokens>('/auth/verify', { user_id, code }, open),
+  login: (identifier: string, password: string) =>
+    post<Tokens>('/auth/login', { identifier, password }, open),
+  refresh: (refresh_token: string) => post<Tokens>('/auth/refresh', { refresh_token }, open),
+  logout: (refresh_token: string) => post<void>('/auth/logout', { refresh_token }, open),
+  forgot: (identifier: string) =>
+    post<{ expires_in: number; dev_code: string | null }>('/auth/password/forgot', { identifier }, open),
+  reset: (identifier: string, code: string, new_password: string) =>
+    post<void>('/auth/password/reset', { identifier, code, new_password }, open),
 
-interface ApiNearbySeller {
-  id: string;
-  shop_name: string;
-  type: 'shop' | 'factory';
-  geo_point: { type: 'Point'; coordinates: [number, number] } | null;
-}
+  me: () => get<Me>('/users/me'),
+  updateMe: (patch: Partial<Pick<Me, 'first_name' | 'last_name' | 'locale' | 'governorate'>>) =>
+    request<Me>('PATCH', '/users/me', { body: patch }),
+  deleteMe: (password: string) => request<void>('DELETE', '/users/me', { body: { password } }),
+  registerDevice: (platform: 'android' | 'ios', token: string) =>
+    request<void>('PUT', '/users/me/device', { body: { platform, token } }),
+  notices: (cursor?: string) => get<Page<Notice>>('/users/me/notices', { cursor }),
+  readNotices: (up_to_id: Uuid) => post<void>('/users/me/notices/read', { up_to_id }),
+  blocks: () => get<Block[]>('/blocks'),
+  block: (who: { claim_id: Uuid } | { conversation_id: Uuid }) => post<{ id: Uuid }>('/blocks', who),
+  unblock: (id: Uuid) => request<void>('DELETE', `/blocks/${id}`),
 
-// --- Mappers -----------------------------------------------------------------
-export interface FeedProduct {
-  id: string;
-  title: string;
-  type: 'regular' | 'market_discount' | 'near_expiry';
-  originalPrice: number;
-  discountedPrice: number;
-  expiryDate?: string;
-  quantity: number;
-  seller: { id: string; shopName: string };
-}
+  createProvider: (input: ProviderInput) => post<Provider>('/providers', input),
+  provider: (id: Uuid) => get<Provider>(`/providers/${id}`),
+  updateProvider: (id: Uuid, patch: Partial<ProviderInput>) =>
+    request<Provider>('PATCH', `/providers/${id}`, { body: patch }),
+  members: (id: Uuid) => get<Member[]>(`/providers/${id}/members`),
+  addMember: (id: Uuid, phone: string) => post<Member>(`/providers/${id}/members`, { phone }),
+  removeMember: (id: Uuid, user: Uuid) => request<void>('DELETE', `/providers/${id}/members/${user}`),
 
-export interface DetailProduct extends FeedProduct {
-  description: string;
-  expiryClass?: 'best_before' | 'use_by';
-  images: string[];
-  seller: { id: string; userId: string; shopName: string; phone: string };
-}
+  upload: (file: FormData) => request<Image>('POST', '/media', { body: file }),
+  createListing: (input: ListingInput, idempotencyKey: Uuid) =>
+    post<Listing>('/listings', input, { idempotencyKey }),
+  feed: (filters: FeedFilters, cursor?: string, signal?: AbortSignal) =>
+    get<FeedPage>('/listings', { ...filters, cursor }, signal),
+  myListings: (state: 'live' | 'past', cursor?: string) =>
+    get<Page<OwnerCard>>('/listings/mine', { state, cursor }),
+  listing: (id: Uuid, near?: Point) => get<Listing>(`/listings/${id}`, { ...near }),
+  updateListing: (id: Uuid, patch: ListingPatch) =>
+    request<Listing>('PATCH', `/listings/${id}`, { body: patch }),
+  setStock: (id: Uuid, quantity_available: number) =>
+    request<Listing>('PUT', `/listings/${id}/stock`, { body: { quantity_available } }),
+  withdraw: (id: Uuid, cancel_claims: boolean) =>
+    request<void>('DELETE', `/listings/${id}`, { query: { cancel_claims } }),
+  reportListing: (id: Uuid, kind: ListingReportKind, note?: string) =>
+    post<{ id: Uuid }>(`/listings/${id}/report`, { kind, note }),
+  map: (bbox: readonly number[], zoom: number, filters: MapFilters, signal?: AbortSignal) =>
+    get<MapResponse>('/map', { bbox: bbox.join(','), zoom, ...filters }, signal),
 
-function toFeedProduct(p: ApiProduct): FeedProduct {
-  return {
-    id: p.id,
-    title: p.title,
-    type: p.type,
-    originalPrice: Number(p.original_price),
-    discountedPrice: Number(p.discounted_price),
-    expiryDate: p.expiry_date ?? undefined,
-    quantity: p.quantity,
-    seller: { id: p.seller?.id ?? p.seller_id, shopName: p.seller?.shop_name ?? '' },
-  };
-}
+  claim: (listing_id: Uuid, quantity: number, idempotencyKey: Uuid) =>
+    post<Claim>('/claims', { listing_id, quantity }, { idempotencyKey }),
+  claims: (role: Role, state: 'open' | 'closed', cursor?: string) =>
+    get<Page<Claim>>('/claims', { role, state, cursor }),
+  getClaim: (id: Uuid) => get<Claim>(`/claims/${id}`),
+  accept: (id: Uuid) => post<Claim>(`/claims/${id}/accept`),
+  decline: (id: Uuid) => post<Claim>(`/claims/${id}/decline`),
+  cancel: (id: Uuid, reason?: string) => post<Claim>(`/claims/${id}/cancel`, { reason }),
+  sharePhone: (id: Uuid, on: boolean) => post<Claim>(`/claims/${id}/share-phone`, { on }),
+  giverAbsent: (id: Uuid, device_location?: Point & { accuracy_m: number }) =>
+    post<Claim>(`/claims/${id}/giver-absent`, { device_location }),
+  presence: (id: Uuid, showing_step: number | null) =>
+    post<Presence>(`/claims/${id}/presence`, { showing_step }),
+  tiles: (id: Uuid) => post<Tiles>(`/claims/${id}/tiles`),
+  handover: (id: Uuid, event: HandoverEvent) => post<Claim>(`/claims/${id}/handover`, event),
+  sync: (events: (HandoverEvent & { claim_id: Uuid })[]) => post<SyncAnswer[]>('/handovers/sync', { events }),
+  confirm: (id: Uuid, agree: boolean, note?: string) => post<Claim>(`/claims/${id}/confirm`, { agree, note }),
+  reportClaim: (id: Uuid, kind: ClaimReportKind, note?: string, media_ids?: Uuid[]) =>
+    post<{ id: Uuid }>(`/claims/${id}/report`, { kind, note, media_ids }),
 
-function toDetailProduct(p: ApiProduct): DetailProduct {
-  return {
-    ...toFeedProduct(p),
-    description: p.description ?? '',
-    expiryClass: p.expiry_class ?? undefined,
-    images: p.images ?? [],
-    seller: {
-      id: p.seller?.id ?? p.seller_id,
-      userId: p.seller?.user_id ?? '',
-      shopName: p.seller?.shop_name ?? '',
-      phone: p.seller?.phone ?? '',
-    },
-  };
-}
-
-// --- Endpoints ---------------------------------------------------------------
-export interface ProductQuery {
-  lat?: number;
-  lng?: number;
-  radius?: number;
-  type?: string;
-  sort?: string;
-}
-
-export async function listProducts(q: ProductQuery = {}): Promise<FeedProduct[]> {
-  const params = new URLSearchParams();
-  Object.entries(q).forEach(([k, v]) => {
-    if (v !== undefined && v !== null) params.append(k, String(v));
-  });
-  const qs = params.toString();
-  const res = await api.get<ApiPage<ApiProduct>>(`/products${qs ? `?${qs}` : ''}`);
-  return res.items.map(toFeedProduct);
-}
-
-export async function getProduct(id: string): Promise<DetailProduct> {
-  const p = await api.get<ApiProduct>(`/products/${id}`);
-  return toDetailProduct(p);
-}
-
-export async function createProduct(data: {
-  title: string;
-  description: string;
-  type: string;
-  originalPrice: number;
-  discountedPrice: number;
-  expiryDate?: string;
-  expiryClass?: string;
-  quantity: number;
-}): Promise<DetailProduct> {
-  const p = await api.post<ApiProduct>('/products', {
-    title: data.title,
-    description: data.description,
-    type: data.type,
-    original_price: data.originalPrice,
-    discounted_price: data.discountedPrice,
-    expiry_date: data.expiryDate,
-    expiry_class: data.expiryClass,
-    quantity: data.quantity,
-  });
-  return toDetailProduct(p);
-}
-
-export async function myListings(): Promise<FeedProduct[]> {
-  // Sellers see their own active + inactive listings via the products list
-  // filtered client-side is not ideal; the backend returns active listings.
-  const res = await api.get<ApiPage<ApiProduct>>('/products?per_page=100');
-  return res.items.map(toFeedProduct);
-}
-
-export async function nearbySellers(
-  lat: number,
-  lng: number,
-  radius = 5,
-): Promise<Array<{ id: string; shopName: string; type: 'shop' | 'factory'; latitude: number; longitude: number }>> {
-  const res = await api.get<{ sellers: ApiNearbySeller[] }>(
-    `/maps/nearby?lat=${lat}&lng=${lng}&radius=${radius}`,
-  );
-  return res.sellers
-    .filter((s) => s.geo_point)
-    .map((s) => ({
-      id: s.id,
-      shopName: s.shop_name,
-      type: s.type,
-      latitude: s.geo_point!.coordinates[1],
-      longitude: s.geo_point!.coordinates[0],
-    }));
-}
-
-export async function scanQr(code: string): Promise<{ transactionId: string; status: string }> {
-  const res = await api.post<{ transaction_id: string; status: string }>('/qr/scan', { code });
-  return { transactionId: res.transaction_id, status: res.status };
-}
-
-export interface ThreadMessage {
-  id: string;
-  senderId: string;
-  content: string;
-  createdAt: string;
-}
-
-export async function updateLocation(lat: number, lng: number): Promise<void> {
-  await api.put('/users/me/location', { latitude: lat, longitude: lng });
-}
-
-export async function createConversation(participantId: string): Promise<{ id: string }> {
-  const res = await api.post<{ id: string }>('/conversations', {
-    participant_id: participantId,
-  });
-  return { id: res.id };
-}
-
-export interface ConversationSummary {
-  id: string;
-  participant: { id: string; name: string };
-  lastMessage: string;
-  lastMessageTime: string;
-}
-
-export async function listConversations(): Promise<ConversationSummary[]> {
-  const items = await api.get<
-    Array<{
-      id: string;
-      participant: { id: string; name: string };
-      last_message: string;
-      last_message_time: string;
-    }>
-  >('/conversations');
-  return items.map((c) => ({
-    id: c.id,
-    participant: c.participant,
-    lastMessage: c.last_message,
-    lastMessageTime: c.last_message_time,
-  }));
-}
-
-export async function getMessages(conversationId: string): Promise<ThreadMessage[]> {
-  const res = await api.get<{
-    items: Array<{ id: string; sender_id: string; content: string; created_at: string }>;
-  }>(`/conversations/${conversationId}/messages`);
-  return res.items.map((m) => ({
-    id: m.id,
-    senderId: m.sender_id,
-    content: m.content,
-    createdAt: m.created_at,
-  }));
-}
-
-export async function sendMessage(conversationId: string, content: string): Promise<ThreadMessage> {
-  const m = await api.post<{ id: string; sender_id: string; content: string; created_at: string }>(
-    `/conversations/${conversationId}/messages`,
-    { content },
-  );
-  return { id: m.id, senderId: m.sender_id, content: m.content, createdAt: m.created_at };
-}
+  openConversation: (about: { claim_id: Uuid } | { listing_id: Uuid }) =>
+    post<Conversation>('/conversations', about),
+  conversations: (cursor?: string) => get<Page<Conversation>>('/conversations', { cursor }),
+  messages: (id: Uuid, where: { cursor?: string; after?: Uuid }) =>
+    get<Page<Message>>(`/conversations/${id}/messages`, where),
+  sendMessage: (id: Uuid, client_id: Uuid, content: string) =>
+    post<Message>(`/conversations/${id}/messages`, { client_id, content }),
+  readConversation: (id: Uuid) => post<void>(`/conversations/${id}/read`),
+};

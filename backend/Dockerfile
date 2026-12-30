@@ -1,29 +1,31 @@
+# One image, three commands: api (default), worker, migrate. See docker-entrypoint.sh.
 FROM python:3.12-slim
 
-# Prevent Python from writing .pyc files and buffering stdout/stderr.
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
-# System dependencies: build tools for psycopg2 + GEOS for shapely.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libpq-dev \
-    libgeos-c1v5 \
-    && rm -rf /var/lib/apt/lists/*
+# Exact versions with checksums; every package comes as a ready-made wheel.
+COPY requirements.lock ./
+RUN pip install --require-hashes --only-binary :all: -r requirements.lock
 
-# Copy the project and install it (package discovery pinned in pyproject).
 COPY . .
-RUN pip install --no-cache-dir -e ".[dev]"
 
-# Media directory for the local (non-Azure) storage backend.
-RUN mkdir -p /app/media_store
-ENV LOCAL_MEDIA_ROOT=/app/media_store
+# Uploaded pictures (STORAGE_PROVIDER=local) and development keys live outside the code.
+RUN useradd --system --uid 10001 app \
+    && mkdir -p /data/media /data/keys \
+    && chown -R app /data \
+    && chmod +x docker-entrypoint.sh
+USER app
 
-RUN chmod +x docker-entrypoint.sh
+# Strict by default: without real secrets this image refuses to start. Local development
+# opts out explicitly with APP_ENV=development (docker-compose.yml).
+ENV APP_ENV=production \
+    LOCAL_MEDIA_ROOT=/data/media
 
 EXPOSE 8000
-
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["api"]

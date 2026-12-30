@@ -1,60 +1,52 @@
-import { useEffect, useState } from 'react';
-import { api, type AdminActionRow } from '../api';
+import { Link } from 'react-router';
+import { api } from '../api/endpoints';
+import type { AuditRow } from '../api/types';
+import { useI18n } from '../i18n';
+import { Code, More, State, Table } from '../ui/parts';
+import { usePages } from '../ui/usePages';
 
-export function Audit() {
-  const [items, setItems] = useState<AdminActionRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+const PLACE: Record<string, string> = {
+  claim: '/trace/claim/',
+  listing: '/trace/listing/',
+  user: '/people/',
+  provider: '/providers/',
+};
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      try {
-        setItems(await api.get<AdminActionRow[]>('/admin/actions'));
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to load');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
+/** Read only on purpose: the admins' own actions cannot be tidied up from here. */
+export function AuditPage() {
+  const { t, word, time } = useI18n();
+  const query = usePages('audit', api.audit);
   return (
-    <section>
-      <div className="page-head">
-        <h2>Admin Action Audit Log</h2>
-      </div>
-      {error && <div className="error">{error}</div>}
-      {loading ? (
-        <p className="muted">Loading…</p>
-      ) : items.length === 0 ? (
-        <p className="muted">No actions recorded yet.</p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>When</th>
-              <th>Action</th>
-              <th>Target</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((a) => (
-              <tr key={a.id}>
-                <td>{new Date(a.created_at).toLocaleString()}</td>
-                <td>
-                  <span className="tag">{a.action_type}</span>
-                </td>
-                <td>
-                  <span className="muted">{a.target_type}</span> <code>{a.target_id.slice(0, 8)}</code>
-                </td>
-                <td>{a.notes ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+    <>
+      <h1>{t('nav.audit')}</h1>
+      <State query={query} />
+      {query.isSuccess ? (
+        <Table
+          label={t('nav.audit')}
+          rows={query.rows}
+          rowKey={(row) => row.id}
+          columns={[
+            { head: t('col.when'), cell: (row) => time(row.created_at) },
+            { head: t('col.by'), cell: (row) => <bdi>{row.admin_name}</bdi> },
+            { head: t('col.action'), cell: (row) => word('audit', row.action) },
+            { head: t('col.target'), cell: (row) => <Target row={row} /> },
+            { head: t('col.note'), className: 'long', cell: (row) => <bdi>{row.note}</bdi> },
+          ]}
+        />
+      ) : null}
+      <More query={query} />
+    </>
+  );
+}
+
+function Target({ row }: { row: AuditRow }) {
+  const { word } = useI18n();
+  const place = PLACE[row.target_type];
+  const name = word('target', row.target_type);
+  if (!place || !row.target_id) return <>{name}</>;
+  return (
+    <Link to={place + row.target_id}>
+      {name} <Code>{row.target_id.slice(0, 8)}</Code>
+    </Link>
   );
 }
