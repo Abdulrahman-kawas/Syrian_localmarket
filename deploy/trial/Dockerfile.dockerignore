@@ -1,0 +1,15 @@
+*
+!backend
+!mobile
+!admin-web
+!website
+!deploy/trial/serve.py
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.expo
+**/dist
+**/.env*
+backend/media_store
+backend/tests
