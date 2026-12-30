@@ -38,7 +38,7 @@ button, select { min-height: 44px; cursor: pointer; }
 .top select, .top button { background: transparent; border: 1.5px solid rgb(255 255 255 / .5); border-radius: 12px; padding: 0 12px; }
 .top option { color: #14201F; background: #fff; }
 .top button { min-width: 86px; font-weight: 600; background: #fff; color: var(--a); border-color: #fff; }
-.btn { display: inline-flex; align-items: center; min-height: 50px; padding: 0 24px; border: 0; border-radius: 14px; background: var(--b); color: #14201F; font-weight: 600; text-decoration: none; transition: transform .15s; }
+.btn { display: inline-flex; align-items: center; min-height: 50px; padding: 0 24px; border: 0; border-radius: 14px; background: var(--b); color: #14201F; font-weight: 600; text-decoration: none; transition: transform .15s; position: relative; overflow: hidden; }
 .btn:active { transform: scale(.97); }
 .btn.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .6); }
 .btn.small { min-height: 44px; padding: 0 16px; }
@@ -213,6 +213,16 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 #govs button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--a); }
 footer { background: #0D1514; color: #EDF3F0; padding: 44px max(20px, 50vw - 590px); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; }
 footer .brand { font-size: 2.2rem; line-height: 1; }
+
+/* Answers to the mouse and to a press (react.js). */
+.lit::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / .34), transparent 70%); }
+.lit:hover::after { opacity: 1; }
+.pull { transform: translate(var(--px, 0), var(--py, 0)); transition: transform .2s ease-out, background .2s; }
+/* A press spreads the craft pattern of the governorate from the spot that was pressed. */
+.wave { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: currentColor; -webkit-mask: var(--motif) center/46px; mask: var(--motif) center/46px; animation: wave .75s ease-out both; }
+@keyframes wave { from { clip-path: circle(0 at var(--x) var(--y)); opacity: .55; } 60% { opacity: .4; } to { clip-path: circle(var(--far) at var(--x) var(--y)); opacity: 0; } }
+.spread::view-transition-old(root), .spread::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.lean { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease-out; }
 
 @media (max-width: 860px) {
   .top nav { display: none; }

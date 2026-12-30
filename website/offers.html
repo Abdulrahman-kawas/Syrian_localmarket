@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>العروض</title>
+<meta name="description" content="أكل قرّب يخلص بكل محافظات سوريا، أرخص أو ببلاش.">
+<meta name="theme-color" content="#1F4E96">
+<link rel="preload" href="fonts/lalezar-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="offers.css">
+<link rel="modulepreload" href="market/page.js">
+</head>
+<body>
+<a class="skip" href="#cards" data-t="skip"></a>
+<header class="top bar">
+  <a class="brand" href="index.html" data-t="name"></a>
+  <select id="place" data-label="here"></select>
+  <button id="lang" type="button" data-t="other"></button>
+  <a id="mineLink" class="plain" href="#mine" data-t="mine" hidden></a>
+  <button id="who" type="button"></button>
+</header>
+<p id="demo" class="demo" data-t="demo" hidden></p>
+<main id="main" class="board">
+  <section class="stage" id="stage" data-label="map">
+    <div class="motif" aria-hidden="true"></div>
+    <div class="map3" id="country"><canvas></canvas><div class="names" role="group" data-label="syria"></div></div>
+    <div id="street" class="street" hidden></div>
+    <p id="mapNote" class="mapnote" role="status" hidden></p>
+    <div class="tools top-tools"><button id="wide" type="button" class="tool" data-t="country" hidden></button><button id="toStreets" type="button" class="tool" data-t="streets"></button><button id="near" type="button" class="tool strong pull" data-t="near"></button></div>
+    <div class="tools side-tools" id="zoom" hidden><button type="button" class="tool round" data-z="1" data-label="zoomIn">+</button><button type="button" class="tool round" data-z="-1" data-label="zoomOut">−</button><button type="button" class="tool" data-z="0" data-t="tilt"></button></div>
+    <div class="tools low-tools"><a class="tool strong pull" href="#add" data-t="addShop"></a></div>
+  </section>
+  <section class="side">
+    <h1 id="h1"></h1>
+    <p class="sub" data-t="sub"></p>
+    <form id="filters" class="filters" role="search">
+      <div class="seg" role="group" data-label="kinds"><button type="button" data-type="" data-t="any"></button><button type="button" data-type="sale" data-t="sale"></button><button type="button" data-type="free" data-t="free"></button></div>
+      <select id="cat" data-label="cat"></select>
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" data-hint="search" hidden>
+      <select id="sort" data-label="sort" hidden></select>
+    </form>
+    <p id="say" class="say" role="status"></p>
+    <ul id="cards" class="cards" tabindex="-1"></ul>
+    <div id="none" class="none" hidden><h2 data-t="none"></h2><p data-t="noneP"></p><button id="everywhere" type="button" class="btn" data-t="wide"></button></div>
+    <button id="more" type="button" class="btn wide" data-t="more" hidden></button>
+  </section>
+</main>
+<dialog id="sheet"></dialog>
+<dialog id="add" class="full"></dialog>
+<noscript>This page needs JavaScript. هالصفحة بدها جافاسكربت.</noscript>
+<script src="strings.js"></script>
+<script src="scene.js"></script>
+<script src="react.js"></script>
+<script type="module" src="market/page.js"></script>
+</body>
+</html>

@@ -174,7 +174,7 @@ function paint() {
   $('meta[name=theme-color]').content = a; $('#place').value = gov;
   $$('#govs button').forEach((x, i) => x.setAttribute('aria-pressed', i === gov)); tray.ask(); bread.ask(); goods.ask(); flock.ask();
 }
-const choose = (i) => { gov = i; keep('gov', i); paint(); };
+const choose = (i) => spread(() => { gov = i; keep('gov', i); paint(); });
 function speak() {
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.title = t('title');
   $$('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); }); $$('[data-label]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.label)));
@@ -182,7 +182,7 @@ function speak() {
   $('#foods').replaceChildren(...FOODS.map((f, i) => { const b = el('button', '', f[lang]); b.type = 'button'; b.onclick = () => { hands(); serve(i); }; return b; }));
   $('#aniList').replaceChildren(...TEXT[lang].ani.map((x) => el('li', '', x)));
   $('#place').replaceChildren(...GOVS.map((g, i) => { const o = el('option', '', g[lang === 'ar' ? 1 : 2]); o.value = i; return o; }));
-  $('#govs').replaceChildren(...GOVS.map((g, i) => { const b = el('button'); b.type = 'button'; b.style.cssText = `--a:${g[3]};--b:${g[5]};--motif:url(img/motif_${g[0]}.png)`; b.append(el('b', '', g[lang === 'ar' ? 1 : 2]), el('span', '', g[lang === 'ar' ? 6 : 7])); b.onclick = () => choose(i); return b; }));
+  $('#govs').replaceChildren(...GOVS.map((g, i) => { const b = el('button', 'lit lean'); b.type = 'button'; b.style.cssText = `--a:${g[3]};--b:${g[5]};--motif:url(img/motif_${g[0]}.png)`; b.append(el('b', '', g[lang === 'ar' ? 1 : 2]), el('span', '', g[lang === 'ar' ? 6 : 7])); b.onclick = () => choose(i); return b; }));
   $('#shoplist').replaceChildren(...TEXT[lang].keep.map((s) => { const li = el('li'); li.append(el('h3', '', s.h), el('p', '', s.p)); return li; }));
   $('#trust').textContent = t('deals', { d: 48, p: 31 });
   paint(); evening(); maker(); drawMap(); offers(); hand(); factory();

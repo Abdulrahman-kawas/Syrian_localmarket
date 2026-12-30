@@ -16,7 +16,7 @@
   <nav>
     <a href="#give" data-t="navGive">عندي أكل</a>
     <a href="#animals" data-t="navAnimals">للحيوانات</a>
-    <a href="#offers" data-t="navOffers">العروض</a>
+    <a href="offers.html" data-t="navOffers">العروض</a>
     <a href="#handover" data-t="navHand">التسليم</a>
     <a href="#factories" data-t="navFactory">المعامل</a>
   </nav>
@@ -45,7 +45,7 @@
     <div class="clock">
       <input id="hour" type="range" min="0" max="3" step="1" value="0" data-label="timeLabel" aria-label="اليوم">
       <ul id="marks"></ul>
-      <p class="go"><a class="btn" href="#give" data-t="give"></a> <a class="btn ghost" href="#offers" data-t="see"></a></p>
+      <p class="go"><a class="btn pull" href="#give" data-t="give"></a> <a class="btn ghost pull" href="offers.html" data-t="see"></a></p>
     </div>
   </section>
 
@@ -59,7 +59,7 @@
           <h3 data-t="q2"></h3><div id="days"></div>
           <h3 data-t="q3"></h3><div id="ways"></div><p id="why" class="fine" role="status"></p>
         </div>
-        <div class="offer" role="status">
+        <div class="offer lit" role="status">
           <p class="cap" data-t="yours"></p>
           <img id="oImg" src="img/food_cans.webp" alt="" width="480" height="480">
           <h3 id="oName"></h3><p id="oDays"></p>
@@ -163,6 +163,7 @@
 <script src="strings.js"></script>
 <script src="scene.js"></script>
 <script src="things.js"></script>
+<script src="react.js"></script>
 <script src="site.js"></script>
 </body>
 </html>
