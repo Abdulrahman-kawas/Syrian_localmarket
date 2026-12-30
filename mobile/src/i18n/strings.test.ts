@@ -104,6 +104,11 @@ describe('errors in words', () => {
     expect(say('NOT_ENOUGH_LEFT', { available: 2 })).toContain('2');
     expect(say('FREE_COOLDOWN', { available_at: '2026-12-30T12:30:00Z' })).toContain('3:30');
   });
+  it('says which rule an alias broke, and names the day when a new one is possible', () => {
+    expect(say('ALIAS_NOT_ALLOWED', { reason: 'digits' })).toBe(en['error.ALIAS_NOT_ALLOWED.digits']);
+    expect(say('ALIAS_NOT_ALLOWED', { reason: 'something new' })).toBe(en['error.ALIAS_NOT_ALLOWED']);
+    expect(say('ALIAS_TOO_SOON', { until: '2027-01-29T22:30:00Z' })).toContain('30/1/2027');
+  });
   it('never shows the server’s own text or an empty place', () => {
     for (const code of Object.keys(ar).filter((key) => key.startsWith('error.'))) {
       expect(say(code.slice(6))).not.toContain('server text');

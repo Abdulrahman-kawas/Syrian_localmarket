@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { elevation, radius, size, space } from '@/theme/tokens';
+import { COLUMN, useWide } from '@/theme/wide';
 import { parts } from '@/looks/parts';
 import { Button } from './Button';
 import { DirectionRoot } from './DirectionRoot';
@@ -23,15 +24,21 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const { bottom } = useSafeAreaInsets();
+  const wide = useWide();
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <DirectionRoot>
+        {/* For fingers. Whoever uses keys or a screen reader has the key in the corner. */}
         <Pressable
-          aria-label={t('action.close')}
+          aria-hidden
+          tabIndex={-1}
           style={[styles.scrim, { backgroundColor: colors.scrim }]}
           onPress={onClose}
         />
-        <View aria-modal style={[styles.sheet, elevation.sheet, { backgroundColor: colors.ground }]}>
+        <View
+          aria-modal
+          style={[styles.sheet, elevation.sheet, { backgroundColor: colors.ground }, wide && styles.middle]}
+        >
           <parts.Edge />
           <View style={styles.head}>
             <Txt variant="heading" role="heading" style={styles.title}>
@@ -99,6 +106,7 @@ const styles = StyleSheet.create({
     borderTopEndRadius: radius.sheet,
     overflow: 'hidden',
   },
+  middle: { width: '100%', maxWidth: COLUMN, alignSelf: 'center' },
   head: {
     flexDirection: 'row',
     alignItems: 'center',

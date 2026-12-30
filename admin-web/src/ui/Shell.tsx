@@ -3,13 +3,17 @@ import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api/endpoints';
 import { useI18n, type StringKey } from '../i18n';
+import { Wordmark } from './Wordmark';
 
 const LINKS: readonly (readonly [to: string, label: StringKey])[] = [
   ['/', 'nav.overview'],
   ['/reports', 'nav.reports'],
+  ['/checks', 'nav.checks'],
   ['/offers', 'nav.listings'],
   ['/providers', 'nav.providers'],
   ['/people', 'nav.users'],
+  ['/names', 'nav.names'],
+  ['/market', 'nav.market'],
   ['/jobs', 'nav.jobs'],
   ['/log', 'nav.audit'],
 ];
@@ -42,7 +46,9 @@ export function Shell({ children, onSignOut }: PropsWithChildren<{ onSignOut: ()
         {t('nav.skip')}
       </a>
       <header className="side">
-        <div className="brand">{title}</div>
+        <div className="brand">
+          <Wordmark name={title} />
+        </div>
         <nav aria-label={t('nav.main')}>
           {LINKS.map(([to, label]) => (
             <NavLink key={to} to={to} end={to === '/'}>

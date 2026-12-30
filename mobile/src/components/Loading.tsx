@@ -1,9 +1,12 @@
+import { usePathname } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ApiError } from '@/api/client';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 import { Button } from './Button';
 import { ErrorNote } from './ErrorNote';
+import { SignInFirst } from './SignInFirst';
 import { Txt } from './Txt';
 
 interface LoadingProps {
@@ -16,6 +19,7 @@ interface LoadingProps {
 export function Loading({ error, onRetry, text }: LoadingProps) {
   const { colors, accent } = useTheme();
   const { t } = useI18n();
+  if (error instanceof ApiError && error.code === 'UNAUTHORIZED') return <SignInAgain />;
   return (
     <View style={styles.box}>
       {error ? (
@@ -31,6 +35,11 @@ export function Loading({ error, onRetry, text }: LoadingProps) {
       )}
     </View>
   );
+}
+
+/** A page for members, opened from a link or after the session ended. */
+function SignInAgain() {
+  return <SignInFirst title="auth.login" body="auth.needed" next={usePathname()} />;
 }
 
 const styles = StyleSheet.create({

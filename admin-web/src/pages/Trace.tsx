@@ -4,7 +4,8 @@ import { Link, useParams } from 'react-router';
 import { api } from '../api/endpoints';
 import type { Trace } from '../api/types';
 import { useI18n } from '../i18n';
-import { download, householdOf, traceCsv, traceOf, type TracedClaim } from '../lib/trace';
+import { saveFile } from '../lib/saveFile';
+import { householdOf, traceCsv, traceOf, type TracedClaim } from '../lib/trace';
 import { EventTable } from '../ui/EventTable';
 import { ListingActs } from '../ui/ListingActs';
 import { Code, Facts, Governorate, PersonName, State, Table } from '../ui/parts';
@@ -50,11 +51,11 @@ function Record({ trace, claimId }: { trace: Trace; claimId: string | null }) {
         <div className="row end">
           <button
             type="button"
-            onClick={() => download(`${name}.json`, 'application/json', JSON.stringify(trace, null, 2))}
+            onClick={() => saveFile(`${name}.json`, 'application/json', JSON.stringify(trace, null, 2))}
           >
             {t('trace.exportJson')}
           </button>
-          <button type="button" onClick={() => download(`${name}.csv`, 'text/csv', traceCsv(trace.events))}>
+          <button type="button" onClick={() => saveFile(`${name}.csv`, 'text/csv', traceCsv(trace.events))}>
             {t('trace.exportCsv')}
           </button>
         </div>

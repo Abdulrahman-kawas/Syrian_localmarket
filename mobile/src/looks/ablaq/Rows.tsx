@@ -1,9 +1,10 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { FoodPhoto } from '@/components/FoodPhoto';
+import { Icon } from '@/components/Icon';
 import { Press } from '@/components/Press';
 import { Txt } from '@/components/Txt';
 import { useTheme } from '@/theme/ThemeProvider';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import type { OfferViewProps, RowProps, TimeLeftProps } from '../types';
 
 const OFFER = 112;
@@ -28,7 +29,7 @@ export function Row({ index, onPress, spoken, minHeight = 100, photo, children }
 export function Offer(props: OfferViewProps) {
   const { colors, accent } = useTheme();
   const { width } = useWindowDimensions();
-  const { price, free } = props;
+  const { price, free, hidden } = props;
   return (
     <Row
       index={props.index}
@@ -43,9 +44,12 @@ export function Offer(props: OfferViewProps) {
         {props.title}
       </Txt>
       <View style={styles.line}>
-        <Txt variant="meta" color={colors.inkSoft} numberOfLines={2} style={styles.shrink}>
-          {props.where}
-        </Txt>
+        <View style={styles.where}>
+          {props.verified ? <TrustMark kind="verified" /> : null}
+          <Txt variant="meta" color={colors.inkSoft} numberOfLines={2} style={styles.shrink}>
+            {props.where}
+          </Txt>
+        </View>
         {props.expiry ? (
           <Txt variant="metaBold" color={colors.urgent} style={styles.whole}>
             {props.expiry}
@@ -62,6 +66,13 @@ export function Offer(props: OfferViewProps) {
               {price.was}
             </Txt>
             {price.discount ? <DiscountTag text={price.discount} /> : null}
+          </>
+        ) : hidden ? (
+          <>
+            {hidden.discount ? <DiscountTag text={hidden.discount} /> : null}
+            <Txt variant="meta" color={colors.inkSoft} numberOfLines={1} style={styles.shrink}>
+              {hidden.note}
+            </Txt>
           </>
         ) : (
           <>
@@ -114,6 +125,27 @@ export function FreeTag({ text }: { text: string }) {
   );
 }
 
+/** A stone with a check for whoever was checked; an outlined one with a phone for a confirmed number. */
+export function TrustMark({ kind }: { kind: 'verified' | 'phone' }) {
+  const { colors, accent } = useTheme();
+  const checked = kind === 'verified';
+  return (
+    <View
+      aria-hidden
+      style={[
+        styles.mark,
+        { borderColor: checked ? accent : colors.control, backgroundColor: checked ? accent : colors.raised },
+      ]}
+    >
+      <Icon
+        name={checked ? 'check' : 'phone'}
+        size={checked ? 12 : 10}
+        color={checked ? colors.ground : colors.inkSoft}
+      />
+    </View>
+  );
+}
+
 /** Outlined, so that the filled stone always means "free". */
 export function DiscountTag({ text }: { text: string }) {
   const { accent } = useTheme();
@@ -137,6 +169,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, marginTop: -4 },
+  where: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
+  mark: {
+    width: 18,
+    height: 18,
+    borderWidth: 1.5,
+    borderRadius: radius.tag,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   price: {
     flexDirection: 'row',
     flexWrap: 'wrap',

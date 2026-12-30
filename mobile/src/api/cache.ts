@@ -69,7 +69,7 @@ const persister = createSyncStoragePersister({
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister,
   maxAge: 7 * DAY,
-  buster: '1',
+  buster: '3',
   dehydrateOptions: {
     shouldDehydrateQuery: (query) => query.state.data !== undefined && query.meta?.keep === true,
     shouldDehydrateMutation: () => false,
@@ -77,7 +77,16 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
 };
 
 /** Queries that belong to nobody and may stay when an account leaves. */
-const PUBLIC = new Set(['config', 'categories', 'governorates', 'coverage']);
+const PUBLIC = new Set([
+  'config',
+  'categories',
+  'governorates',
+  'coverage',
+  'products',
+  'teasers',
+  'teaser',
+  'publicMap',
+]);
 onSignOut(() => {
   forgetKits();
   queryClient.removeQueries({ predicate: (query) => !PUBLIC.has(String(query.queryKey[0])) });

@@ -20,6 +20,16 @@ export function createI18n(language: Language) {
     hour: 'numeric',
     minute: '2-digit',
   });
+  const days = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'numeric' });
+  const weekday = new Intl.DateTimeFormat(language === 'ar' ? 'ar-SY-u-nu-latn' : 'en-GB', {
+    timeZone: 'UTC',
+    weekday: 'long',
+  });
+  const months = new Intl.DateTimeFormat(language === 'ar' ? 'ar-SY-u-nu-latn' : 'en-GB', {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric',
+  });
   const t = (key: StringKey, values: Values = {}): string =>
     table[key].replace(/\{(\w+)\}/g, (whole, name: string) => {
       const value = values[name];
@@ -37,6 +47,10 @@ export function createI18n(language: Language) {
     word,
     number: (value: number) => numbers.format(value),
     time: (at: string | null) => (at ? clock.format(new Date(at)) : t('common.none')),
+    /** A calendar day such as "2026-12-30". */
+    day: (at: string, short = false) =>
+      short ? days.format(new Date(at)) : `${weekday.format(new Date(at))} ${days.format(new Date(at))}`,
+    month: (at: string) => months.format(new Date(at)),
     governorate: (code: string | null): string => {
       const found = GOVERNORATES.find((item) => item.code === code);
       return found ? found[language] : (code ?? t('common.none'));

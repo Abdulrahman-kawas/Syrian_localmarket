@@ -10,15 +10,15 @@ import { border, radius, size, space } from '@/theme/tokens';
 import type { ChipProps, GovernorateViewProps, MainButtonProps, TabBarProps } from '../types';
 import { Joint } from './Joint';
 
-/** Five labelled stones on the base course. The current one is underlined on top, like the filters. */
-export function TabBar({ tabs, current, onPress }: TabBarProps) {
+/** Five labelled stones on the base course, or a pillar of them. The current one is underlined, like the filters. */
+export function TabBar({ tabs, current, onPress, rail }: TabBarProps) {
   const { colors, accent, soft, onSoft } = useTheme();
   const { bottom } = useSafeAreaInsets();
   return (
     <View
       role="tablist"
       style={[
-        styles.tabs,
+        rail ? styles.rail : styles.tabs,
         { backgroundColor: colors.raised, borderColor: colors.line, paddingBottom: bottom },
       ]}
     >
@@ -33,7 +33,7 @@ export function TabBar({ tabs, current, onPress }: TabBarProps) {
             aria-label={tab.spoken}
             haptic
             onPress={() => onPress(tab.name)}
-            style={[styles.tab, { borderColor: on ? accent : 'transparent' }]}
+            style={[styles.tab, rail && styles.railTab, { borderColor: on ? accent : 'transparent' }]}
             pressedStyle={{ backgroundColor: colors.pressed }}
           >
             <View>
@@ -158,6 +158,15 @@ export function GovernorateView({ item, name, craft, spoken, selected, onPress }
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderTopWidth: border.hairline },
+  rail: { width: 92, paddingTop: space.md, gap: space.sm, borderEndWidth: border.hairline },
+  railTab: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+    height: size.tab + space.md,
+    borderTopWidth: 0,
+    borderStartWidth: 4,
+  },
   tab: { flex: 1, height: size.tab, alignItems: 'center', justifyContent: 'center', borderTopWidth: 4 },
   badge: { position: 'absolute', top: -8, start: 19, minWidth: 23, borderWidth: 2, paddingHorizontal: 3 },
   main: {
@@ -187,7 +196,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     alignSelf: 'stretch',
     overflow: 'hidden',
-    marginStart: space.sm,
+    // Where the row is wide, the dish still stands at its end.
+    marginStart: 'auto',
   },
   pattern: { position: 'absolute', top: 0, start: 0 },
   dish: { width: ROW, minHeight: ROW, alignSelf: 'stretch', padding: 6, justifyContent: 'center' },

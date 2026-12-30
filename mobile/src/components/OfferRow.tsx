@@ -15,10 +15,11 @@ interface OfferRowProps {
 /** One offer in a list, put into words here and drawn by the look. */
 export const OfferRow = memo(function OfferRow({ card, index, now, onPress }: OfferRowProps) {
   const i18n = useI18n();
-  const { t, price, number, until, date } = i18n;
+  const { t, price, number, until, date, count } = i18n;
   const ends = new Date(card.pickup_end);
   const course = courseState(new Date(card.pickup_start), ends, now);
-  const where = whereLine(card, i18n);
+  const { verified, deals } = card.provider;
+  const where = i18n.list([whereLine(card, i18n), deals > 0 && count('trust.deals', deals)]);
   const closes = until(ends, now);
   const free = card.offer_type === 'free';
   const expiry =
@@ -32,9 +33,12 @@ export const OfferRow = memo(function OfferRow({ card, index, now, onPress }: Of
     <parts.Offer
       index={index}
       onPress={() => onPress(card.id)}
-      spoken={[card.title, where, cost, closes, expiry].filter(Boolean).join('. ')}
+      spoken={[card.title, verified && t('trust.verified'), where, cost, closes, expiry]
+        .filter(Boolean)
+        .join('. ')}
       title={card.title}
       where={where}
+      verified={verified}
       expiry={expiry}
       price={
         free

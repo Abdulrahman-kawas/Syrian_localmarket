@@ -2,9 +2,11 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useClaims, useMe } from '@/api/queries';
 import { TabBar, type Tab } from '@/components/TabBar';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useWide } from '@/theme/wide';
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const wide = useWide();
   const me = useMe().data;
   const requests = useClaims('giver', 'open').items.filter((claim) => claim.state === 'awaiting_giver');
   const tabs: Tab[] = [
@@ -16,9 +18,15 @@ export default function TabsLayout() {
   ];
   return (
     <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.ground } }}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: colors.ground },
+        // First in the reading direction: on the right in Arabic.
+        tabBarPosition: wide ? 'left' : 'bottom',
+      }}
       tabBar={({ state, navigateToTab }) => (
         <TabBar
+          rail={wide}
           tabs={tabs}
           current={state.routes[state.index].name}
           onPress={(name) => {

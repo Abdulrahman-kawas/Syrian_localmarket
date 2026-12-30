@@ -23,7 +23,8 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queries}>
       <LanguageProvider>
-        <BrowserRouter>
+        {/* "/" alone at its address, or the folder that `vite build --base=/admin/` names. */}
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <App />
         </BrowserRouter>
       </LanguageProvider>

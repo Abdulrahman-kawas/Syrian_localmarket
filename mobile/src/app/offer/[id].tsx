@@ -35,7 +35,7 @@ export default function OfferScreen() {
   const query = useListing(id);
   if (!query.data) {
     return (
-      <Screen title={t('listing.isMine')}>
+      <Screen flush title={t('listing.isMine')}>
         <Loading error={query.error} onRetry={() => void query.refetch()} />
       </Screen>
     );

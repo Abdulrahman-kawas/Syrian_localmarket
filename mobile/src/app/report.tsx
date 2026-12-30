@@ -14,6 +14,7 @@ import { PhotoPicker } from '@/components/PhotoPicker';
 import { goBack, Screen } from '@/components/Screen';
 import { Txt } from '@/components/Txt';
 import { useI18n } from '@/i18n';
+import { isHome } from '@/lib/describe';
 
 type Kind = ClaimReportKind | ListingReportKind;
 const ABOUT_FOOD: Kind[] = [
@@ -26,7 +27,7 @@ const ABOUT_FOOD: Kind[] = [
   'other',
 ];
 const ABOUT_RECEIVER: Kind[] = ['wrong_person', 'behaviour', 'other'];
-const ABOUT_LISTING: Kind[] = ['not_food', 'not_as_described', 'behaviour', 'other'];
+const ABOUT_LISTING: Kind[] = ['not_food', 'not_as_described', 'fake_business', 'behaviour', 'other'];
 const MAX_PHOTOS = 3;
 
 /** Something went wrong with a pickup, or an offer should not be here. */
@@ -41,7 +42,13 @@ export default function ReportScreen() {
   const [kind, setKind] = useState<Kind | null>(null);
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<Image[]>([]);
-  const kinds = listingId ? ABOUT_LISTING : claim?.role === 'giver' ? ABOUT_RECEIVER : ABOUT_FOOD;
+  const kinds = listingId
+    ? ABOUT_LISTING.filter(
+        (value) => value !== 'fake_business' || (listing && !isHome(listing.provider.kind)),
+      )
+    : claim?.role === 'giver'
+      ? ABOUT_RECEIVER
+      : ABOUT_FOOD;
   const title = claim?.listing.title ?? listing?.title;
   const send = useMutation({
     mutationFn: (chosen: Kind) => {

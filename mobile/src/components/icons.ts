@@ -30,6 +30,8 @@ export const icons = {
   camera: 'M3 7h5l2-3h4l2 3h5v13H3ZM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z',
   send: 'M3 4l19 8-19 8 3-8ZM6 12h9',
   swap: 'M3 8h17M15 3l5 5-5 5M21 16H4M9 11l-5 5 5 5',
+  cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9',
+  north: 'M12 3l6 17-6-4-6 4Z',
   alert: 'M12 3l10 18H2ZM12 10v5M12 17v2',
 } as const;
 

@@ -51,6 +51,10 @@ describe('words for what the API sends', () => {
     ['ReportStatus', 'reportStatus'],
     ['ProviderKind', 'kind'],
     ['OfferType', 'offer'],
+    ['CategorySlug', 'category'],
+    ['VerificationState', 'check'],
+    ['NameState', 'nameState'],
+    ['ExportGroup', 'group'],
   ])('%s', (name, group) => {
     const missing = list(name).filter((value) => !(`${group}.${value}` in ar));
     expect(missing).toEqual([]);

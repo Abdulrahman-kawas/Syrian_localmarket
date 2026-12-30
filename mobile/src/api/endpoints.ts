@@ -1,8 +1,9 @@
+import type { Box } from '@/map/geo';
 import { request, type RequestOptions } from './client';
+import { orElse, placeHits, withNote } from './older';
 import type {
   Block,
   CategoryInfo,
-  Channel,
   Claim,
   ClaimReportKind,
   CodeSent,
@@ -11,6 +12,8 @@ import type {
   Coverage,
   FeedFilters,
   FeedPage,
+  GeoAddress,
+  GeoHit,
   GovernorateInfo,
   HandoverEvent,
   Image,
@@ -26,16 +29,23 @@ import type {
   Notice,
   OwnerCard,
   Page,
-  Place,
   Point,
   Presence,
+  Product,
   Provider,
   ProviderInput,
+  PublicMap,
   Role,
+  ShopPin,
   SyncAnswer,
+  Teaser,
+  TeaserFilters,
+  TeaserPage,
   Tiles,
   Tokens,
   Uuid,
+  Verification,
+  VerificationInput,
 } from './types';
 
 const get = <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) =>
@@ -43,42 +53,58 @@ const get = <T>(path: string, query?: RequestOptions['query'], signal?: AbortSig
 const post = <T>(path: string, body: unknown = {}, extra: RequestOptions = {}) =>
   request<T>('POST', path, { body, ...extra });
 const open = { anonymous: true };
+/** The same for everybody, so no name goes along and caches on the way may answer. */
+const read = <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) =>
+  request<T>('GET', path, { query, signal, ...open });
 
-export interface SignupInput {
+/** Sent the first time only, after the server asked for them. */
+export interface Names {
   first_name: string;
   last_name: string;
-  phone: string;
-  email?: string;
-  password: string;
-  locale: 'ar' | 'en';
-  channel: Channel;
 }
+export type AccountPatch = Partial<
+  Pick<Me, 'first_name' | 'last_name' | 'alias' | 'locale' | 'governorate' | 'phone'>
+>;
 
 /** One function per endpoint of the contract. */
 export const api = {
-  config: () => get<Config>('/config'),
-  governorates: () => get<GovernorateInfo[]>('/governorates'),
-  categories: () => get<CategoryInfo[]>('/categories'),
+  config: () => read<Config>('/config'),
+  governorates: () => read<GovernorateInfo[]>('/governorates'),
+  categories: () => read<CategoryInfo[]>('/categories'),
   coverage: (at: Point) => get<Coverage>('/geo/coverage', { ...at }),
-  places: (q: string, governorate?: string, signal?: AbortSignal) =>
-    get<Place[]>('/geo/places', { q, governorate, limit: 8 }, signal),
+  geoAddress: ({ lat, lng }: Point, signal?: AbortSignal) =>
+    read<GeoAddress>('/geo/address', { lat, lng }, signal),
+  geoSearch: (q: string, at: Point, signal?: AbortSignal) =>
+    read<GeoHit[]>('/geo/search', { q, lat: at.lat, lng: at.lng, limit: 6 }, signal).catch(
+      orElse(async () => placeHits(await read('/geo/places', { q, limit: 6 }, signal))),
+    ),
+  shops: (box: Box, signal?: AbortSignal) =>
+    get<{ items: ShopPin[]; capped: boolean }>('/shops', { bbox: box.join(',') }, signal).catch(
+      orElse(() => ({ items: [], capped: false })),
+    ),
+  shopsOnStreet: (street: string, { lat, lng }: Point, signal?: AbortSignal) =>
+    get<{ items: ShopPin[] }>('/shops/on-street', { street, lat, lng }, signal).catch(
+      orElse(() => ({ items: [] })),
+    ),
 
-  signup: (input: SignupInput) => post<CodeSent>('/auth/signup', input, open),
-  resend: (user_id: Uuid) => post<CodeSent>('/auth/resend', { user_id }, open),
-  verify: (user_id: Uuid, code: string) => post<Tokens>('/auth/verify', { user_id, code }, open),
-  login: (identifier: string, password: string) =>
-    post<Tokens>('/auth/login', { identifier, password }, open),
+  teasers: (filters: TeaserFilters, signal?: AbortSignal) =>
+    read<TeaserPage>('/public/offers', { ...filters, limit: 24 }, signal),
+  teaser: (id: Uuid) => read<Teaser>(`/public/offers/${id}`),
+  publicMap: () => read<PublicMap>('/public/map'),
+
+  google: (credential: string, locale: string, names?: Names) =>
+    post<Tokens>('/auth/google', { credential, locale, ...names }, open),
+  emailStart: (email: string, locale: string) => post<CodeSent>('/auth/email/start', { email, locale }, open),
+  /** `credential`: one that Google gave but that only a code could prove. The next time one press is enough. */
+  emailVerify: (input: { email: string; code: string; locale: string; credential?: string }, names?: Names) =>
+    post<Tokens>('/auth/email/verify', { ...input, ...names }, open),
   refresh: (refresh_token: string) => post<Tokens>('/auth/refresh', { refresh_token }, open),
   logout: (refresh_token: string) => post<void>('/auth/logout', { refresh_token }, open),
-  forgot: (identifier: string) =>
-    post<{ expires_in: number; dev_code: string | null }>('/auth/password/forgot', { identifier }, open),
-  reset: (identifier: string, code: string, new_password: string) =>
-    post<void>('/auth/password/reset', { identifier, code, new_password }, open),
 
   me: () => get<Me>('/users/me'),
-  updateMe: (patch: Partial<Pick<Me, 'first_name' | 'last_name' | 'locale' | 'governorate'>>) =>
-    request<Me>('PATCH', '/users/me', { body: patch }),
-  deleteMe: (password: string) => request<void>('DELETE', '/users/me', { body: { password } }),
+  updateMe: (patch: AccountPatch) => request<Me>('PATCH', '/users/me', { body: patch }),
+  deleteMe: (proof: { code: string } | { password: string }) =>
+    request<void>('DELETE', '/users/me', { body: proof }),
   registerDevice: (platform: 'android' | 'ios', token: string) =>
     request<void>('PUT', '/users/me/device', { body: { platform, token } }),
   notices: (cursor?: string) => get<Page<Notice>>('/users/me/notices', { cursor }),
@@ -87,17 +113,23 @@ export const api = {
   block: (who: { claim_id: Uuid } | { conversation_id: Uuid }) => post<{ id: Uuid }>('/blocks', who),
   unblock: (id: Uuid) => request<void>('DELETE', `/blocks/${id}`),
 
-  createProvider: (input: ProviderInput) => post<Provider>('/providers', input),
+  createProvider: (input: ProviderInput) => post<Provider>('/providers', withNote(input)),
   provider: (id: Uuid) => get<Provider>(`/providers/${id}`),
   updateProvider: (id: Uuid, patch: Partial<ProviderInput>) =>
-    request<Provider>('PATCH', `/providers/${id}`, { body: patch }),
+    request<Provider>('PATCH', `/providers/${id}`, { body: withNote(patch) }),
   members: (id: Uuid) => get<Member[]>(`/providers/${id}/members`),
-  addMember: (id: Uuid, phone: string) => post<Member>(`/providers/${id}/members`, { phone }),
+  addMember: (id: Uuid, who: { email: string } | { phone: string }) =>
+    post<Member>(`/providers/${id}/members`, who),
   removeMember: (id: Uuid, user: Uuid) => request<void>('DELETE', `/providers/${id}/members/${user}`),
 
+  verifications: () => get<Verification[]>('/verifications/mine'),
+  askVerification: (input: VerificationInput) => post<Verification>('/verifications', input),
+
+  products: (q?: string, limit = 12, signal?: AbortSignal) =>
+    get<Product[]>('/products', { q, limit }, signal),
   upload: (file: FormData) => request<Image>('POST', '/media', { body: file }),
   createListing: (input: ListingInput, idempotencyKey: Uuid) =>
-    post<Listing>('/listings', input, { idempotencyKey }),
+    post<Listing>('/listings', withNote(input), { idempotencyKey }),
   feed: (filters: FeedFilters, cursor?: string, signal?: AbortSignal) =>
     get<FeedPage>('/listings', { ...filters, cursor }, signal),
   myListings: (state: 'live' | 'past', cursor?: string) =>

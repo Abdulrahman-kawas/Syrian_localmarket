@@ -20,6 +20,7 @@
   --urgent: #8f4300;
   --danger: #9e1f2c;
   --ink-on-tag: #1d2528;
+  --star: #b98a1e;
   --display: Changa, 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --body: 'IBM Plex Sans Arabic', system-ui, sans-serif;
 }
@@ -37,6 +38,7 @@
     --ok: #83cba5;
     --urgent: #f0b27a;
     --danger: #f3a5a5;
+    --star: #d9ae4a;
   }
 }
 
@@ -124,6 +126,14 @@ a {
 .brand {
   font: 700 1.4rem/1.5 var(--display);
   padding: 0.9rem 1.1rem;
+}
+.wordmark {
+  display: block;
+  height: 2.8rem;
+  max-width: 100%;
+}
+.wordmark .stars {
+  fill: var(--star);
 }
 .side nav {
   display: flex;
@@ -365,6 +375,177 @@ td.long {
   background: var(--basalt);
 }
 
+/* The parts of one page */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.4rem;
+  border-block-end: 1px solid var(--line);
+}
+.tabs a {
+  padding: 0.5rem 0;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-block-end: 4px solid transparent;
+}
+.tabs a[aria-current] {
+  color: var(--ink);
+  border-block-end-color: var(--basalt);
+}
+[role='status']:empty {
+  display: none;
+}
+
+/* Names typed by people: one course each, and the one in hand stands out by its edge. */
+.names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.names > li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 9.5rem minmax(0, 2.4fr);
+  min-height: 3.6rem;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.45rem 0.9rem;
+  border-inline-start: 5px solid transparent;
+}
+.names > li:nth-child(odd) {
+  background: var(--stone2);
+}
+.names > li.on {
+  background: var(--raised);
+  border-inline-start-color: var(--basalt);
+}
+.names button.name {
+  font-size: 1.15rem;
+  justify-content: flex-start;
+  text-align: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-inline: 0.4rem;
+  border-color: transparent;
+  background: none;
+}
+.names .count {
+  font-variant-numeric: tabular-nums;
+}
+.names > li > form,
+.names .finder {
+  grid-column: 1 / -1;
+  padding-block: 0.6rem;
+}
+.product-form input {
+  width: 12rem;
+}
+.finder {
+  max-width: 32rem;
+}
+.finder input {
+  width: 100%;
+}
+.finder ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.finder li {
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+.finder li[aria-selected='true'] {
+  background: var(--basalt);
+  color: var(--on-basalt);
+}
+.finder li[aria-selected='true'] .soft {
+  color: inherit;
+}
+kbd {
+  font: 600 0.85rem/1.5 var(--body);
+  min-width: 1.6em;
+  padding: 0 0.35em;
+  border: 1.5px solid currentcolor;
+  border-radius: 4px;
+  display: inline-block;
+  text-align: center;
+}
+button kbd {
+  margin-inline-end: 0.4em;
+}
+.keys {
+  line-height: 2;
+}
+.keys > span {
+  white-space: nowrap;
+  margin-inline-end: 1.2rem;
+}
+.keys kbd + kbd {
+  margin-inline-start: 0.2rem;
+}
+.alias {
+  font: 400 0.9rem/1.5 var(--body);
+  color: var(--ink-soft);
+}
+.handover .alias {
+  color: inherit;
+}
+
+/* One measure over time: thin columns on one line, all in the ink of the page. */
+.chart {
+  margin: 0;
+  max-width: 52rem;
+}
+.columns {
+  display: flex;
+  height: 11rem;
+  margin-block-start: 0.5rem;
+}
+.column {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.column .rail {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-block-end: 1px solid var(--control);
+  padding-inline: 1px;
+}
+.column .rail > span {
+  width: 100%;
+  max-width: 1.5rem;
+  background: var(--control);
+  border-start-start-radius: 4px;
+  border-start-end-radius: 4px;
+}
+.column.on .rail > span {
+  background: var(--basalt);
+}
+.column small {
+  height: 1.6rem;
+  width: 0;
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.chart details {
+  margin-block-start: 0.4rem;
+  max-width: 24rem;
+}
+.chart summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
 /* From one hand to the other */
 .handover {
   display: grid;
@@ -418,6 +599,11 @@ td.long {
   width: 7.5rem;
   height: 7.5rem;
   object-fit: cover;
+}
+.photos.large img {
+  width: auto;
+  height: 16rem;
+  max-width: 100%;
 }
 .report {
   padding: 0.9rem 1.1rem;
@@ -483,6 +669,9 @@ dialog form {
 }
 @media (max-width: 34rem) {
   .facts {
+    grid-template-columns: 1fr;
+  }
+  .names > li {
     grid-template-columns: 1fr;
   }
   .facts dt {

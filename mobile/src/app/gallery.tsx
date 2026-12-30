@@ -94,7 +94,7 @@ export default function GalleryScreen() {
         <Button busy label={t('action.save')} onPress={noop} />
         <Button kind="secondary" icon="directions" label={t('listing.directions')} onPress={noop} />
         <Button kind="danger" label={t('claim.cancel')} onPress={noop} />
-        <Button kind="quiet" label={t('auth.forgot')} onPress={noop} />
+        <Button kind="quiet" label={t('auth.otherEmail')} onPress={noop} />
         <Field
           numeric
           label={t('post.price')}

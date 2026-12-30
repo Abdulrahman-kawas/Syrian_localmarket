@@ -27,16 +27,33 @@ export const roundPoint = (at: Point): Point => ({
 const giveUp = (ms: number) =>
   new Promise<never>((_, reject) => setTimeout(() => reject(new Error('no position')), ms));
 
-export async function readPosition(): Promise<{ at: Point; accuracy: number }> {
-  const recent = await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000, requiredAccuracy: 200 });
+export interface Found {
+  at: Point;
+  /** Metres. */
+  accuracy: number;
+}
+
+/** `exactly` is for a pin that others will walk to: it takes longer and asks for more than "in this quarter". */
+export async function readPosition(exactly = false): Promise<Found> {
+  const recent = await Location.getLastKnownPositionAsync(
+    exactly ? { maxAge: 20_000, requiredAccuracy: 20 } : { maxAge: 5 * 60_000, requiredAccuracy: 200 },
+  );
+  const accuracyWanted = exactly ? Location.Accuracy.High : Location.Accuracy.Balanced;
   const found =
     recent ??
-    (await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-      giveUp(15_000),
-    ]));
+    (await Promise.race([Location.getCurrentPositionAsync({ accuracy: accuracyWanted }), giveUp(15_000)]));
   const { latitude, longitude, accuracy } = found.coords;
   return { at: { lat: latitude, lng: longitude }, accuracy: Math.round(accuracy ?? 0) };
+}
+
+/** The exact spot, after asking whether that is allowed. */
+export async function askPosition(): Promise<Found | 'denied' | 'failed'> {
+  try {
+    const permission = await Location.requestForegroundPermissionsAsync();
+    return permission.granted ? await readPosition(true) : 'denied';
+  } catch {
+    return 'failed';
+  }
 }
 
 export const usePosition = create<Position>((set) => ({

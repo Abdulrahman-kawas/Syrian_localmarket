@@ -14,7 +14,20 @@ interface StyleInput {
   colors: MapColors;
   language: Language;
   fonts: { regular: string; bold: string };
+  /** Colour of a street that somebody chose. */
+  accent: string;
 }
+
+/** Layers the canvas touches later: a chosen street, and buildings with their height. */
+export const CHOSEN_STREET = 'street-chosen';
+export const HIGH_BUILDINGS = 'building-high';
+/** Buildings rise a little, so that they give depth and hide no street. */
+const LOW = 0.6;
+/** A street by the name it carries in the tiles, whichever language that is. */
+export const streetFilter = (name: string | null): ExpressionSpecification => [
+  'any',
+  ...['name:ar', 'name', 'name:en'].map((key): ExpressionSpecification => ['==', ['get', key], name ?? ' ']),
+];
 
 const nameIn = (language: Language): ExpressionSpecification =>
   language === 'ar'
@@ -31,7 +44,7 @@ const width = (...stops: [zoom: number, px: number][]): ExpressionSpecification 
 const inClass = (...names: string[]): ExpressionSpecification => ['in', ['get', 'class'], ['literal', names]];
 
 /** Our own drawing of the street map, in the look's colours. There is no glyph server: letters come from the app's fonts. */
-export function mapStyle({ tiles, colors: c, language, fonts }: StyleInput): StyleSpecification {
+export function mapStyle({ tiles, colors: c, language, fonts, accent }: StyleInput): StyleSpecification {
   const base: StyleSpecification = {
     version: 8,
     sources: {},
@@ -91,7 +104,8 @@ export function mapStyle({ tiles, colors: c, language, fonts }: StyleInput): Sty
       type: 'symbol',
       ...from('transportation_name'),
       minzoom: 14,
-      layout: { ...words(12), 'symbol-placement': 'line' },
+      // Close enough together that a phone's width shows one of every street.
+      layout: { ...words(12), 'symbol-placement': 'line', 'symbol-spacing': 180 },
       paint: ink(c.labelSoft),
     },
     {
@@ -178,6 +192,30 @@ export function mapStyle({ tiles, colors: c, language, fonts }: StyleInput): Sty
     // All edges first, so that crossings stay open.
     ...roads.map(([edge]) => edge),
     ...roads.map(([, face]) => face),
+    {
+      id: CHOSEN_STREET,
+      type: 'line',
+      ...from('transportation_name'),
+      filter: streetFilter(null),
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': accent, 'line-opacity': 0.55, 'line-width': width([12, 3], [15, 7], [18, 22]) },
+    },
+    {
+      // Hidden until the canvas has seen that the device is fast enough.
+      id: HIGH_BUILDINGS,
+      type: 'fill-extrusion',
+      ...from('building'),
+      // Leaned over, the map takes coarser tiles for the distance: a higher limit here would leave them out.
+      minzoom: 15,
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-extrusion-color': c.building,
+        // The height may not depend on the zoom: it is worked out for the zoom of the tile, not of the map.
+        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 16.5, 0, 17, 0.9],
+        'fill-extrusion-base': ['*', LOW, ['coalesce', ['get', 'render_min_height'], 0]],
+        'fill-extrusion-height': ['*', LOW, ['coalesce', ['get', 'render_height'], 6]],
+      },
+    },
     {
       id: 'border',
       type: 'line',

@@ -6,7 +6,18 @@ import { useI18n } from '../i18n';
 import { Act } from '../ui/Act';
 import { EventHistory } from '../ui/EventHistory';
 import { GovernorateFilter, SelectFilter, TextFilter, useFilter } from '../ui/Filters';
-import { Code, Facts, Governorate, More, State, Table } from '../ui/parts';
+import {
+  Alias,
+  Code,
+  Facts,
+  Governorate,
+  More,
+  PersonName,
+  personOf,
+  State,
+  Table,
+  Verified,
+} from '../ui/parts';
 import { usePages } from '../ui/usePages';
 
 const fullName = (user: AdminUser) => `${user.first_name} ${user.last_name}`.trim();
@@ -40,8 +51,9 @@ export function UsersPage() {
           columns={[
             {
               head: t('col.name'),
-              cell: (row) => <Link to={`/people/${row.id}`}>{fullName(row) || t('common.deleted')}</Link>,
+              cell: (row) => <PersonName person={personOf(row)} />,
             },
+            { head: t('checks.verified'), cell: (row) => <Verified on={row.verified} /> },
             { head: t('col.phone'), cell: (row) => <Code>{row.phone}</Code> },
             { head: t('col.governorate'), cell: (row) => <Governorate code={row.governorate} /> },
             { head: t('col.since'), cell: (row) => time(row.created_at) },
@@ -70,10 +82,22 @@ export function UserPage() {
   return (
     <>
       <div className="head">
-        <h1>{fullName(user) || t('common.deleted')}</h1>
+        <h1>
+          {fullName(user) || t('common.deleted')}
+          <Alias alias={user.alias} />
+        </h1>
         <Governorate code={user.governorate} />
+        <Verified on={user.verified} />
         {user.role === 'admin' ? null : (
           <div className="row end">
+            {user.verified ? (
+              <Act
+                label="act.unverify"
+                body="act.unverify.body"
+                fields="reason"
+                run={({ reason }) => api.unverify('users', id, reason)}
+              />
+            ) : null}
             <Act
               label={user.suspended ? 'act.unsuspend' : 'act.suspend'}
               body={user.suspended ? 'act.unsuspend.body' : 'act.suspend.body'}

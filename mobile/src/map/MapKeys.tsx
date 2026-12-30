@@ -22,7 +22,8 @@ export function MapKeys({ keys }: { keys: readonly MapKey[] }) {
     >
       {keys.map(({ icon, label, onPress, busy, disabled }, i) => (
         <Press
-          key={icon}
+          // By place: a key that changes its picture keeps the keyboard's focus.
+          key={i}
           aria-label={label}
           aria-busy={busy}
           disabled={busy || disabled}

@@ -36,10 +36,35 @@ export const REPORT_KINDS = [
   'disputed_handover',
   'giver_absent_repeat',
   'late_proof_conflict',
+  'fake_business',
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
+export const CHECK_STATES = ['pending', 'verified', 'rejected'] as const;
+export type CheckState = (typeof CHECK_STATES)[number];
+export const NAME_STATES = ['new', 'linked', 'ignored'] as const;
+export type NameState = (typeof NAME_STATES)[number];
+export const CATEGORIES = [
+  'bread',
+  'vegetables',
+  'fruit',
+  'cooked',
+  'sweets',
+  'dairy_eggs',
+  'meat',
+  'fish',
+  'pantry',
+  'packaged',
+  'frozen',
+  'drinks',
+  'snacks',
+  'mixed_box',
+  'other_food',
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+export const EXPORT_GROUPS = ['product', 'category', 'area', 'day'] as const;
+export type ExportGroup = (typeof EXPORT_GROUPS)[number];
 export type AccountStatus = 'active' | 'suspended';
 
 export interface Image {
@@ -91,6 +116,9 @@ export interface AdminUser {
   id: Uuid;
   first_name: string;
   last_name: string;
+  /** What everybody else sees instead of the name. */
+  alias: string | null;
+  verified: boolean;
   phone: string | null;
   phone_verified: boolean;
   email: string | null;
@@ -116,8 +144,91 @@ export interface AdminProvider {
   phone: string | null;
   handovers_count: number;
   member_since: Ts;
+  trust: { verified: boolean };
+  verify_by: Ts | null;
+  verify_pending: boolean | null;
   status: AccountStatus;
   owner_id: Uuid;
+}
+export interface Point {
+  lat: number;
+  lng: number;
+}
+export interface Address {
+  quarter: string | null;
+  street: string | null;
+  building: string | null;
+  floor: string | null;
+  landmark: string | null;
+}
+/** A checked shop was moved by more than 100 metres. Its old point stays public until somebody agrees. */
+export interface Move {
+  from: Point;
+  to: Point;
+  distance_m: number;
+  address: Address | null;
+}
+export interface Check {
+  id: Uuid;
+  provider_id: Uuid | null;
+  state: CheckState;
+  reason: string | null;
+  submitted_at: Ts;
+  decided_at: Ts | null;
+  /** null: a person asks for themselves. */
+  provider: AdminProvider | null;
+  user: AdminUser;
+  register_no: string | null;
+  note: string | null;
+  images: Image[];
+  /** null: an ordinary request. */
+  move: Move | null;
+}
+
+export interface Product {
+  id: Uuid;
+  name_ar: string;
+  name_en: string;
+  category: Category;
+  unit_label: string | null;
+}
+export type ProductInput = Omit<Product, 'id'>;
+export interface ProductName {
+  id: Uuid;
+  text: string;
+  category: Category;
+  uses: number;
+  givers: number;
+  first_seen: Ts;
+  last_seen: Ts;
+  state: NameState;
+  product: Product | null;
+  similar: Product[];
+}
+
+export interface Insights {
+  /** Offers that ended in the range. */
+  rows: number;
+  products: {
+    product: Product | null;
+    category: Category;
+    offers: number;
+    handovers: number;
+    quantity: number;
+    handed: number;
+    average_price: Money | null;
+    average_discount: number | null;
+  }[];
+  unmet_searches: { words: string; governorate: string | null; asked: number; unmet: number }[];
+  by_day: { day: string; offers: number; free_offers: number; quantity: number; handed: number }[];
+  by_area: {
+    governorate: string;
+    area: { name_ar: string; name_en: string };
+    offers: number;
+    quantity: number;
+    handed: number;
+  }[];
+  by_hour: { hour: number; offers: number; handovers: number }[];
 }
 export interface AdminReport {
   id: Uuid;
@@ -138,6 +249,7 @@ export interface AdminReport {
 export interface Person {
   user_id: Uuid | null;
   name: string;
+  alias: string | null;
   phone: string | null;
 }
 export interface CustodyEvent {
@@ -192,6 +304,7 @@ export interface Overview {
   reports_open: number;
   listings_frozen: number;
   jobs_dead: number;
+  verifications_pending: number;
   worker_last_seen: Ts | null;
   by_governorate: { code: string; active: number; completed_7d: number }[];
 }

@@ -1,3 +1,4 @@
+import { emptyAddress } from './address';
 import {
   checkForm,
   discountOf,
@@ -17,7 +18,7 @@ const plate = (over: Partial<OfferForm> = {}): OfferForm => ({
   title: 'مجدّرة',
   category: 'cooked',
   cookedAgo: '2',
-  address: 'قدام الصيدلية',
+  address: { ...emptyAddress, landmark: 'قدام الصيدلية' },
   end: '2026-12-30T14:00:00Z',
   ...over,
 });
@@ -46,8 +47,11 @@ describe('what an offer needs', () => {
     );
   });
   it('asks a home, and not a shop, when the food was cooked and where it waits', () => {
-    expect(wrong(plate({ cookedAgo: null, address: '' }), true).sort()).toEqual(['address', 'cookedAt']);
-    expect(wrong(sale({ category: 'cooked', address: '' }), false)).toEqual([]);
+    expect(wrong(plate({ cookedAgo: null, address: emptyAddress }), true).sort()).toEqual([
+      'address',
+      'cookedAt',
+    ]);
+    expect(wrong(sale({ category: 'cooked', address: emptyAddress }), false)).toEqual([]);
   });
   it('wants a real reduction: ten percent or more', () => {
     expect(wrong(sale({ price: '72' }), false)).toEqual([]);
@@ -131,5 +135,26 @@ describe('help with the answers', () => {
     expect(parseDraft('{"title": 5}', NOW)).toBeNull();
     expect(parseDraft('{broken', NOW)).toBeNull();
     expect(parseDraft(null, NOW)).toBeNull();
+  });
+});
+
+describe('the address of a home', () => {
+  const door = { street: 'شارع بغداد', building: '12', floor: '3', landmark: 'جنب الجامع', quarter: '' };
+  it('goes in parts, without building and floor when one meets at a landmark', () => {
+    const sent = (place: OfferForm['place']) =>
+      toListing(plate({ place, address: door }), true, HERE, [], NOW).address;
+    expect(sent('door')).toEqual({ ...door, quarter: null });
+    expect(sent('landmark')).toEqual({ ...door, quarter: null, building: null, floor: null });
+  });
+  it('is never sent for a shop', () => {
+    expect(toListing(sale({ address: door }), false, HERE, [], NOW)).not.toHaveProperty('address');
+  });
+  it('holds no phone number', () => {
+    const address = { ...emptyAddress, landmark: 'اتصل ٠٩٣٣١٢٣٤٥٦' };
+    expect(checkForm(plate({ address }), true, HERE, NOW).address).toEqual({ key: 'invalid.addressNumber' });
+  });
+  it('is kept from a draft that had it in one line', () => {
+    const saved = JSON.stringify({ title: 'مجدّرة', address: 'قدام الصيدلية' });
+    expect(parseDraft(saved, NOW)?.address).toEqual({ ...emptyAddress, landmark: 'قدام الصيدلية' });
   });
 });

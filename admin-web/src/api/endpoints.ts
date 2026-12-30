@@ -1,15 +1,21 @@
-import { request, type Query } from './client';
+import { download, request, type Query } from './client';
 import type {
   AdminProvider,
   AdminReport,
   AdminUser,
   AdminUserDetail,
   AuditRow,
+  Check,
   CustodyEvent,
+  ExportGroup,
+  Insights,
   Job,
   Overview,
   OwnerCard,
   Page,
+  Product,
+  ProductInput,
+  ProductName,
   ReportStatus,
   SearchHit,
   Trace,
@@ -43,6 +49,24 @@ export const api = {
   user: (id: Uuid) => get<AdminUserDetail>(`/admin/users/${id}`),
   suspend: (type: 'users' | 'providers', id: Uuid, on: boolean, reason: string) =>
     post<unknown>(`/admin/${type}/${id}/suspend`, { on, reason }),
+  checks: (query: Query) => get<Page<Check>>('/admin/verifications', query),
+  decide: (id: Uuid, approve: boolean, reason?: string) =>
+    post<Check>(`/admin/verifications/${id}/decide`, { approve, reason }),
+  unverify: (type: 'users' | 'providers', id: Uuid, reason: string) =>
+    post<unknown>(`/admin/${type}/${id}/unverify`, { reason }),
+  products: (query: Query) => get<Product[]>('/products', query),
+  allProducts: (query: Query) => get<Page<Product>>('/admin/products', query),
+  addProduct: (product: ProductInput, from_name_id?: Uuid) =>
+    post<Product>('/admin/products', { ...product, from_name_id }),
+  changeProduct: (id: Uuid, body: Partial<ProductInput> & { active?: boolean }) =>
+    request<Product>('PATCH', `/admin/products/${id}`, { body }),
+  names: (query: Query) => get<Page<ProductName>>('/admin/product-names', query),
+  linkName: (id: Uuid, product_id: Uuid) =>
+    post<ProductName>(`/admin/product-names/${id}/link`, { product_id }),
+  ignoreName: (id: Uuid) => post<ProductName>(`/admin/product-names/${id}/ignore`),
+  insights: (query: Query) => get<Insights>('/admin/insights', query),
+  exportMarket: (query: { from: string; to: string; group: ExportGroup }) =>
+    download('/admin/insights/export', query),
   jobs: (state: 'dead' | 'due') => get<Job[]>('/admin/jobs', { state }),
   retryJob: (id: number) => post<undefined>(`/admin/jobs/${id}/retry`),
   audit: (query: Query) => get<Page<AuditRow>>('/admin/audit', query),

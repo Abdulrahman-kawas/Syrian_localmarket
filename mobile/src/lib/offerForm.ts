@@ -5,12 +5,15 @@ import type {
   ListingInput,
   OfferType,
   Point,
+  Product,
   ProviderKind,
   Uuid,
 } from '@/api/types';
 import type { StringKey } from '@/i18n';
 import { damascusDay } from '@/i18n/format';
+import { addressForm, emptyAddress, toAddress, type AddressForm } from './address';
 import { toTs } from './clock';
+import { addressProblem } from './shopForm';
 import { amount, calendarDay } from './validate';
 
 export type CookedAgo = '0' | '2' | '6' | '12';
@@ -18,6 +21,8 @@ export interface OfferForm {
   /** null: from my home. */
   providerId: Uuid | null;
   type: OfferType;
+  /** A fixed product whose name was taken as it is. */
+  productId: Uuid | null;
   title: string;
   category: Category | null;
   portions: number;
@@ -37,7 +42,7 @@ export interface OfferForm {
   start: string | null;
   end: string | null;
   place: 'landmark' | 'door';
-  address: string;
+  address: AddressForm;
   hold: '30' | '60' | '120' | '180';
   autoAccept: boolean;
   description: string;
@@ -47,6 +52,7 @@ export interface OfferForm {
 export const emptyForm: OfferForm = {
   providerId: null,
   type: 'free',
+  productId: null,
   title: '',
   category: null,
   portions: 1,
@@ -65,12 +71,20 @@ export const emptyForm: OfferForm = {
   start: null,
   end: null,
   place: 'landmark',
-  address: '',
+  address: emptyAddress,
   hold: '60',
   autoAccept: false,
   description: '',
   storage: '',
 };
+
+/** Taking a ready name also answers what it is and how it is sold. */
+export const takeProduct = (product: Product, language: 'ar' | 'en'): Partial<OfferForm> => ({
+  productId: product.id,
+  title: language === 'ar' ? product.name_ar : product.name_en,
+  category: product.category,
+  ...(product.unit_label ? { unit: product.unit_label } : {}),
+});
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -121,6 +135,10 @@ export function discountOf(form: OfferForm): number | null {
   return Math.floor((1 - reduced / usual) * 100);
 }
 
+/** Who meets at a landmark does not give away the building and the floor. */
+const handoverAddress = ({ place, address }: OfferForm): AddressForm =>
+  place === 'door' ? address : { ...address, building: '', floor: '' };
+
 export function checkForm(form: OfferForm, home: boolean, at: Point | null, now: Date): Problems {
   const problems: Problems = {};
   if (form.title.trim().length < 2) problems.title = { key: 'invalid.title' };
@@ -150,7 +168,8 @@ export function checkForm(form: OfferForm, home: boolean, at: Point | null, now:
   }
   if (home) {
     if (!at) problems.location = { key: 'invalid.location' };
-    if (form.address.trim().length < 3) problems.address = { key: 'invalid.address' };
+    const address = addressProblem(handoverAddress(form), true);
+    if (address) problems.address = { key: address };
   }
   return problems;
 }
@@ -168,6 +187,7 @@ export function toListing(
   const money = (value: string) => (amount(value) ?? 0).toFixed(2);
   return {
     provider_id: form.providerId ?? undefined,
+    product_id: form.productId ?? undefined,
     offer_type: form.type,
     title: form.title.trim(),
     category: form.category ?? 'other_food',
@@ -194,7 +214,7 @@ export function toListing(
       ? {
           lat: Math.round(at.lat * 1e6) / 1e6,
           lng: Math.round(at.lng * 1e6) / 1e6,
-          address_note: form.address.trim(),
+          address: toAddress(handoverAddress(form)),
           pickup_place: form.place,
           auto_accept: form.place === 'landmark' && form.autoAccept,
         }
@@ -228,6 +248,8 @@ export function parseDraft(raw: string | null, now: Date): OfferForm | null {
     for (const key of DRAFT_KEYS) {
       if (key in saved) Object.assign(form, { [key]: saved[key] });
     }
+    // Drafts from before addresses had parts hold one line.
+    if (typeof form.address !== 'object') form.address = addressForm(null, String(form.address));
     if (form.start && Date.parse(form.start) < now.getTime()) form.start = null;
     if (form.end && Date.parse(form.end) < now.getTime() + HALF_HOUR) form.end = null;
     return form;

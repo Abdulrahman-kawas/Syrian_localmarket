@@ -6,6 +6,7 @@ body {
 .market-map {
   position: absolute;
   inset: 0;
+  color: var(--note-ink);
   -webkit-tap-highlight-color: transparent;
 }
 .market-map .maplibregl-canvas:focus-visible {
@@ -22,4 +23,23 @@ body {
 }
 .market-map .maplibregl-ctrl-attrib a {
   color: inherit;
+}
+/* The engine's own picture is black in both themes. */
+.market-map .maplibregl-ctrl-attrib-button {
+  background: none;
+  color: var(--note-ink);
+}
+.market-map .maplibregl-ctrl-attrib-button::before {
+  content: 'i';
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  border: 1.5px solid;
+  border-radius: 50%;
+  font:
+    700 11px/1 var(--note-font),
+    sans-serif;
 }

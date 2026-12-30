@@ -57,6 +57,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      // A product added a minute ago has to be found, and nothing about people stays on this computer.
+      cache: 'no-store',
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
@@ -99,18 +101,24 @@ function refresh(): Promise<boolean> {
   return refreshing;
 }
 
-export async function request<T>(
-  method: string,
-  path: string,
-  options: { query?: Query; body?: unknown } = {},
-): Promise<T> {
+type Options = { query?: Query; body?: unknown };
+async function answer(method: string, path: string, options: Options): Promise<Response> {
   const url = path + toQuery(options.query);
   if (!access && hasSession()) await refresh();
   let response = await send(method, url, options.body);
   if (response.status === 401 && hasSession() && (await refresh())) {
     response = await send(method, url, options.body);
   }
-  return read<T>(response);
+  return response;
+}
+
+export const request = async <T>(method: string, path: string, options: Options = {}): Promise<T> =>
+  read<T>(await answer(method, path, options));
+
+/** A file from the API, as text. */
+export async function download(path: string, query: Query): Promise<string> {
+  const response = await answer('GET', path, { query });
+  return response.ok ? response.text() : read<never>(response);
 }
 
 /** Signing in is the only call that never carries a token. */

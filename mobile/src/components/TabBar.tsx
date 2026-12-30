@@ -14,14 +14,16 @@ interface TabBarProps {
   tabs: readonly Tab[];
   current: string;
   onPress: (name: string) => void;
+  rail?: boolean;
 }
 
-export function TabBar({ tabs, current, onPress }: TabBarProps) {
+export function TabBar({ tabs, current, onPress, rail = false }: TabBarProps) {
   const { t, number } = useI18n();
   return (
     <parts.TabBar
       current={current}
       onPress={onPress}
+      rail={rail}
       tabs={tabs.map(({ name, label, full = label, icon, badge }) => ({
         name,
         icon,

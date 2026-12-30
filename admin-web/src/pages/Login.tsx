@@ -3,6 +3,7 @@ import { signIn } from '../api/client';
 import { api } from '../api/endpoints';
 import { useI18n } from '../i18n';
 import { LanguageSwitch } from '../ui/Shell';
+import { Wordmark } from '../ui/Wordmark';
 
 export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const { t, error, language } = useI18n();
@@ -15,7 +16,13 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <main className="login">
       <div className="head">
-        <h1>{config ? (language === 'ar' ? config.app.name_ar : config.app.name_en) : t('login.title')}</h1>
+        <h1>
+          {config ? (
+            <Wordmark name={language === 'ar' ? config.app.name_ar : config.app.name_en} />
+          ) : (
+            t('login.title')
+          )}
+        </h1>
         <span className="end">
           <LanguageSwitch />
         </span>

@@ -31,7 +31,7 @@ export default function ShowScreen() {
 
   if (!kit || over) {
     return (
-      <Screen title={t('show.title')}>
+      <Screen flush title={t('show.title')}>
         <Loading error={query.error} onRetry={() => void query.refetch()} />
       </Screen>
     );

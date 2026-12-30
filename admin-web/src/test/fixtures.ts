@@ -1,9 +1,26 @@
-import type { AdminProvider, Card, CustodyEvent, Overview, Person, Taker, Trace } from '../api/types';
+import type {
+  AdminProvider,
+  AdminUser,
+  Check,
+  Product,
+  ProductName,
+  Card,
+  CustodyEvent,
+  Overview,
+  Person,
+  Taker,
+  Trace,
+} from '../api/types';
 
-export const LAYLA: Person = { user_id: 'u-layla', name: 'ليلى حداد', phone: '+963900000001' };
-export const SAMIA: Person = { user_id: 'u-samia', name: 'سامية خوري', phone: '+963900000002' };
-export const RAMI: Person = { user_id: 'u-rami', name: 'رامي ديب', phone: '+963900000007' };
-export const YOUSSEF: Person = { user_id: 'u-youssef', name: 'يوسف ديب', phone: '+963900000004' };
+export const LAYLA: Person = { user_id: 'u-layla', name: 'ليلى حداد', alias: null, phone: '+963900000001' };
+export const SAMIA: Person = { user_id: 'u-samia', name: 'سامية خوري', alias: null, phone: '+963900000002' };
+export const RAMI: Person = { user_id: 'u-rami', name: 'رامي ديب', alias: null, phone: '+963900000007' };
+export const YOUSSEF: Person = {
+  user_id: 'u-youssef',
+  name: 'يوسف ديب',
+  alias: null,
+  phone: '+963900000004',
+};
 
 const HOME = { id: 'p-home', name: null, kind: 'individual' };
 export const BAKERY = { id: 'p-bakery', name: 'فرن القلعة', kind: 'bakery' };
@@ -115,8 +132,74 @@ export const provider = (over: Partial<AdminProvider> = {}): AdminProvider => ({
   phone: '+963212223333',
   handovers_count: 41,
   member_since: '2026-11-01T08:00:00Z',
+  trust: { verified: false },
+  verify_by: null,
+  verify_pending: false,
   status: 'active',
   owner_id: 'u-owner',
+  ...over,
+});
+
+export const user = (over: Partial<AdminUser> = {}): AdminUser => ({
+  id: 'u-layla',
+  first_name: 'ليلى',
+  last_name: 'حداد',
+  alias: 'أم محمد',
+  verified: false,
+  phone: '+963900000001',
+  phone_verified: true,
+  email: null,
+  governorate: 'SY-DI',
+  role: 'user',
+  suspended: false,
+  created_at: '2026-11-01T08:00:00Z',
+  ...over,
+});
+
+export const check = (over: Partial<Check> = {}): Check => ({
+  id: 'v-1',
+  provider_id: BAKERY.id,
+  state: 'pending',
+  reason: null,
+  submitted_at: '2026-12-29T08:00:00Z',
+  decided_at: null,
+  provider: provider(),
+  user: user(),
+  register_no: '12345',
+  note: null,
+  images: [
+    {
+      id: 'i-1',
+      w240: '/a240.webp',
+      w640: '/a640.webp',
+      w1280: '/a1280.webp',
+      width: 900,
+      height: 600,
+      color: '#aaa',
+    },
+  ],
+  move: null,
+  ...over,
+});
+
+export const product = (id: string, name_ar: string, name_en: string): Product => ({
+  id,
+  name_ar,
+  name_en,
+  category: 'bread',
+  unit_label: null,
+});
+export const typedName = (id: string, text: string, over: Partial<ProductName> = {}): ProductName => ({
+  id,
+  text,
+  category: 'bread',
+  uses: 10,
+  givers: 4,
+  first_seen: '2026-12-01T08:00:00Z',
+  last_seen: '2026-12-30T08:00:00Z',
+  state: 'new',
+  product: null,
+  similar: [],
   ...over,
 });
 
@@ -132,6 +215,7 @@ export const OVERVIEW: Overview = {
   reports_open: 4,
   listings_frozen: 1,
   jobs_dead: 0,
+  verifications_pending: 0,
   worker_last_seen: '2026-12-30T11:59:00Z',
   by_governorate: [{ code: 'SY-DI', active: 17, completed_7d: 50 }],
 };

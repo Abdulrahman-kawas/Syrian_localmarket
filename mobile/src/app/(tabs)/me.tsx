@@ -69,13 +69,13 @@ export default function MeScreen() {
         <View style={styles.block}>
           <Txt>{t('me.signedOut')}</Txt>
           <Button label={t('auth.login')} onPress={() => router.push('/auth/sign-in')} />
-          <Button kind="secondary" label={t('auth.signup')} onPress={() => router.push('/auth/sign-up')} />
         </View>
       )}
       <SectionTitle text={t('settings.title')} />
       <Settings />
       <Line icon="pin" label={t('me.governorate')} note={gov.name[language]} to="/place" />
       {me ? <Line icon="shield" label={t('me.blocks')} to="/blocks" /> : null}
+      <Line icon="lock" label={t('stored.title')} to="/stored" />
       {DEV_TOOLS ? <Line icon="tiles" label={t('gallery.type')} to="/gallery" /> : null}
       <View style={styles.block}>
         {me ? <Button kind="secondary" label={t('me.signOut')} onPress={() => setLeaving(true)} /> : null}
