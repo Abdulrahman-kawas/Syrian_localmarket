@@ -987,3 +987,61 @@ Asked for by the owner: any shop may offer any food as long as people can safely
 55. Raw meat or fish without `cut_on`, past its days, at room temperature or with a broken cold chain is refused by every route that creates, edits, resumes, continues or publishes from a shelf item.
 56. A home can share raw meat for free on the day it was cut, and in no other way.
 57. The units in `sold_at` add up to the units handed over, over the demo data.
+
+## 18. Getting in with an e-mail address, and what a visitor sees (added 30 Dec 2026)
+
+Asked for by the owner: anybody may look around; whoever really wants to know the offers or take one signs in, **only with an e-mail address**: one press when Google holds it, or typed by hand. Where this section and section 5 or 6 differ, this one wins. It is built **next, before section 15**.
+
+### 18.1 Two ways in, one account
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/auth/google` | - | `{credential: string /* Google ID token */, first_name?, last_name?, locale}` | 200 `Tokens` |
+| POST `/auth/email/start` | - | `{email, locale}` | 202 `{expires_in: 600, resend_after: 60, dev_code: string\|null}`, the same answer whether or not the address is known |
+| POST `/auth/email/verify` | - | `{email, code, first_name?, last_name?, locale}` | 200 `Tokens` |
+
+- The first time makes the account, afterwards it opens the same one: the account is found by the **address in lower case**, whichever way in was used. There is no password and no separate sign-up.
+- A new address without names gets 409 `NAME_NEEDED` `{first_name: string|null, last_name: string|null}` (what Google knows, else null). Nothing is created and the code or credential is not used up; the client asks for the names and sends the same request again with them.
+- **Google:** the signature is checked against Google's published keys (kept for as long as their `Cache-Control` says), `aud` must be one of `GOOGLE_CLIENT_IDS`, `iss` is `accounts.google.com` or `https://accounts.google.com`, and `exp` and `email_verified: true` are required. Anything else: 401 `GOOGLE_REFUSED`. Google's keys not reachable: 503 `GOOGLE_UNREACHABLE`, and the client points at the e-mail field. `users.google_sub` (unique, null) is stored the first time; when a `sub` is known it decides, so that a changed address keeps its account.
+- **Code:** as in section 5: 6 digits, 10 minutes, 5 tries, resend after 60 s, 5 a day per address. An account that never proved its address and has never signed in is replaced by whoever proves it.
+- `Config` gains `sign_in: { google_client_id: string|null, email: bool, password: bool }`. A client shows only what is on. Google may be slow or closed in Syria, so its script is loaded after the page and the e-mail field never waits for it.
+- **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to; a business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`.
+- **Password:** `PASSWORD_SIGN_IN=admins|all`, `admins` by default and `all` in `docker-compose.yml` for the example accounts. With `admins`, `/auth/signup` and `/auth/password/*` give 501 `FEATURE_OFF` `{feature: "password"}` and `/auth/login` works for administrators alone. `DELETE /users/me` takes `{password}` or, for an account without one, `{code}` from `/auth/email/start`.
+- Example accounts get addresses `layla@example.com`, `samia@example.com` and so on. In development the code is in `dev_code`, so they can be tried without any mail service.
+
+### 18.2 What a visitor sees
+
+`GET /listings`, `/listings/{id}`, `/map`, `/providers/{id}` now need a signed-in person: 401 `UNAUTHORIZED` without one. A visitor has these instead:
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| GET `/public/offers` | - | `governorate?, category?, offer_type?, limit?=12` (max 24) | `{items: Teaser[], total: int, capped: bool}`, closing soonest first |
+| GET `/public/offers/{id}` | - | | `Teaser`, for a link somebody sent; 404 when it is no longer live |
+| GET `/public/map` | - | | `{items: [{governorate, offers: int, free: int}], total: int}`, all 14 governorates |
+
+```ts
+Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|null, governorate: string,
+         area: Area, discount_percent: int|null, pickup_end: Ts }
+```
+
+- A teaser holds **no price, no name of a giver, no distance, no point and no quantity**. That is what signing in is for, and it keeps the market's data from being copied by a program that never signed in.
+- `area` is the town or quarter for a business, and the governorate alone for a home.
+- `Cache-Control: public, max-age=60, stale-while-revalidate=300`, no cookies, so that a CDN answers nearly all visitors. The server keeps the counts of `/public/map` for 60 s.
+- `total` counts at most 1,000 and then says `capped: true`.
+- Offers of a business past its verification date and medicines are never in a teaser.
+
+### 18.3 The clients
+
+- **Website** (`website/offers.html`): visitors get the map of the 14 governorates with the number of offers, and teasers. Any press on a price, a place or "take" opens the sign-in, and afterwards the person stands in front of the same offer. Signed in: list, street map, the offer, taking it, own pickups with the number and the QR. Giving, chat and the rest are in the app.
+- **App:** the same two ways in. "Look around" shows the teasers. The names are asked once.
+- **Admin web:** keeps its password.
+- After signing in, everybody returns to what they wanted to do.
+
+### 18.4 Acceptance, added to the list
+
+58. A new address by code and the same address by Google open one account; a second `sub` with the same address does not take it over once a `sub` is stored.
+59. A credential with a wrong `aud`, `iss`, signature, or `exp`, or with `email_verified: false`, is refused; so is an unsigned one and one signed with `HS256` and Google's public key.
+60. No visitor's answer holds a price, a giver's name, a point, a distance or a quantity. Checked over every route.
+61. Without a token `/listings`, `/listings/{id}`, `/map` and `/providers/{id}` give 401.
+62. A code is not used up by `NAME_NEEDED`, and is used up by success.
+63. The website works at 320 to 2560 px, in both languages, with the keyboard alone, and without Google.
