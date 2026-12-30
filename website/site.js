@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelect
 const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-let lang = keep('lang') === 'en' ? 'en' : 'ar', gov = clamp(Number(keep('gov')) || 0, 0, 13);
+let lang = keep('lang') === 'en' ? 'en' : 'ar';
 const t = (k, o = {}) => TEXT[lang][k].replace(/\{(\w+)\}/g, (_, x) => o[x]);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const num = (n) => n.toLocaleString('en-US'), money = (n) => t('money', { n: num(n) });
@@ -14,6 +14,7 @@ const clock = (h) => { const m = Math.round(h * 60 / 15) * 15, H = Math.floor(m 
 const files = {}, need = (src) => files[src] ??= load(src).then(() => { files[src].ok = true; });
 const load = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 const linear = (hex) => [1, 3, 5].map((i) => .25 + .7 * (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+const ground = () => linear(isNight() ? '#1E6B56' : '#CFEBD8');  // the wall throws its colour back on the food
 function stage(canvas, file, view) {
   let scene, yaw = 0, want = 0, asked = false, seen = false, spin = 0;
   const box = canvas.parentElement;
@@ -40,7 +41,7 @@ const slide = (ms, set) => { let id = 0, now = 0; return (to) => { cancelAnimati
 
 // --- the food at the top and its last days
 const VIEW = {  // how each food is looked at; the last one is the sheep
-  sweets: [() => Things.tray(0), .74, [1.42, 1.18], [0, .1, 0], 0], cans: [() => Things.cans(), .4, [.86, .62], [0, .26, 0], 0], wrap: [() => Things.wrap(), .6, [1.0, .72], [0, .2, 0], 0], bread: [() => Things.bread(0), .82, [1.3, 1.1], [0, .06, 0], 0],
+  sweets: [() => Things.tray(0), .7, [1.56, 1.36], [0, .28, 0], 0], cans: [() => Things.cans(), .36, [1.02, .78], [0, .42, 0], 0], wrap: [() => Things.wrap(), .55, [1.18, .9], [0, .36, 0], 0], bread: [() => Things.bread(0), .76, [1.6, 1.4], [0, .32, 0], 0],
   sheep: [null, .2, [1.62, .9], [.44, .52, 0], -.32] };
 const SHEEP = 'models/animals.js', mixed = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), { size, chain, move } = M3;
 let food = 0, day = 0, shown = 'sweets', away = 0, hop = 0, low = 0, playing = 0, touched = false;
@@ -49,7 +50,7 @@ const trayView = () => {
   const v = VIEW[shown], w = VIEW.sheep, k = away, items = [], put = (list, m) => { for (const it of list) items.push({ ...it, at: chain(m, it.at) }); };
   if (k < 1) { const s = Math.max(.001, 1 - k * 1.25), up = Math.sin(hop * Math.PI) * .16; if (s > .001) put(v[0](), chain(move(k * 1.1, up + k * .1, 0), size(s))); }
   if (k > 0 && files[SHEEP]?.ok) put(Things.sheep(low * (.9 + .1 * Math.cos(low * 40)), k), size(Math.min(1, .55 + k * .45)));
-  return { items, pitch: v[1] + (w[1] - v[1]) * k, fit: mixed(v[2], w[2], k), look: mixed(v[3], w[3], k), bounce: linear(GOVS[gov][3]), reach: 1.7 + .5 * k };
+  return { items, pitch: v[1] + (w[1] - v[1]) * k, fit: mixed(v[2], w[2], k), look: mixed(v[3], w[3], k), bounce: ground(), reach: 1.7 + .5 * k };
 };
 trayView.yaw = 0;
 const tray = stage($('#tray'), 'models/tray.js', trayView);
@@ -58,6 +59,8 @@ const priceOf = ([, , how, price]) => how === 'free' || how === 'animals' ? t('f
 const say = (group, how, n) => TEXT[lang][group][how].replace('{n}', n);
 const cut = (now, old) => Math.round((1 - now / old) * 100);
 let hops = 0;
+const wall = Glass($('#wall'), { arch: () => $('.tray'), quiet: () => [$('.hero .words'), $('.deal'), $('.clock')] }), sunTo = slide(1100, (x) => wall?.evening(x));
+Glass($('#wall2'), { always: 'deep', quiet: () => [$('#hand .words'), $('.desk')] }); Glass($('#wall3'), { always: 'deep' });
 function evening() {
   const f = FOODS[food], [, , how, price] = at(), n = f.stops.length;
   $('#fname').textContent = f[lang]; $('#now').textContent = at()[lang === 'ar' ? 0 : 1];
@@ -65,7 +68,7 @@ function evening() {
   $('#old').textContent = price < f.old ? money(f.old) : ''; $('#old').hidden = price >= f.old || how === 'animals';
   $('#stage').textContent = how === 'animals' || how === 'free' ? '' : say('how', how, cut(price, f.old)); $('#then').textContent = say('then', how);
   range.max = n - 1; range.value = day; range.setAttribute('aria-valuetext', `${$('#now').textContent}: ${$('#price').textContent}`);
-  range.style.setProperty('--k', day / (n - 1)); root.style.setProperty('--night', `${Math.round(how === 'animals' ? 0 : day / (n - 1) * 34)}%`);
+  range.style.setProperty('--k', day / (n - 1)); sunTo(how === 'animals' ? 0 : how === 'free' ? 1 : day / (n - 1));
   $('#marks').replaceChildren(...f.stops.map((x, i) => { const li = el('li', i === day ? 'on' : ''); li.dataset.i = i; li.style.setProperty('--at', i / (n - 1)); li.append(el('b', '', x[lang === 'ar' ? 0 : 1]), el('span', '', x[2] === 'animals' ? say('how', 'animals') : priceOf(x))); return li; }));
   $$('#foods button').forEach((b, i) => b.setAttribute('aria-pressed', i === food)); $('#still').src = `img/food_${last() ? 'sheep' : f.img}.webp`;
 }
@@ -112,7 +115,7 @@ $('#down').onchange = () => maker();
 // --- the collector's round
 const STOPS = [[60, 212, 'bread'], [140, 92, 'bread'], [236, 176, 'tomatoes'], [318, 70, 'cans'], [392, 196, 'mujaddara'], [468, 88, 'bread'], [552, 214, 'sheep']], S = 'http://www.w3.org/2000/svg';
 let trip = 0, nib = 0;
-const flockView = () => ({ items: Things.sheep(nib * (.9 + .1 * Math.cos(nib * 40)), clamp(trip * 1.15 - .05)), pitch: .2, fit: [1.62, .98], look: [.44, .46, 0], bounce: linear(GOVS[gov][5]), reach: 2.2 });
+const flockView = () => ({ items: Things.sheep(nib * (.9 + .1 * Math.cos(nib * 40)), clamp(trip * 1.15 - .05)), pitch: .2, fit: [1.62, .98], look: [.44, .46, 0], bounce: ground(), reach: 2.2 });
 flockView.yaw = -.32;
 const flock = stage($('#sheep'), SHEEP, flockView), nibble = slide(2600, (x) => { nib = x; flock.ask(); });
 const svg = (tag, set, ...kids) => { const e = document.createElementNS(S, tag); for (const k in set) e.setAttribute(k, set[k]); e.append(...kids); return e; };
@@ -146,7 +149,7 @@ $('#near').onclick = () => { sort = 2; offers(); }; $('#cheap').onclick = () => 
 
 // --- the handover
 const NUMS = ['1349', '2348', '3404', '4959', '5975', '6875', '7625', '8541', '9560']; let state = '', torn = 0;
-const breadView = () => ({ items: Things.bread(torn), pitch: .8, fit: [1.62, 1.12], look: [0, .06, 0], bounce: linear(GOVS[gov][5]) });
+const breadView = () => ({ items: Things.bread(torn), pitch: .8, fit: [1.62, 1.12], look: [0, .06, 0], bounce: ground() });
 const bread = stage($('#bread'), 'models/bread.js', breadView), tearTo = slide(1100, (x) => { torn = x; bread.ask(); });
 function hand() {
   const done = state === 'done'; $('#hand').dataset.state = state;
@@ -159,7 +162,7 @@ $('#again').onclick = () => { state = ''; tearTo(0); hand(); };
 // --- factories
 let batch = 0, lid = 0, lidGoal = 0;
 const TINT = [[1, 1, 1], [1, 1, 1], [.78, .72, .7], [1, 1, 1], [.62, .66, .55]];
-const boxView = () => batch === 3 ? { items: Things.sack(), pitch: .32, fit: [.85, .82], look: [0, .4, 0], reach: 1.3, bounce: linear(GOVS[gov][3]) } : { items: Things.carton(lid, TINT[batch]), pitch: .52, fit: [1.4, 1.12], look: [0, .36, 0], bounce: linear(GOVS[gov][3]) };
+const boxView = () => batch === 3 ? { items: Things.sack(), pitch: .32, fit: [.85, .82], look: [0, .4, 0], reach: 1.3, bounce: ground() } : { items: Things.carton(lid, TINT[batch]), pitch: .52, fit: [1.4, 1.12], look: [0, .36, 0], bounce: ground() };
 boxView.yaw = .55;
 const goods = stage($('#goods'), 'models/factory.js', boxView), lidTo = slide(800, (x) => { lid = x; goods.ask(); });
 function factory() {
@@ -169,27 +172,21 @@ function factory() {
 }
 
 // --- governorates and languages
-function paint() {
-  const [slug, ar, en, a, night, b] = GOVS[gov]; root.style.setProperty('--a', a); root.style.setProperty('--n', night); root.style.setProperty('--b', b); root.style.setProperty('--motif', `url(img/motif_${slug}.png)`);
-  $('meta[name=theme-color]').content = a; $('#place').value = gov;
-  $$('#govs button').forEach((x, i) => x.setAttribute('aria-pressed', i === gov)); tray.ask(); bread.ask(); goods.ask(); flock.ask();
-}
-const choose = (i) => spread(() => { gov = i; keep('gov', i); paint(); });
 function speak() {
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.title = t('title');
   $$('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); }); $$('[data-label]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.label)));
   $('#lang').lang = lang === 'ar' ? 'en' : 'ar';
   $('#foods').replaceChildren(...FOODS.map((f, i) => { const b = el('button', '', f[lang]); b.type = 'button'; b.onclick = () => { hands(); serve(i); }; return b; }));
   $('#aniList').replaceChildren(...TEXT[lang].ani.map((x) => el('li', '', x)));
-  $('#place').replaceChildren(...GOVS.map((g, i) => { const o = el('option', '', g[lang === 'ar' ? 1 : 2]); o.value = i; return o; }));
-  $('#govs').replaceChildren(...GOVS.map((g, i) => { const b = el('button', 'lit lean'); b.type = 'button'; b.style.cssText = `--a:${g[3]};--b:${g[5]};--motif:url(img/motif_${g[0]}.png)`; b.append(el('b', '', g[lang === 'ar' ? 1 : 2]), el('span', '', g[lang === 'ar' ? 6 : 7])); b.onclick = () => choose(i); return b; }));
+  $('#govs').replaceChildren(...GOVS.map((g, i) => { const b = el('a', 'lit lean'); b.href = 'offers.html'; b.style.cssText = `--i:${i};--g:${g[3]};--gl:${g[4]};--motif:url(img/motif_${g[0]}.png)`; b.append(el('b', '', g[lang === 'ar' ? 1 : 2]), el('span', '', g[lang === 'ar' ? 6 : 7])); b.onclick = () => { keep('gov', i); keep('offers.all', 'no'); }; return b; }));
   $('#shoplist').replaceChildren(...TEXT[lang].keep.map((s) => { const li = el('li'); li.append(el('h3', '', s.h), el('p', '', s.p)); return li; }));
   $('#trust').textContent = t('deals', { d: 48, p: 31 });
-  paint(); evening(); maker(); drawMap(); offers(); hand(); factory();
+  showMode(); evening(); maker(); drawMap(); offers(); hand(); factory();
 }
 $('#lang').onclick = () => { const y = scrollY, at = $$('main > section').find((s) => s.getBoundingClientRect().bottom > 80), top = at?.getBoundingClientRect().top; lang = lang === 'ar' ? 'en' : 'ar'; keep('lang', lang); speak(); if (y > 4 && at) scrollBy({ top: at.getBoundingClientRect().top - top, behavior: 'instant' }); };
-$('#place').onchange = (e) => choose(Number(e.target.value));
 if (APP) { $('#open').href = APP; $('#open').hidden = false; }
 speak(); lidTo(1); play();
+new IntersectionObserver(([e]) => $('#govs').classList.toggle('seen', e.isIntersecting)).observe($('#govs'));
+addEventListener('theme', () => { for (const x of [tray, bread, goods, flock]) x.ask(); });
 addEventListener('load', () => setTimeout(() => need(SHEEP).catch(() => {}), 1500));
 }

@@ -1,16 +1,16 @@
-// The street map: our own drawing over open data, in the colours of the chosen governorate, light and dark.
+// The street map: our own drawing over open data, in the green of the site, light and dark.
 // The engine (vendor/) is loaded only when a street map is opened.
 import { SHAPES, SHEET } from './syria.js';
 import { CODES } from './words.js';
 
 const EDGE = [35.614, 32.312, 42.377, 37.319];  // west, south, east, north of SHEET
 const back = ([x, y]) => [EDGE[0] + x / SHEET[0] * (EDGE[2] - EDGE[0]), EDGE[3] - y / SHEET[1] * (EDGE[3] - EDGE[1])];
-const COUNTRY = { type: 'FeatureCollection', features: CODES.map((code, i) => ({ type: 'Feature', properties: { deep: GOVS[i][3], light: GOVS[i][4] }, geometry: { type: 'MultiPolygon', coordinates: SHAPES[code][0].split('Z').filter(Boolean).map((r) => { const ring = r.slice(1).split('L').map((p) => back(p.trim().split(/[ ,]+/).map(Number))); return [[...ring, ring[0]]]; }) } })) };
+const COUNTRY = { type: 'FeatureCollection', features: CODES.map((code) => ({ type: 'Feature', properties: { code }, geometry: { type: 'MultiPolygon', coordinates: SHAPES[code][0].split('Z').filter(Boolean).map((r) => { const ring = r.slice(1).split('L').map((p) => back(p.trim().split(/[ ,]+/).map(Number))); return [[...ring, ring[0]]]; }) } })) };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const mix = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 
-export const colours = (gov, dark) => {
-  const [, , , deep, light, pair] = GOVS[gov];
+export const colours = (dark) => {
+  const deep = '#0B5A47', light = '#9BE3B6', pair = '#A5E6BD';
   return dark
     ? { land: '#141C1D', town: '#192324', building: '#263234', green: '#1B3026', water: '#173441', road: '#36454A', main: mix('#3E5055', light, .25), edge: '#0E1516', border: '#5B6B6B', label: '#E8EEEC', soft: '#A6B4B1', deep: light, on: '#14201F', free: pair, onFree: '#14201F', line: '#141C1D', idle: '#6D7C7C' }
     : { land: '#F3F1EA', town: '#ECE9E0', building: '#DDD8CC', green: '#D3E4C6', water: '#B4D8E4', road: '#FFFFFF', main: mix('#FFFFFF', pair, .45), edge: '#D2CCBE', border: '#96907F', label: '#1C2827', soft: '#56625F', deep, on: '#FFFFFF', free: pair, onFree: '#14201F', line: '#FFFFFF', idle: '#7C8886' };
@@ -29,8 +29,8 @@ function drawing(tiles, c, lang, dark) {
     sources: { country: { type: 'geojson', data: COUNTRY }, ...(tiles ? { base: { type: 'vector', url: tiles } } : {}) },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': c.land } },
-      { id: 'country', type: 'fill', source: 'country', paint: { 'fill-color': ['get', dark ? 'light' : 'deep'], 'fill-opacity': tiles ? ['interpolate', ['linear'], ['zoom'], 6, .16, 10, 0] : .14 } },
-      { id: 'country-line', type: 'line', source: 'country', paint: { 'line-color': ['get', dark ? 'light' : 'deep'], 'line-opacity': .55, 'line-width': 1.4 } },
+      { id: 'country', type: 'fill', source: 'country', paint: { 'fill-color': c.deep, 'fill-opacity': tiles ? ['interpolate', ['linear'], ['zoom'], 6, .16, 10, 0] : .14 } },
+      { id: 'country-line', type: 'line', source: 'country', paint: { 'line-color': c.deep, 'line-opacity': .55, 'line-width': 1.4 } },
       ...(tiles ? [
         { id: 'town', type: 'fill', ...from('landuse'), filter: kind('residential', 'suburb', 'neighbourhood', 'commercial', 'industrial'), paint: { 'fill-color': c.town } },
         { id: 'green', type: 'fill', ...from('landcover'), filter: kind('wood', 'grass', 'farmland'), paint: { 'fill-color': c.green, 'fill-opacity': .6 } },
@@ -78,9 +78,9 @@ const load = () => engine ??= (async () => {
 })().catch((e) => { engine = null; throw e; });
 
 const empty = { type: 'FeatureCollection', features: [] };
-/** look: {gov, dark, lang}. on: {move(box, zoom), pick(properties), street(name), slow()}. */
+/** look: {dark, lang}. on: {move(box, zoom), pick(properties), street(name), slow()}. */
 export async function streetMap(box, { tiles, note, look, center, zoom = 12.5, on = {} }) {
-  const { Map, AttributionControl } = await load(); let c = colours(look.gov, look.dark), points = empty, dead = false;
+  const { Map, AttributionControl } = await load(); let c = colours(look.dark), points = empty, dead = false;
   const map = new Map({ container: box, style: drawing(tiles, c, look.lang, look.dark), center: [center.lng, center.lat], zoom, minZoom: 5, maxZoom: 19, maxPitch: 65, attributionControl: false, fadeDuration: 120, cooperativeGestures: false });
   map.addControl(new AttributionControl({ compact: true, customAttribution: tiles ? undefined : note }), look.lang === 'ar' ? 'bottom-left' : 'bottom-right');
   const images = () => map.setMissingStyleImageResolver((id) => { if (id.includes('|')) map.addImage(id, pin(id, c), { pixelRatio: 2 }); });
@@ -103,7 +103,7 @@ export async function streetMap(box, { tiles, note, look, center, zoom = 12.5, o
   return {
     map, go,
     pins(list) { points = { type: 'FeatureCollection', features: list.map(({ lat, lng, ...properties }) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: [lng, lat] } })) }; map.getSource('ours')?.setData(points); },
-    look(next) { look = next; c = colours(look.gov, look.dark); map.setStyle(drawing(dead ? null : tiles, c, look.lang, look.dark), { diff: false }); },
+    look(next) { look = next; c = colours(look.dark); map.setStyle(drawing(dead ? null : tiles, c, look.lang, look.dark), { diff: false }); },
     colourStreet(name) { if (map.getLayer('chosen-street')) map.setFilter('chosen-street', ['==', ['get', 'name'], name ?? ' ']); },
     tilt() { map.easeTo(map.getPitch() > 10 || Math.abs(map.getBearing()) > 1 ? { pitch: 0, bearing: 0 } : { pitch: 58, bearing: -18, zoom: Math.max(map.getZoom(), 16.6) }); },
     // The names of the streets under a point, from the tiles themselves: nearest first, none further than 60 m.

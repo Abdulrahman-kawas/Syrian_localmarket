@@ -8,11 +8,13 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 25
 const rings = Object.fromEntries(CODES.map((c) => [c, SHAPES[c][0].split('Z').filter(Boolean).map((r) => r.slice(1).split('L').map((p) => at(...p.trim().split(/[ ,]+/).map(Number))))]));
 const inside = ([x, z], ring) => { let hit = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > z !== d > z && x < (c - a) * (z - b) / (d - b) + a) hit = !hit; } return hit; };
 const BLOCK = .1;
+// Inlaid like the wood of Damascus: greens, pearl and brass, no two neighbours alike. In the order of GOVS.
+const MOSAIC = ['#D9AE4C', '#0F6B52', '#1E8A68', '#E9F2E8', '#8FD3A8', '#2C9C9A', '#BFE6C8', '#E6CF8E', '#C4E6CE', '#47A878', '#DDB863', '#A9DDB5', '#F0E2B8', '#2C9C9A'];
 
 export function syria(box, { onPick, name }) {
   const canvas = box.querySelector('canvas'), labels = box.querySelector('.names');
   let chosen = null, over = null, counts = {}, scene = null, shot = null, asked = false, seen = false, last = 0, mouse = null, yaw = 0, pitch = .98, turn = 0, drag = null, near = 0, lamp = 0;
-  const parts = CODES.map((code, i) => { const [, x, y] = SHAPES[code], b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('span'), document.createElement('b')); b.addEventListener('click', () => press(code)); b.addEventListener('pointerenter', () => { over = code; ask(); }); b.addEventListener('focus', () => { over = code; ask(); }); b.addEventListener('blur', () => { over = null; ask(); }); labels.append(b); return { code, i, at: at(x, y), b, high: .2, want: .2, lift: 0, v: 0, born: 0, w: 0, h: 0, tint: rgb(GOVS[i][3]) }; });
+  const parts = CODES.map((code, i) => { const [, x, y] = SHAPES[code], b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('span'), document.createElement('b')); b.addEventListener('click', () => press(code)); b.addEventListener('pointerenter', () => { over = code; ask(); }); b.addEventListener('focus', () => { over = code; ask(); }); b.addEventListener('blur', () => { over = null; ask(); }); labels.append(b); return { code, i, at: at(x, y), b, high: .2, want: .2, lift: 0, v: 0, born: 0, w: 0, h: 0, tint: rgb(MOSAIC[i]), inlay: rgb(MOSAIC[i]).reduce((a, b) => a + b) > 1.75 ? [.02, .22, .16] : [1, 1, 1] }; });
 
   function wave(code) { const [x, z] = parts[CODES.indexOf(code)].at; for (const p of parts) setTimeout(() => { p.v += .85 * Math.exp(-Math.hypot(p.at[0] - x, p.at[1] - z) * .8); ask(); }, Math.hypot(p.at[0] - x, p.at[1] - z) * 260); }
   function press(code) { if (!calm.matches) wave(code); onPick(code === chosen ? null : code); }
@@ -30,7 +32,7 @@ export function syria(box, { onPick, name }) {
     yaw = go(yaw, turn + (mouse ? (mouse[0] - .5) * -.3 : 0), 6); const room = canvas.clientHeight / canvas.clientWidth, top = Math.min(.24, 62 / canvas.clientHeight), steep = Math.min(1.24, .92 + Math.max(0, room - .62) * .7); pitch = go(pitch, steep + (mouse ? (mouse[1] - .5) * .16 : 0), 6); near = go(near, chosen ? 1 : 0, 4); lamp = go(lamp, mouse ? .5 : 0, 7);
     const focus = parts.find((p) => p.code === (chosen ?? ''))?.at ?? focus0; focus0 = focus; const look = [-.2 + focus[0] * .22 * near, .05, .16 + focus[1] * .22 * near];
     const spot = mouse && shot ? shot.ground(...mouse, .15) : spot0; spot0 = spot;
-    shot = scene.draw({ items: parts.map((p) => ({ mesh: p.code, kind: 6, tint: p.tint, art: `img/motif_${GOVS[p.i][0]}.png`, at: M3.chain(M3.move(0, Math.max(-.02, p.lift) - (1 - p.born) * .25, 0), M3.size(1, p.high / BLOCK * p.born + .001, 1)) })),
+    shot = scene.draw({ items: parts.map((p) => ({ mesh: p.code, kind: 6, tint: p.tint, inlay: p.inlay, ink: p.inlay[0] < .5 ? .16 : .06, art: `img/motif_${GOVS[p.i][0]}.png`, at: M3.chain(M3.move(0, Math.max(-.02, p.lift) - (1 - p.born) * .25, 0), M3.size(1, p.high / BLOCK * p.born + .001, 1)) })),
       yaw, pitch, look, fit: [1.86 * (1 - .12 * near), 1.4 * (1 - .12 * near) / (1 - top)], shift: [0, -top], reach: 2.1, bounce: [.8, .82, .8], lamp: [...(spot ?? [0, 0]), lamp] });
     // The names step aside for each other, and stay inside.
     const { clientWidth: w, clientHeight: h } = canvas, put = parts.map((p) => { const [x, y] = shot.at(p.at[0], p.high * p.born + p.lift, p.at[1]); return { x: x * w, y: y * h, w: p.w / 2 + 2, h: p.h / 2 + 1 }; });
@@ -64,7 +66,7 @@ export function syria(box, { onPick, name }) {
   // The same map without WebGL.
   function flat() {
     if (box.querySelector('svg')) return; const S = 'http://www.w3.org/2000/svg', svg = document.createElementNS(S, 'svg'); svg.setAttribute('viewBox', `0 0 ${SHEET.join(' ')}`);
-    for (const p of [...parts].reverse()) { const e = document.createElementNS(S, 'path'); e.setAttribute('d', SHAPES[p.code][0]); e.setAttribute('fill', GOVS[p.i][3]); e.addEventListener('click', () => press(p.code)); svg.append(e); p.path = e; const [, x, y] = SHAPES[p.code]; Object.assign(p.b.style, { left: `${x / SHEET[0] * 100}%`, top: `${y / SHEET[1] * 100}%`, transform: 'translate(-50%,-50%)' }); }
+    for (const p of [...parts].reverse()) { const e = document.createElementNS(S, 'path'); e.setAttribute('d', SHAPES[p.code][0]); e.setAttribute('fill', MOSAIC[p.i]); e.addEventListener('click', () => press(p.code)); svg.append(e); p.path = e; const [, x, y] = SHAPES[p.code]; Object.assign(p.b.style, { left: `${x / SHEET[0] * 100}%`, top: `${y / SHEET[1] * 100}%`, transform: 'translate(-50%,-50%)' }); }
     box.classList.add('flat'); box.prepend(svg);
   }
   return {

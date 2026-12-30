@@ -1045,9 +1045,10 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 - `/auth/email/verify` takes the refused `credential` along: when it is genuine, its address is the one the code just proved, the account has no `sub` yet and no other account has this one, the `sub` is stored, and the next time one press is enough. In every other case it is ignored, and the code alone decides.
 - **Code:** 6 digits, 10 minutes, resend after 60 s. 5 codes a day and 5 wrong tries for an address **from one network**, and 15 codes a day and 15 wrong tries for one code from all networks together, so that nobody can shut a person out by using up their codes. Answers as in section 5: 429 `RATE_LIMITED`, 422 `WRONG_CODE`, 410 `CODE_EXPIRED`.
 - `Config` gains `sign_in: { google_client_id: string|null, email: bool, password: bool }`. A client shows only what is on. Google may be slow or closed in Syria, so its script is loaded after the page and the e-mail field never waits for it.
-- **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to: `PATCH /users/me` takes `phone: string|null`, stored as not proven (`phone_verified: false`); 409 `PHONE_TAKEN` when it is the proven number of somebody else. A business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`.
+- **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to: `PATCH /users/me` takes `phone: string|null`, stored as not proven (`phone_verified: false`); 409 `PHONE_TAKEN` when it is the proven number of somebody else. A business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`, exactly one, and finds only the account that **proved** it: anybody can type somebody else's number. `POST /claims/{id}/share-phone` without a number of one's own gives `VALIDATION_ERROR` `{field: "phone"}`.
 - **Password:** `PASSWORD_SIGN_IN=admins|all`, `admins` by default and `all` in `docker-compose.yml` for the example accounts. With `admins`, `/auth/signup`, `/auth/resend`, `/auth/verify` and `/auth/password/*` give 501 `FEATURE_OFF` `{feature: "password"}`, and `/auth/login` works for administrators alone; anybody else gets 401 `INVALID_CREDENTIALS`, the same as for a wrong password, so that nobody learns who is one. Accounts that have only a phone number cannot get in then. `DELETE /users/me` takes `{password}` or, for an account without one, `{code}` from `/auth/email/start`.
-- Example accounts get addresses `layla@example.com`, `samia@example.com` and so on. In development the code is in `dev_code`, so they can be tried without any mail service.
+- Example accounts get addresses `layla@example.com`, `samia@example.com` and so on. In development the code is in `dev_code`, so they can be tried without any mail service. It is null for the address of an administrator, also there: on a trial server everybody knows that address. Administrators use their password.
+- The first administrator is made with `python -m app.make_admin ADDRESS`, which prints a new password.
 
 ### 18.2 What a visitor sees
 
@@ -1067,7 +1068,7 @@ Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|nul
 - A teaser holds **no price, no name of a giver, no distance, no point and no quantity**. That is what signing in is for, and it keeps the market's data from being copied by a program that never signed in.
 - The title is the giver's own words. Runs of 5 or more digits are cut out of it, as in 14.4, so that it carries no phone number; a short price that somebody types into a title stays.
 - `area` is the town or quarter for a business, and the governorate alone for a home.
-- `Cache-Control: public, max-age=60, stale-while-revalidate=300`, no cookies, so that a CDN answers nearly all visitors. The server keeps the counts of `/public/map` for 60 s.
+- `Cache-Control: public, max-age=60, stale-while-revalidate=300`, no cookies, so that a CDN answers nearly all visitors. The server keeps its answers for 60 s as well.
 - `total` counts at most 1,000 and then says `capped: true`.
 - Offers of a business past its verification date (14.3: not while a request is pending) and medicines are never in a teaser.
 
@@ -1115,14 +1116,16 @@ Address { quarter: string|null /* حي, 60 */, street: string|null /* 80 */, bui
 | GET `/shops/on-street` | - | `street`, `lat, lng` | `{items: ShopPin[]}`: the shops of that street within 1.5 km, in the order one walks past them |
 
 ```ts
-ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boolean, address: Address|null, live_offers: int }
+ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boolean, address: Address|null, live_offers: int|null }
 ```
 
+   `live_offers` is `null` for visitors without an account: which shop has something today is shown after signing in, as with offers (18.4).
+
 3. The streets under the pin are offered as buttons. The person presses one or types another; the rest of the address is typed.
-4. If a shop of a like name stands within 40 m, the page asks "is this yours?" before making a second one, and leads to its verification (14.3) instead.
+4. If a shop of a like name stands within 40 m, the page asks "is this yours?" before making a second one, and leads there instead: somebody of that shop's team to its verification (14.3), anybody else to the shop's page, which says that whoever opened it can add them under Staff and that a false shop can be reported. There is no route for taking over a shop.
 
 - **A shop stands on the map from the moment it is made, also without an offer today**: small and grey without one, in colour with one. Not verified: "لسا ما توثّق" beside the name, exactly as in 14.3. A home is never a `ShopPin`.
-- Moving the pin of a verified shop by more than 100 m opens a verification request; until it is answered the old point stays public.
+- Moving the pin of a verified shop by more than 100 m opens a verification request; until it is answered the old point stays public and the mark stays (this replaces the 200 m in 14.3). Such a row of `GET /admin/verifications` carries `move: {from: {lat, lng}, to: {lat, lng}, distance_m: int, address: Address|null} | null`, `null` for an ordinary request; `/decide` works as before: approving takes the new point and address, refusing keeps the old ones. `verify_pending` is true meanwhile for the shop's own people.
 - `GET /shops*` hold no phone number, no owner and no figures, and are limited to 60 requests a minute per network, so that the list of shops cannot simply be copied.
 
 ### 19.3 Where street names come from

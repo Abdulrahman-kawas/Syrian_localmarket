@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>فرصة: اعرضه قبل ما تكبّه</title>
 <meta name="description" content="أي أكل قرّب يخلص: بيعه أرخص أو وزّعه، من اليوم يلي بدك لليوم يلي بدك. ويلي ما بينفع للناس بيروح للحيوانات.">
-<meta name="theme-color" content="#1F4E96">
+<meta name="theme-color" content="#EAF5ED">
+<script>try { const m = localStorage.getItem('theme'); if (m) document.documentElement.dataset.theme = m; } catch {}</script>
 <link rel="preload" href="fonts/lalezar-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,13 +21,13 @@
     <a href="#handover" data-t="navHand">التسليم</a>
     <a href="#factories" data-t="navFactory">المعامل</a>
   </nav>
-  <select id="place" data-label="here" aria-label="المحافظة"></select>
+  <button id="mode" type="button"></button>
   <button id="lang" type="button" data-t="other" lang="en">English</button>
   <a id="open" class="btn small" hidden data-t="open">فتح التطبيق</a>
 </header>
 <main id="main">
   <section class="hero">
-    <div class="motif" aria-hidden="true"></div>
+    <div class="motif" aria-hidden="true"></div><canvas id="wall" class="glass" aria-hidden="true"></canvas>
     <div class="words">
       <h1 data-t="h1">اعرضه قبل ما تكبّه</h1>
       <p class="lead" data-t="lead"></p>
@@ -107,6 +108,7 @@
   </section>
 
   <section id="handover" class="second">
+    <div class="motif" aria-hidden="true"></div><canvas id="wall2" class="glass" aria-hidden="true"></canvas>
     <div class="wrap" id="hand">
       <div class="words">
         <h2 data-t="handH"></h2>
@@ -159,11 +161,12 @@
     </div>
   </section>
 </main>
-<footer><b class="brand" data-t="name">فرصة</b><p data-t="foot"></p></footer>
+<footer><div class="motif" aria-hidden="true"></div><canvas id="wall3" class="glass" aria-hidden="true"></canvas><b class="brand" data-t="name">فرصة</b><p data-t="foot"></p></footer>
 <script src="strings.js"></script>
 <script src="scene.js"></script>
 <script src="things.js"></script>
 <script src="react.js"></script>
+<script src="glass.js"></script>
 <script src="site.js"></script>
 </body>
 </html>

@@ -33,4 +33,15 @@
     const [a, b] = spot, far = Math.hypot(Math.max(a, innerWidth - a), Math.max(b, innerHeight - b)); root.classList.add('spread');
     const t = document.startViewTransition(change); t.ready.then(() => root.animate({ clipPath: [`circle(0 at ${a}px ${b}px)`, `circle(${far}px at ${a}px ${b}px)`] }, { duration: 620, easing: 'cubic-bezier(.3,.7,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {}); t.finished.finally(() => root.classList.remove('spread'));
   };
+
+  // Day and night: two looks of the same page. Without a choice the device decides.
+  const dark = matchMedia('(prefers-color-scheme: dark)'), SUN = '<circle cx="12" cy="12" r="4.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', MOON = '<path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2z"/>';
+  window.isNight = () => root.dataset.theme ? root.dataset.theme === 'dark' : dark.matches;
+  window.showMode = () => {
+    const night = isNight(), b = document.getElementById('mode'), ar = root.lang === 'ar'; document.querySelector('meta[name=theme-color]').content = night ? '#07352B' : '#EAF5ED'; if (!b) return;
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${night ? SUN : MOON}</svg>`; b.setAttribute('aria-label', night ? (ar ? 'وضع نهاري' : 'Day look') : (ar ? 'وضع ليلي' : 'Night look')); b.title = b.getAttribute('aria-label');
+  };
+  document.getElementById('mode')?.addEventListener('click', () => spread(() => { const to = isNight() ? 'light' : 'dark'; root.dataset.theme = to; try { localStorage.setItem('theme', to); } catch { /* only for this visit */ } showMode(); dispatchEvent(new Event('theme')); }));
+  dark.addEventListener('change', () => { showMode(); dispatchEvent(new Event('theme')); });
+  const top = document.querySelector('.top'), low = () => top?.classList.toggle('on', scrollY > 24); addEventListener('scroll', low, { passive: true }); low();
 }

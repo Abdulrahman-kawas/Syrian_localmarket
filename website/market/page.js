@@ -6,7 +6,7 @@ import { syria } from './syria3d.js';
 
 const $ = (s, at = document) => at.querySelector(s), $$ = (s, at = document) => [...at.querySelectorAll(s)], root = document.documentElement;
 const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
-const night = matchMedia('(prefers-color-scheme: dark)'), dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : night.matches;
+const dark = () => isNight();  // react.js
 let lang = keep('lang') === 'en' ? 'en' : 'ar', gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0));
 const S = { all: keep('offers.all') !== 'no', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, items: [], next: null, total: 0, cats: [], config: null, street: null };
 
@@ -31,18 +31,18 @@ export const wrong = (e) => { const d = e.details ?? {}; return t(e.code === 'GO
 const area = (a) => a?.[`name_${lang}`] ?? a?.name_ar ?? '';
 const face = (o) => o.image?.url ?? o.images?.[0]?.url ?? `img/food_${STILL[o.category] ?? 'carton'}.webp`;
 const drawn = (o) => !(o.image?.url ?? o.images?.[0]?.url);
-export const coloured = (e, i) => { const [slug, , , a, n, b] = GOVS[i]; for (const [k, v] of [['--a', a], ['--n', n], ['--b', b], ['--motif', `url(${new URL(`img/motif_${slug}.png`, document.baseURI)})`]]) e.style.setProperty(k, v); return e; };
+export const coloured = (e, i) => { const [slug, , , deep, light] = GOVS[i]; for (const [k, v] of [['--g', deep], ['--gl', light], ['--motif', `url(${new URL(`img/motif_${slug}.png`, document.baseURI)})`]]) e.style.setProperty(k, v); return e; };
 
 // ---------- the frame: language, colours, header
 function frame() {
-  root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr'; coloured(root, gov); $('meta[name=theme-color]').content = GOVS[gov][3]; document.title = `${t('title')} · ${t('name')}`;
+  root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr'; coloured(root, gov); showMode(); document.title = `${t('title')} · ${t('name')}`;
   for (const e of $$('[data-t]')) e.textContent = t(e.dataset.t); for (const e of $$('[data-label]')) e.setAttribute('aria-label', t(e.dataset.label)); for (const e of $$('[data-hint]')) { e.placeholder = t(e.dataset.hint); e.setAttribute('aria-label', t(e.dataset.hint)); }
   $('#lang').lang = t('otherLang'); $('#demo').hidden = !demo; $('#h1').textContent = S.all ? t('h1') : `${GOVS[gov][lang === 'ar' ? 1 : 2]}: ${t('h1')}`;
   $('#place').replaceChildren(h('option', { value: '' }, t('all')), ...GOVS.map((g, i) => h('option', { value: i }, g[lang === 'ar' ? 1 : 2]))); $('#place').value = S.all ? '' : gov;
   $('#cat').replaceChildren(h('option', { value: '' }, t('cats')), ...S.cats.map((c) => h('option', { value: c.slug }, c[`name_${lang}`]))); $('#cat').value = S.cat;
   $('#sort').replaceChildren(...['ending_soon', ...(S.me ? ['nearest'] : []), 'discount', 'newest'].map((k) => h('option', { value: k }, t(k)))); $('#sort').value = S.sort;
   for (const b of $$('[data-type]')) b.setAttribute('aria-pressed', b.dataset.type === S.type);
-  const u = user(); $('#who').textContent = u ? u.first_name : t('enter'); $('#mineLink').hidden = !u; $('#q').hidden = $('#sort').hidden = !u;
+  const u = user(); const who = $('#who'); who.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><span></span>'; who.lastChild.textContent = u ? u.first_name : t('enter'); who.classList.toggle('in', !!u); who.setAttribute('aria-label', who.lastChild.textContent); $('#mineLink').hidden = !u; $('#q').hidden = $('#sort').hidden = !u;
   $('#wide').hidden = !S.street && S.all; $('#toStreets').hidden = !!S.street; $('#zoom').hidden = !S.street; country.set({ chosen: S.all ? null : CODES[gov] }); cards();
 }
 const pick = (i) => spread(() => {  // i: a governorate, or null for the whole country
@@ -70,7 +70,7 @@ async function load(more = false) {
 }
 function card(o, i) {
   const at = CODES.indexOf(o.governorate), u = user(), away = u && far(o.distance_m), giver = o.provider && (o.provider.name ?? t('house'));
-  const e = h('a.card.lit.lean', { href: `#offer=${o.id}`, 'data-id': o.id }, h('span.pic', null, h('img', { src: face(o), alt: '', width: 320, height: 320, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async', className: drawn(o) ? 'drawn' : 'photo' }), o.offer_type === 'free' ? h('b.tag.free', null, t('free')) : o.discount_percent ? h('b.tag', { dir: 'ltr' }, `-${o.discount_percent}%`) : null),
+  const e = h(`a.card.lit.lean${o.offer_type === 'free' ? '.gift' : ''}`, { href: `#offer=${o.id}`, 'data-id': o.id }, h('span.pic', null, h('img', { src: face(o), alt: '', width: 320, height: 320, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async', className: drawn(o) ? 'drawn' : 'photo' }), o.offer_type === 'free' ? h('b.tag.free', null, t('free')) : o.discount_percent ? h('b.tag', { dir: 'ltr' }, `-${o.discount_percent}%`) : null),
     h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [area(o.area), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join('، '))),
       u ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.original_price && o.price ? h('s', null, money(o.original_price)) : null) : h('span.ask', null, t('see')), h('span.till', null, t('till', { t: when(o.pickup_end) }))));
   return h('li', { style: `--i:${i % 20}` }, at < 0 ? e : coloured(e, at));
@@ -252,7 +252,7 @@ $('#filters').addEventListener('submit', (e) => { e.preventDefault(); S.q = $('#
 $('#cat').addEventListener('change', (e) => { S.cat = e.target.value; again(); }); $('#sort').addEventListener('change', (e) => { S.sort = e.target.value; load(); });
 let typed = 0; $('#q').addEventListener('input', (e) => { clearTimeout(typed); typed = setTimeout(() => { S.q = e.target.value.trim(); load(); refresh(); }, 350); });
 $('#everywhere').addEventListener('click', () => { S.type = S.cat = S.q = ''; $('#q').value = ''; S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(null); }); $('#more').addEventListener('click', () => load(true));
-night.addEventListener('change', () => S.street?.look(sight())); onSession(() => frame());
+addEventListener('theme', () => S.street?.look(sight())); Glass($('#wall')); onSession(() => frame());
 // The picture of the pressed card grows into the offer.
 document.addEventListener('click', (e) => { const c = e.target.closest('a.card'); if (!c || e.metaKey || e.ctrlKey || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return; e.preventDefault(); const img = $('img', c); img.style.viewTransitionName = 'food'; const t0 = document.startViewTransition(async () => { img.style.viewTransitionName = ''; history.pushState(null, '', c.getAttribute('href')); await offer(c.dataset.id); }); t0.finished.catch(() => {}); });
 

@@ -53,7 +53,7 @@ void main(){
     float petal=abs(cos(a*8.))*.05+.02; e=max(e,1.-smoothstep(w,w*2.2,abs(d-.06-petal)));
     base*=1.-.6*e; rough=mix(rough,.6,e*.7); }
   if(kind>2.5&&kind<3.5){ float q=110., f=1.-smoothstep(.3,1.1,fwidth(P.y)*q); base*=.96+.13*f*sin((P.x+P.z*.6)*q)*sin(P.y*q); }
-  if(kind>5.5&&art>0.&&n.y>.8) base=mix(base,vec3(1.),texture(motif,Q.xz*5.).a*art);
+  if(kind>5.5&&art>0.&&n.y>.8) base=mix(base,inlay,texture(motif,Q.xz*5.).a*art);
   if(kind>4.5&&kind<5.5&&Q.y>-.03){ float d=length(Q.xz), a=atan(Q.z,Q.x), w=fwidth(d)*.8+.0012, q=6.2831853/fold, e=0., f=0.;
     for(int i=0;i<2;i++){ float t=mod(a+float(i)*q*.5,q)-q*.5, x=d*cos(t), y=abs(d*sin(t)); e=max(e,1.-smoothstep(w,w*2.,abs(x*.55+y-.30-.13*float(i))-.004)); }
     float g=6.2831853/(fold*6.), t=abs(mod(a,g)/g-.5)*2.; f=smoothstep(w*9.,-w*9.,t+abs(d-.875)/.036-1.); e=max(e,1.-smoothstep(w,w*2.,abs(abs(d-.875)-.052)-.003));
@@ -107,7 +107,7 @@ window.Scene = function (canvas, keep = false) {
     im.onload = () => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, a.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); a.ready = true; canvas.dispatchEvent(new Event('picture')); };
     im.src = src; return a;
   })();
-  // items: [{mesh, at: matrix, kind?, tint?, inlay?, fold?, art?}]. lamp: [x, z, strength], a light over the ground. The camera circles `look`; `fit` works out its distance.
+  // items: [{mesh, at: matrix, kind?, tint?, inlay?, fold?, art?, ink?}]. lamp: [x, z, strength], a light over the ground. The camera circles `look`; `fit` works out its distance.
   return {
     draw({ items, yaw = 0, pitch = .8, distance = 5, look = [0, 0, 0], floor = 0, reach = 1.7, bounce = [.8, .75, .7], zoom = 2.6, shift = [0, 0], fit, lamp = [0, 0, 0] }) {
       const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -116,7 +116,7 @@ window.Scene = function (canvas, keep = false) {
       const L = lightView(reach), eye = [look[0] - Math.sin(yaw) * Math.cos(pitch) * distance, look[1] + Math.sin(pitch) * distance, look[2] + Math.cos(yaw) * Math.cos(pitch) * distance];
       const P = lens(zoom, w / h); P[8] = -shift[0]; P[9] = -shift[1];
       const V = chain(P, move(0, 0, -distance), turnX(pitch), turnY(yaw), move(-look[0], -look[1], -look[2]));
-      const each = (u, all) => { for (const it of all) { const m = mesh(it.mesh); gl.uniformMatrix4fv(u.model, false, it.at); if (u.kind) { gl.uniform1f(u.kind, it.kind ?? 1); gl.uniform3fv(u.tint, it.tint ?? [1, 1, 1]); if (it.inlay) { gl.uniform3fv(u.inlay, it.inlay); gl.uniform1f(u.fold, it.fold ?? 8); } if (it.art) { const a = picture(it.art); gl.uniform1f(u.art, a.ready ? .1 : 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, a.tex); } } gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); } };
+      const each = (u, all) => { for (const it of all) { const m = mesh(it.mesh); gl.uniformMatrix4fv(u.model, false, it.at); if (u.kind) { gl.uniform1f(u.kind, it.kind ?? 1); gl.uniform3fv(u.tint, it.tint ?? [1, 1, 1]); if (it.inlay) { gl.uniform3fv(u.inlay, it.inlay); gl.uniform1f(u.fold, it.fold ?? 8); } if (it.art) { const a = picture(it.art); gl.uniform1f(u.art, a.ready ? it.ink ?? .1 : 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, a.tex); } } gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); } };
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, N, N); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(dark.p); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
       gl.uniformMatrix4fv(dark.u.light, false, L); each(dark.u, items); gl.disable(gl.POLYGON_OFFSET_FILL);

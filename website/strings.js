@@ -25,7 +25,7 @@ window.TEXT = {
       { k: 'الكرتونة مضروبة', h: 'للناس، والمخالفة مكتوبة', p: 'العلب من جوا سليمة ومسكّرة. الكرتونة ما بتنأكل.' },
       { k: 'خلصت صلاحيتها', h: 'علف، مو للأكل البشري', p: 'بتروح لمزرعة بقسم لحاله، وما فيها ترجع تنعرض كأكل أبداً.' },
       { k: 'فيها عفن أو تلوّث', h: 'ممنوعة بالتطبيق', p: 'لا للناس ولا للحيوانات. التطبيق ما بيقبل العرض.' } ],
-    govH: 'كل محافظة بلونها', govP: 'اللون والنقشة من شي بيشبه المكان. ضغطة عليها بتلوّن الموقع كله.', here: 'المحافظة',
+    govH: 'كل محافظة بنقشتها', govP: 'النقشة واللون من شي بيشبه المكان. اضغط على محافظتك وشوف عروضها.',
     foot: 'أكل بس، بين الناس والمحلات والمعامل بسوريا. الدفع كاش وقت الاستلام.', still: 'المتصفح ما بيدعم العرض الحي، فهي صورة ثابتة.',
   },
   en: {
@@ -53,7 +53,7 @@ window.TEXT = {
       { k: 'Damaged carton', h: 'To people, with the fault stated', p: 'The tins inside are sound and sealed. Nobody eats the carton.' },
       { k: 'Past its date', h: 'Feed, not for people', p: 'It goes to a farm through a section of its own and can never be offered as food again.' },
       { k: 'Mould or contamination', h: 'Refused by the app', p: 'Not for people and not for animals. The app does not accept the offer.' } ],
-    govH: 'Every governorate has its colour', govP: 'Colour and pattern come from something that belongs to the place. Tap one to colour the whole site.', here: 'Governorate',
+    govH: 'Every governorate has its pattern', govP: 'Pattern and colour come from something that belongs to the place. Press yours and see its offers.',
     foot: 'Only food, between people, shops and factories in Syria. Cash on collection.', still: 'This browser cannot show the live model, so this is a still picture.',
   },
 };
