@@ -811,3 +811,75 @@ The owner may sell what the market shows. What is prepared for that holds **no p
 34. A typed title becomes a `ProductName`, an admin turns it into a product, the form suggests it, and past listings carry it.
 35. The export of a group with 4 givers shows only `other`; the database columns of both fact tables hold no id of a person, provider or listing.
 36. The load test of item 15 still passes with trust on every card.
+
+## 15. Nothing thrown away: falling prices, factory lots, feed, fixed products (added 30 Dec 2026)
+
+Asked for by the owner: instead of throwing food away at the end of its time, a shop lets the price fall, sells it, and gives away what is left. Factories get a place of their own. Built after section 14. Where this section and an earlier one differ, this one wins.
+
+### 15.1 The price falls by itself
+
+- `ListingInput` (sale) gains `price_steps?: [{at: Ts, price: Money}]` (max 4, times rising inside the pickup window, prices falling) and `then_free_at?: Ts` (after the last step, at least 30 min before `pickup_end`).
+- **The price of a claim is fixed when it is made** and is worked out from the steps and the server's clock, never from the stored column, so nobody pays an old price because a job ran late. The worker updates `price` and `discount_percent` for the feed within 60 s of each step.
+- `then_free_at`: the worker ends the sale listing and opens a **new free listing** with what is left, one portion per person, `continued_from: Uuid`. Units already held stay with the sale. `Trace` shows both as one story.
+- Only the owner sees the coming steps (`OwnerCard.price_steps`, `then_free_at`). Everybody else sees the price now, and `Card.price_was: Money|null` when it fell in the last 24 h. Showing the next step would teach people to wait.
+- Editing steps with live claims is allowed: it cannot touch what is already claimed.
+
+### 15.2 At cost
+
+`ListingInput.price_kind?: "sale"|"cost"` (default `sale`); `Card.price_kind`. "Cost" is what the giver says it cost them or less. `max_per_person` is then required, 1 to 5. **Nobody is asked to prove that they are in need**, and no screen says that an offer is "for the poor".
+
+### 15.3 Why it is on offer, and what is refused
+
+`ListingInput.reason?: "near_expiry"|"surplus"|"day_old"|"out_of_spec"|"order_cancelled"`; `Card.reason`. With `out_of_spec`, `defects: string[]` (1 to 5) and `contains` are required, and the listing says in words what is wrong.
+
+| Defect | People | Animals |
+|---|---|---|
+| `shape`, `size`, `colour`, `broken_pieces`, `underweight`, `outer_pack`, `print_error` | yes | yes |
+| `past_use_by`, `opened_pack` | **no** | yes |
+| `mould`, `contamination`, `foreign_body`, `failed_lab_test`, `broken_cold_chain`, `unknown_ingredients` | **no** | **no** |
+
+- A refused combination gives 422 `UNSAFE_FOR_PEOPLE` or `UNSAFE_FOR_ALL`; the app then says what to do: offer it as feed, or do not hand it over at all.
+- The table lives in one file (`app/reference`), with a test for every cell. It is a careful start, **not an expert's judgement: a food-safety specialist must confirm it before launch.** Changing a cell from no to yes needs that person's name in the commit.
+
+### 15.4 Feed for animals
+
+- `ListingInput.purpose?: "people"|"animals"` (default `people`), businesses only. Listings with `animals` never appear in the food feed, map or search; only with `purpose=animals`, on a screen of their own. Every card, page, claim and receipt says "مو للأكل البشري / Not for people".
+- `feed_kind`: `bread, grain, produce, dairy, bakery_waste, other`. The giver confirms `no_mould`, `no_packaging`, `no_meat`; all three are required (`FEED_NOT_CONFIRMED`).
+- A listing for people can become feed (a new listing, `continued_from`). **Never the other way.**
+- `best_before` and `use_by` may be past. Everything else (claim, proof, chain, trace) works as for food.
+
+### 15.5 Whole lots from factories, warehouses and farms
+
+- `ListingInput.lot_no?: string` (40), `unit_kg?: number`, `min_per_claim?: int`, `vehicle?: "car"|"van"|"truck"`.
+- `bulk: true` (businesses only): a claim is made for an organisation: `POST /claims` gains `for_provider_id`, a **verified** business, farm or charity of which the caller is a member (`ORG_REQUIRED`, `ORG_NOT_VERIFIED`). A free lot may then go to one taker as a whole. Trace, receipt and chain name the person **and** the organisation. Without `bulk`, one portion for one person stays exactly as it is.
+- `charities_first_minutes?: 0-240` on free bulk lots: only charities can claim during that time.
+- An illness report freezes by `lot_no` too: every live listing of the same provider with that lot number, and their takers are warned.
+
+### 15.6 The shop's fixed products
+
+```ts
+ShelfItem { id, provider_id, product: Product|null, title, category, unit_label, unit_kg, original_price, image: Image|null, contains, storage_note,
+            steps: [{minutes_before_end: int, percent_off: int}], then_free_minutes: int|null, remind: {days: int[] /* 0-6 */, at: "HH:MM"}|null, active: boolean }
+```
+
+- GET, POST `/providers/{id}/shelf`; PATCH, DELETE `/shelf/{id}` (G). Any listing can be saved to the shelf.
+- POST `/shelf/{id}/publish` `{quantity, pickup_end, expiry_date?, expiry_class?, cooked_at?}` → 201 `Listing`: a daily offer in two taps.
+- `remind` sends the notice `shelf_reminder` ("شو ضل عندك اليوم؟"). **Nothing is ever published without a person confirming the amount**: a listing for food that is not there wastes somebody's trip.
+- GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every shop, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent.
+
+### 15.7 What was saved
+
+`GET /impact?governorate?` → `{handovers: int, portions_free: int, units_sold: int, kg_people: int, kg_animals: int, since: Ts}`, counted from completed handovers only, cached 10 min. `kg_*` add up only listings that gave `unit_kg`. No estimates and no invented starting values: a new installation says 0.
+
+### 15.8 Acceptance, added to the list
+
+37. With the worker stopped, a claim after a step's time still gets the lower price.
+38. At `then_free_at` the remaining units become one free listing, held units stay paid, and one trace shows both.
+39. No response to anybody but the giver's members shows a coming step.
+40. Every cell of the table in 15.3 has a test; feed never appears without `purpose=animals`, over every route that lists or counts offers.
+41. Feed cannot become food by any edit, shelf item or continuation.
+42. A bulk free lot goes to one verified charity; a person without one is refused; ordinary free meals behave as before.
+43. An illness report on one lot freezes its other listings and warns their takers.
+44. From a saved shelf item to a live offer in two taps, measured on the screen.
+45. One product shows the offers of several shops, nearest and cheapest.
+46. `/impact` equals a count made by hand over the demo data.
