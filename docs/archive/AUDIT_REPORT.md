@@ -1,7 +1,6 @@
 # AUDIT_REPORT.md — LocalMarket / Syrian Market
 
 **Date:** 2026-07-12
-**Auditor:** Claude Code
 **Scope:** Full repository health check — verify the 35 phases marked "complete" against what is actually on disk, find errors/mistakes/gaps, and lay out a step-by-step plan to finish.
 
 ---

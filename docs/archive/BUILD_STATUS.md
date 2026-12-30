@@ -1,7 +1,6 @@
 # BUILD_STATUS.md — What was built, verified, and what remains
 
 **Date:** 2026-07-12
-**Author:** Claude Code
 **Context:** The task list claimed 35 phases "complete", but the audit ([AUDIT_REPORT.md](AUDIT_REPORT.md)) found the backend was 100% empty stubs, the mobile app had no entry screens, and the timers/admin app didn't exist. This document records everything built to close those gaps, how it was verified, and the few scoped items that remain.
 
 ---

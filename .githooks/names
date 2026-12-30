@@ -1,0 +1,6 @@
+#!/bin/sh
+# Shared by the hooks. Fails when a text on standard input credits a tool instead of the owner.
+# The patterns are written in pieces, so that this file does not match itself.
+C='cl''aude'; A='anthr''opic'
+grep -niE "co-authored-by:.*($C|$A|copilot|cursor|codex|gemini|gpt)|$C-session:|generated (with|by) .*($C|copilot|cursor|codex|gemini|gpt)|(author|auditor|written by|built by|made by)[^a-z]{1,6}$C|@$A\.com|$C\.ai/(code|share)|$C\.com/$C-code|$C code" && exit 1
+exit 0
