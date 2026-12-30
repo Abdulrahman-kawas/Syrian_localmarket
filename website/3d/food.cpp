@@ -1,5 +1,5 @@
 // Every model on the website, written as surfaces P(u,v) in the way of the Saql engine (saql/, MIT).
-// Usage: food OUT_DIR   writes mesh.json and mesh.bin. `python3 build.py` runs it and packs the result.
+// Usage: food OUT_DIR GROUP   writes GROUP.json and GROUP.bin. `python3 build.py` runs it and packs the result.
 #define SAQL_RENDERER
 #include "saql/saql.hpp"
 #include <algorithm>
@@ -47,7 +47,10 @@ static Skin shade(Skin a, double k) { a.r = std::min(255., a.r * k); a.g = std::
 // --- output: planes of small differences, which gzip packs well
 static FILE *bin, *index_;
 static int count = 0;
+static double detail = 1;  // below 1: fewer points, for small screens
 template <class P, class C> void mesh(const char *name, int nu, int nv, P p, C c, bool open = false) {
+  if (nu > 8) nu = std::max(8, int(lround(nu * detail)));
+  if (nv > 8) nv = std::max(8, int(lround(nv * detail)));
   size_t n = size_t(nu + 1) * (nv + 1);
   vector<V> pos(n), nor(n);
   vector<Skin> col(n);
@@ -162,7 +165,7 @@ static void bread() {
 }
 
 // --- what shops sell
-static void shop() {
+static void labneh() {
   vector<V> bowl{{0, .02, 0}, {.3, .02, 0}, {.34, 0, 0}, {.4, .02, 0}, {.62, .13, 0}, {.8, .31, 0}, {.86, .41, 0}, {.85, .435, 0}, {.8, .41, 0}, {.72, .3, 0}, {.4, .14, 0}, {0, .1, 0}};
   turned("bowl", 72, 52, [=](double v) { return along(bowl, v); }, [](V p, double u, double v) { Skin s = mix(skin(0xB5633A, .5), skin(0x8E4526, .55), .5 + fbm(u * 14, p.y * 9, 71)); return v > .6 ? mix(s, skin(0xF4EBD8, .3), .9) : s; }, true);
   auto groove = [](double x, double z) { double r = hypot(x, z), a = atan2(z, x); return .5 + .5 * cos(r * 26 - a); };
@@ -170,12 +173,16 @@ static void shop() {
     return V{x, .37 + .05 * groove(x, z) * step(.0, .12, r) * step(.79, .6, r) + .05 * step(.5, 0, r) + .008 * fbm(x * 6, z * 6, 81), -z}; },
     [=](V p, double, double) { double r = hypot(p.x, p.z), g = groove(p.x, -p.z); Skin s = skin(0xFFFBF0, .5); s.ao = .75 + .25 * g;
       s = mix(s, skin(0xC9A52A, .08), step(.42, .2, g) * step(.66, .55, r) * step(.02, .1, r)); Cell c = cell(p.x * 17, p.z * 17, 91); return c.id > .72 && r < .55 ? mix(s, skin(0x4C6B2B, .9), step(.2, .12, c.d)) : s; });
+}
+static void tomato() {
   mesh("tomato", 80, 48, [](double u, double v) { double a = u * tau, b = v * tau / 2, l = 1 + .045 * cos(5 * a + .4) * pow(sin(b), .6), r = std::max(.42 * sin(b) * l, .0008), y = -.35 * cos(b);
     y -= .1 * exp(-pow(r / .13, 2)) * (v > .5); return V{r * cos(a), y + .35, -r * sin(a)}; },
     [](V p, double u, double v) { Skin s = mix(skin(0xD8301F, .16), skin(0xE86A2C, .2), .25 + .5 * noise(u * 8, v * 5, 95) + .7 * step(.86, 1, v)); return s; });
   mesh("calyx", 72, 10, [](double u, double v) { double a = u * tau, r = (.05 + .2 * pow(fabs(cos(a * 3)), 5)) * v + .001; return V{r * cos(a), .625 + .05 * v * (1 - v) * 4 - .05 * v + .05 * r, -r * sin(a)}; },
     [](V, double, double v) { return mix(skin(0x3E6B2A, .7), skin(0x6F9A3C, .7), v); }, true);
   turned("stem", 14, 6, [](double v) { return V{v > .95 ? .001 : .02 + .012 * v, .6 + .14 * v, 0}; }, [](V, double, double) { return skin(0x5C7A31, .8); });
+}
+static void meat() {
   // Slices of beef on a board: the outline of a rib-eye, a rim of fat, veins of fat through the red.
   auto outline = [](double a) { return 1 + .16 * cos(a) + .09 * cos(2 * a + .7) + .05 * cos(3 * a + 2); };
   auto slab = [](double v) { double q = v < .25 ? v / .25 : v < .5 ? 1 : (1 - v) / .5, e = clamp01((v - .25) / .25); return V{std::max(q, .002) * (1 + .03 * sin(e * tau / 2)), v < .25 ? 0 : v < .5 ? .5 - .5 * cos(e * tau / 2) : 1., 0}; };
@@ -186,6 +193,8 @@ static void shop() {
       return mix(m, skin(0xF6E7D4, .45), step(.86, .93, s.x + .05 * noise(u * 22, v * 3, 145))); });
   mesh("board", 120, 40, [=](double u, double v) { double a = u * tau; V s = slab(v); double k = pow(pow(fabs(cos(a)), 7) + pow(fabs(sin(a)), 7), -1 / 7.); return V{.98 * k * cos(a) * s.x, .08 * s.y, -.68 * k * sin(a) * s.x}; },
     [](V p, double, double) { double g = fbm(p.x * 1.6, p.z * 15, 151); return mix(skin(0x8A5B34, .7), skin(0xC2935F, .72), .5 + .9 * g); });
+}
+static void dish() {
   vector<V> dish{{0, .02, 0}, {.4, .02, 0}, {.46, 0, 0}, {.6, .03, 0}, {.9, .13, 0}, {.93, .15, 0}, {.9, .155, 0}, {.6, .07, 0}, {0, .05, 0}};
   turned("dish", 72, 40, [=](double v) { return along(dish, v); }, [](V p, double, double v) { double r = hypot(p.x, p.z); Skin s = skin(0xF6F2E8, .2); return v > .6 && r > .76 && r < .84 ? skin(0x2C5AA0, .2) : s; }, true);
   mesh("mujaddara", 170, 90, [](double u, double v) { double a = u * tau, r = std::max(.72 * (1 - v), .003), x = r * cos(a), z = r * sin(a); Cell c = cell(x * 24, z * 24, 101);
@@ -194,13 +203,80 @@ static void shop() {
       double o = fbm(p.x * 7, p.z * 7, 107); return mix(s, skin(0x4A230E, .35), step(.05, .3, o) * step(.42, .2, r)); });
 }
 
+// --- okra in tomato beside rice, in the same dish
+static void okra() {
+  auto side = [](double x, double z) { return step(-.09, .03, x + .06 * noise(z * 5, 3, 161)); };  // 0 rice, 1 okra
+  mesh("stew", 170, 90, [=](double u, double v) { double a = u * tau, r = std::max(.73 * (1 - v), .003), x = r * cos(a), z = r * sin(a), k = side(x, z); Cell c = cell(x * 34 + z * 9, z * 22, 163);
+    double dome = pow(std::max(0., 1 - r * r / .56), .7), rice = .07 + .27 * dome + .026 * sqrt(std::max(0., 1 - c.d * c.d * 1.4)), sauce = .08 + .07 * dome + .008 * fbm(x * 5, z * 5, 165);
+    return V{x, rice + (sauce - rice) * k, -z}; },
+    [=](V p, double, double) { double x = p.x, z = -p.z, k = side(x, z); Cell c = cell(x * 34 + z * 9, z * 22, 163); Skin rice = mix(skin(0xFFFBEE, .55), skin(0xF1E3BE, .6), c.id); rice.ao = 1 - .5 * step(.4, .85, c.d);
+      Skin sauce = mix(skin(0xC8391B, .16), skin(0xE2702A, .2), .5 + fbm(x * 9, z * 9, 167)); return mix(rice, sauce, k); });
+  mesh("pod", 40, 22, [](double u, double v) { double a = u * tau, w = v, r = (w < .1 ? .035 + .1 * w : .052 * pow(1 - (w - .1) / .9, .62) + .001) * (1 + .13 * cos(5 * a)); r = w < .01 || w > .995 ? .0008 : r;
+    return V{(w - .45) * .36, r * sin(a) + .03 * sin(w * tau / 2), r * cos(a)}; },
+    [](V, double u, double v) { Skin s = mix(skin(0x5F8A34, .45), skin(0x8DB04E, .5), .5 + .5 * cos(5 * u * tau)); return v < .12 ? skin(0x9DB56A, .7) : s; });
+}
+
+// --- nine small things that go with the handover number: easy to tell apart, even without reading
+static void charms() {
+  auto tube = [](const char *name, V a, V b, V c, double r, unsigned colour) {  // a stem along a curve
+    mesh(name, 14, 20, [=](double u, double v) { double w = 1 - v, t = u * tau; V p = a * (w * w) + b * (2 * w * v) + c * (v * v), d = (b - a) * w + (c - b) * v; double l = hypot(d.x, d.y), k = v < .001 || v > .999 ? .02 : 1;
+      return V{p.x - d.y / l * r * k * cos(t), p.y + d.x / l * r * k * cos(t), p.z + r * k * sin(t)}; }, [=](V, double, double v) { return shade(skin(colour, .75), .85 + .3 * v); });
+  };
+  mesh("grain", 28, 20, [](double u, double v) { double a = u * tau, r = std::max(.088 * pow(sin(v * tau / 2), .75) * (1 - .35 * v), .0006); return V{r * cos(a) * (1 - .16 * pow(std::max(0., sin(a)), 6)), .34 * v, r * .8 * sin(a)}; },
+    [](V, double u, double v) { Skin s = mix(skin(0xE9B53C, .5), skin(0xB97A1C, .55), .5 + .5 * cos(u * tau * 6)); return shade(s, .8 + .3 * v); });
+  tube("stalk", {.03, 0, 0}, {-.05, .5, 0}, {0, 1.0, 0}, .022, 0xC08A2A);
+  // An oval loaf with three cuts.
+  auto cut = [](V p) { double k = 0; for (int i = -1; i <= 1; i++) k = std::max(k, step(.11, .02, fabs(p.x - i * .46 + p.z * .55)) * step(.32, .16, fabs(p.z))); return k * step(.3, .42, p.y); };
+  auto body = [](double u, double v) { double a = u * tau, r = pow(std::max(0., sin(v * tau / 2)), .62) + .0008; return V{-.95 * cos(v * tau / 2), std::max(.05 * r, .3 + .31 * r * sin(a) - .02), .43 * r * cos(a)}; };
+  mesh("loaf", 110, 130, [=](double u, double v) { V p = body(u, v); p.y -= .055 * cut(p); return p; },
+    [=](V p, double u, double v) { V b = body(u, v); Skin s = mix(skin(0xD98F3E, .55), skin(0xA85A1E, .5), step(.1, .55, b.y) * .8 + .5 * fbm(p.x * 5, p.z * 5, 171)); s = mix(s, skin(0xF7DDAA, .85), cut(b)); s.ao = .45 + .55 * step(0, .16, b.y); return s; });
+  // Fish: standing on its side, as in a picture.
+  auto tall = [](double t) { return .33 * pow(sin(clamp01(t * .93 + .035) * tau / 2), .8) * (1 - .35 * t) + .035; };
+  mesh("fish", 72, 100, [=](double u, double v) { double a = u * tau, h = tall(v) * (v < .004 || v > .996 ? .02 : 1); return V{-.85 + 1.4 * v, .42 + h * sin(a) * 1.12, .42 * h * cos(a)}; },
+    [=](V p, double, double v) { double h = tall(v), y = (p.y - .42) / (h * 1.12); Cell c = cell(p.x * 15, p.y * 15, 175);
+      Skin s = mix(skin(0xEFF4F4, .22, .25), skin(0x2E7FA3, .24, .25), step(-.35, .35, y + .1 * noise(p.x * 6, 1, 177))); s = shade(s, .86 + .25 * c.d);
+      if (p.x < -.42) s = mix(skin(0xE2ECEC, .3), skin(0x24708F, .3), step(-.3, .3, y)); s = mix(s, skin(0x14455A, .4), step(.022, .01, fabs(p.x + .4 + .25 * y * y * .3)) * step(1, .7, fabs(y))); return s; });
+  mesh("eye", 32, 14, [](double u, double v) { double a = u * tau, r = std::max(.078 * v, .0004); return V{r * cos(a), r * sin(a), .03 * sqrt(1 - v * v * .98)}; }, [](V, double, double v) { return mix(skin(0x11161B, .06), skin(0xFFFFFF, .12), step(.5, .58, v)); }, true);
+  mesh("tail", 40, 22, [](double u, double v) { double w = u * 2 - 1, l = v; return V{.5 + l * (.3 + .17 * fabs(w)), .42 + w * (.05 + .34 * l), .012 * (1 - l) * cos(w * 20)}; }, [](V, double u, double v) { return shade(mix(skin(0x2E7FA3, .4), skin(0x16526E, .45), v), .85 + .25 * pow(fabs(sin(u * 40)), 2)); }, true);
+  mesh("fin", 40, 14, [](double u, double v) { return V{-.35 + .62 * u + .1 * v, .42 + .3 + v * .17 * pow(sin((.12 + .88 * u) * tau / 2), .7), 0}; }, [](V, double u, double v) { return shade(mix(skin(0x2E7FA3, .4), skin(0x16526E, .45), v), .85 + .25 * pow(fabs(sin(u * 40)), 2)); }, true);
+  vector<V> egg{{0, 0, 0}, {.2, .012, 0}, {.36, .1, 0}, {.435, .29, 0}, {.4, .52, 0}, {.29, .74, 0}, {.2, .92, 0}, {.12, .99, 0}, {0, 1, 0}};
+  mesh("aubergine", 64, 48, [=](double u, double v) { V q = along(egg, v); double a = u * tau, r = std::max(q.x, .0006); return V{r * cos(a) + .16 * q.y * q.y, q.y, -r * sin(a)}; }, [](V p, double u, double) { return mix(skin(0x3B1A52, .1), skin(0x6D3B86, .16), .35 + .6 * noise(u * 5, p.y * 2, 181)); });
+  mesh("cap", 80, 12, [](double u, double v) { double a = u * tau, r = (.1 + .17 * pow(fabs(cos(a * 2.5)), 3)) * v + .001; return V{r * cos(a), .06 - .9 * r * r / .17 * .55 - .02 * v, -r * sin(a)}; }, [](V, double, double v) { return mix(skin(0x4B7A2E, .6), skin(0x6C9A3E, .65), v); }, true);
+  tube("nub", {0, .03, 0}, {.02, .13, 0}, {.07, .22, 0}, .042, 0x4E7A2E);
+  mesh("cherry", 56, 40, [](double u, double v) { double a = u * tau, b = v * tau / 2, r = std::max(.27 * sin(b), .0006); return V{r * cos(a), .25 - .25 * cos(b) - .075 * exp(-pow(r / .08, 2)) * (v > .5), -r * sin(a)}; }, [](V, double u, double v) { return mix(skin(0xA30F2D, .07), skin(0xD12A48, .1), .4 + .7 * noise(u * 5, v * 4, 185)); });
+  tube("stemL", {-.3, .44, 0}, {-.22, .95, 0}, {.16, 1.22, 0}, .017, 0x5A7D2C);
+  tube("stemR", {.3, .4, .06}, {.34, .85, .04}, {.16, 1.22, 0}, .017, 0x5A7D2C);
+  mesh("leaf", 20, 28, [](double u, double v) { double w = u * 2 - 1, h = .17 * pow(sin((.02 + .97 * v) * tau / 2), .8); return V{.62 * v, .09 * sin(v * tau / 2) + .35 * fabs(w) * h, w * h}; }, [](V, double u, double v) { double w = fabs(u * 2 - 1); return mix(skin(0x9DBF5E, .5), skin(0x4F7F2B, .42), step(.03, .16, w) * (.75 + .25 * sin((v * 9 - w * 1.6) * tau))); }, true);
+  vector<V> pot{{0, .02, 0}, {.3, .02, 0}, {.34, 0, 0}, {.42, .03, 0}, {.7, .22, 0}, {.8, .45, 0}, {.82, .56, 0}, {.8, .575, 0}, {.76, .55, 0}, {.7, .4, 0}, {.4, .16, 0}, {0, .12, 0}};
+  turned("pot", 64, 48, [=](double v) { return along(pot, v); }, [](V p, double, double v) { if (v > .62) return skin(0xF6F1E4, .25); return p.y > .4 && p.y < .47 ? skin(0xF6F1E4, .2) : skin(0x2566A0, .18); }, true);
+  mesh("soup", 60, 34, [](double u, double v) { double a = u * tau, r = std::max(.76 * (1 - v), .002); return V{r * cos(a), .455 + .006 * fbm(r * cos(a) * 5, r * sin(a) * 5, 191), -r * sin(a)}; },
+    [](V p, double, double) { double r = hypot(p.x, p.z), a = atan2(p.z, p.x), arm = .5 + .5 * cos(r * 17 - a); Skin s = mix(skin(0xE59A22, .14), skin(0xF0B640, .18), .5 + fbm(p.x * 4, p.z * 4, 193)); s = mix(s, skin(0xFFF6E2, .3), step(.72, .92, arm) * step(.5, .4, r)); Cell c = cell(p.x * 9, p.z * 9, 195); return c.id > .7 && r < .62 ? mix(s, skin(0x4C7A2B, .8), step(.17, .1, c.d)) : s; }, true);
+  mesh("olive", 44, 30, [](double u, double v) { double a = u * tau, b = v * tau / 2, r = std::max(.19 * sin(b) * (1 + .1 * cos(b)), .0006); return V{r * cos(a), -.25 * cos(b), -r * sin(a)}; }, [](V, double u, double v) { return mix(skin(0x3E4A17, .14), skin(0x6F7C27, .2), .45 + noise(u * 5, v * 5, 197)); });
+  tube("twig", {-.55, .12, 0}, {-.05, .45, 0}, {.6, 1.02, 0}, .026, 0x6B5A2A);
+}
+static void milk() {
+  vector<V> glass{{0, 0, 0}, {.27, 0, 0}, {.325, .02, 0}, {.335, .08, 0}, {.335, .4, 0}, {.335, .68, 0}, {.3, .82, 0}, {.2, .96, 0}, {.165, 1.05, 0}, {.165, 1.13, 0}, {.185, 1.15, 0}, {.17, 1.18, 0}, {0, 1.18, 0}};
+  turned("bottle", 64, 60, [=](double v) { return along(glass, v); }, [](V p, double, double) { return p.y < .86 ? skin(0xFBFAF4, .07) : mix(skin(0xFBFAF4, .07), skin(0xA9C6CC, .05), step(.86, .9, p.y)); });
+  vector<V> lid{{.2, 1.13, 0}, {.212, 1.13, 0}, {.212, 1.2, 0}, {.205, 1.25, 0}, {.17, 1.262, 0}, {0, 1.255, 0}};
+  turned("lid", 48, 24, [=](double v) { return along(lid, v); }, [](V, double u, double) { return shade(skin(0x2A56B8, .3, .3), .9 + .2 * cos(u * tau * 24)); });
+}
+
+// --- the round table of the app. White, coloured by the governorate; the inlay is drawn by the shader.
+static void table() {
+  vector<V> t{{0, 0, 0}, {.4, 0, 0}, {.8, 0, 0}, {.94, 0, 0}, {.965, .004, 0}, {.985, 0, 0}, {1, -.02, 0}, {.995, -.045, 0}, {.96, -.07, 0}, {.6, -.08, 0}, {0, -.08, 0}};
+  turned("table", 128, 60, [=](double v) { return along(t, v); }, [](V p, double, double) { return skin(0xFFFFFF, .34, 0, p.y < -.05 ? .5 : 1); }, true);
+}
+
 // --- factories
-static void factory() {
+static void can() {
   vector<V> can{{0, 0, 0}, {.2, 0, 0}, {.215, .012, 0}, {.205, .03, 0}, {.205, .04, 0}, {.205, .3, 0}, {.205, .54, 0}, {.205, .55, 0}, {.216, .568, 0}, {.208, .58, 0}, {.195, .56, 0}, {0, .558, 0}};
   turned("can", 56, 44, [=](double v) { return along(can, v); }, [](V p, double u, double) {
     bool label = p.y > .055 && p.y < .525 && hypot(p.x, p.z) > .18; if (!label) return skin(0xC9CCCE, .25, 1);
     double a = (u - .25) * tau, y = p.y - .29; Skin s = skin(0xB8322A, .4); if (fabs(p.y - .29) > .2) s = skin(0xF3E3BE, .45);
     double d = hypot(a * .2, y); if (d < .125) s = skin(0xF7EBCB, .45); if (d < .1) { Cell c = cell(a * 4.4 + 3, y * 22 + 5, 111); s = c.d < .47 ? skin(0xD9A84E, .5) : skin(0x8C5A22, .5); } return s; });
+}
+static void factory() {
+  can();
   mesh("panel", 2, 2, [](double u, double v) { return V{u - .5, 0, v - .5}; }, [](V, double, double) { return skin(0xC49A66, .92); }, true);
   mesh("sack", 96, 72, [](double u, double v) {
     double a = u * tau, y = v, neck = step(.88, .7, y), flare = step(.8, 1, y), belly = .84 + .16 * sin(clamp01(y / .72) * tau / 2);
@@ -219,6 +295,11 @@ int main(int n, char **arg) {
   bin = fopen((d + "/" + what + ".bin").c_str(), "wb"); index_ = fopen((d + "/" + what + ".json").c_str(), "w");
   if (!bin || !index_) return 2;
   fputc('{', index_);
-  if (what == "tray") sweets(); else if (what == "bread") bread(); else if (what == "factory") factory(); else shop();
+  if (what == "tray") sweets();
+  else if (what == "bread") bread();
+  else if (what == "factory") factory();
+  else if (what == "shop") { labneh(); tomato(); meat(); dish(); okra(); charms(); milk(); }
+  else if (what == "app") { detail = .72; table(); sweets(); bread(); labneh(); tomato(); dish(); okra(); can(); milk(); }
+  else return 3;
   fputc('}', index_); fclose(bin); fclose(index_);
 }

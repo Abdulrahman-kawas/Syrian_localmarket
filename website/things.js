@@ -44,6 +44,23 @@ window.Things = {
   bowl: () => [{ mesh: 'bowl', at: move(0, 0, 0) }, { mesh: 'labneh', at: move(0, 0, 0) }],
   meat: () => [{ mesh: 'board', at: move(0, 0, 0) }, ...[[-.42, .02, .08, .15, .02], [.02, -.06, .1, -.35, .1], [.45, .06, .1, .3, .14]].map(([x, z, y, a, tilt]) => ({ mesh: 'steak', at: chain(move(x, y, z), turnZ(tilt), turnY(a), size(.95)) }))],
   dish: () => [{ mesh: 'dish', at: move(0, 0, 0) }, { mesh: 'mujaddara', at: move(0, 0, 0) }],
+  okra() {
+    const items = [{ mesh: 'dish', at: move(0, 0, 0) }, { mesh: 'stew', at: move(0, 0, 0) }];
+    for (let i = 0, n = 0; n < 15 && i < 60; i++) { const x = .06 + .52 * rand(i), z = (rand(i + 200) - .5) * 1.1; if (Math.hypot(x, z) > .58) continue; items.push({ mesh: 'pod', at: chain(move(x, .15 + .05 * rand(i + 90) + .05 * (1 - Math.hypot(x, z)), z), turnY(rand(i + 400) * tau), turnZ((rand(i + 300) - .5) * .5), size(.92)) }); n++; }
+    return items;
+  },
+  // Nine small things that go with the handover number, in the order of the app's pictures.
+  charms: [
+    () => [{ mesh: 'stalk', at: move(0, 0, 0) }, ...[0, 1, 2, 3, 4].flatMap((i) => [-1, 1].map((d) => ({ mesh: 'grain', at: chain(move(-.02 + d * .03, .36 + i * .155, d * .03), turnZ(-d * (.62 - i * .05)), size(1.12)) }))), { mesh: 'grain', at: chain(move(0, 1.08, 0), size(1.2)) }],
+    () => [{ mesh: 'loaf', at: chain(turnY(.5), turnZ(.06)) }],
+    () => [...['fish', 'tail', 'fin'].map((mesh) => ({ mesh, at: move(0, 0, 0) })), ...[1, -1].map((d) => ({ mesh: 'eye', at: chain(move(-.6, .47, d * .088), turnY(d > 0 ? -.2 : tau / 2 + .2)) }))],
+    () => ['tomato', 'calyx', 'stem'].map((mesh) => ({ mesh, at: turnZ(-.1) })),
+    () => [{ mesh: 'aubergine', at: move(0, 0, 0) }, ...['cap', 'nub'].map((mesh) => ({ mesh, at: chain(move(.17, .985, 0), turnZ(-.3), size(1.2)) }))],
+    () => [{ mesh: 'cherry', at: chain(move(-.3, 0, 0), turnZ(.08)) }, { mesh: 'cherry', at: chain(move(.3, -.03, .06), turnY(1), turnZ(-.06), size(.96)) }, { mesh: 'stemL', at: move(0, 0, 0) }, { mesh: 'stemR', at: move(0, 0, 0) }, { mesh: 'leaf', at: chain(move(.16, 1.2, 0), turnZ(-.25), turnX(.5), size(1.05)) }],
+    () => [{ mesh: 'pot', at: move(0, 0, 0) }, { mesh: 'soup', at: move(0, 0, 0) }],
+    () => [{ mesh: 'twig', at: move(0, 0, 0) }, ...[[-.25, .3, 2.1, .2], [.05, .52, -.35, -.3], [.3, .74, 2.0, .3], [.58, 1, .4, .1]].map(([x, y, a, t]) => ({ mesh: 'leaf', at: chain(move(x, y, 0), turnZ(a), turnX(t + .9), size(.9, .9, .8)) })), { mesh: 'olive', at: chain(move(.02, .16, .1), turnZ(.15), size(1.05)) }, { mesh: 'olive', at: chain(move(.46, .5, .1), turnZ(-.12), size(1.05)) }],
+    () => ['bottle', 'lid'].map((mesh) => ({ mesh, at: move(0, 0, 0) })),
+  ],
   tomatoes: () => [[-.42, .1, 0, 1], [.44, .06, 1, .95], [.02, .5, 2, .9], [.0, -.42, 3, .98]].flatMap(([x, z, a, s]) => ['tomato', 'calyx', 'stem'].map((mesh) => ({ mesh, at: chain(move(x, 0, z), turnZ((a - 1.5) * .12), turnY(a), size(s)) }))),
 };
 }

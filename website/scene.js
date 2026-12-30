@@ -36,24 +36,28 @@ const lightView = (R) => {
 const VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos; layout(location=1) in vec3 nor; layout(location=2) in vec3 col; layout(location=3) in vec3 mat;
-uniform mat4 model, view, light; out vec3 P, N, L, C, M;
-void main(){ vec4 w=model*vec4(pos*2.,1.); P=w.xyz; N=mat3(model)*nor; C=col; M=mat; vec4 l=light*w; L=l.xyz*.5+.5; O; }`;
+uniform mat4 model, view, light; out vec3 P, Q, N, L, C, M;
+void main(){ Q=pos*2.; vec4 w=model*vec4(Q,1.); P=w.xyz; N=mat3(model)*nor; C=col; M=mat; vec4 l=light*w; L=l.xyz*.5+.5; O; }`;
 const LIT = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
-in vec3 P, N, L, C, M; out vec4 frag; uniform vec3 eye, key, bounce, tint; uniform float kind, texel; uniform sampler2DShadow map;
+in vec3 P, Q, N, L, C, M; out vec4 frag; uniform vec3 eye, key, bounce, tint, inlay; uniform float kind, texel, fold; uniform sampler2DShadow map;
 float lit(){ if(L.x<0.||L.x>1.||L.y<0.||L.y>1.) return 1.; float s=0.; for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s+=texture(map,vec3(L.xy+vec2(i,j)*texel*2.1,L.z-.0035)); return s/25.; }
 vec3 studio(vec3 r,float a){ float soft=mix(.04,.7,a); vec3 c=mix(bounce*.55,vec3(.95,.97,1.),smoothstep(-.6,.9,r.y))*.55;
   c+=vec3(1.,.97,.9)*2.6*smoothstep(.80-soft,.80+soft*.6,dot(r,key)); c+=vec3(.85,.92,1.)*1.1*smoothstep(.82-soft,.82+soft*.6,dot(r,normalize(vec3(.9,.35,-.25)))); return c; }
 void main(){
   if(kind<.5){ float d=length(P.xz); float a=(1.-lit())*.42*smoothstep(3.2,1.1,d); frag=vec4(vec3(.03,.03,.05)*a,a); return; }
   vec3 n=normalize(gl_FrontFacing?N:-N), v=normalize(eye-P), r=reflect(-v,n); vec3 base=pow(C*tint,vec3(2.2)); float rough=M.x, metal=M.y, ao=M.z;
-  if(kind>1.5&&kind<2.5&&metal>.5&&P.y<.05){ float d=length(P.xz), a=atan(P.z,P.x), w=fwidth(d)*.8+.0016, e=0.;
+  if(kind>1.5&&kind<2.5&&metal>.5&&Q.y<.05){ float d=length(Q.xz), a=atan(Q.z,Q.x), w=fwidth(d)*.8+.0016, e=0.;
     for(int i=0;i<3;i++){ float q=12., t=mod(a+float(i)*6.2831853/36.,6.2831853/q)-3.14159265/q; float x=d*cos(t), y=abs(d*sin(t)); e=max(e,1.-smoothstep(w,w*2.2,abs(x*.62+y*.95-.30-.2*float(i)))); }
     e=max(e,1.-smoothstep(w,w*2.2,abs(d-.93))); e=max(e,1.-smoothstep(w,w*2.2,abs(d-.885))); e=max(e,1.-smoothstep(w,w*2.2,abs(d-.14)));
     float petal=abs(cos(a*8.))*.05+.02; e=max(e,1.-smoothstep(w,w*2.2,abs(d-.06-petal)));
     base*=1.-.6*e; rough=mix(rough,.6,e*.7); }
   if(kind>2.5&&kind<3.5){ float q=110., f=1.-smoothstep(.3,1.1,fwidth(P.y)*q); base*=.96+.13*f*sin((P.x+P.z*.6)*q)*sin(P.y*q); }
-  if(kind>3.5) base*=.94+.06*sin(P.x*260.)*step(.5,abs(n.y));
+  if(kind>4.5&&Q.y>-.03){ float d=length(Q.xz), a=atan(Q.z,Q.x), w=fwidth(d)*.8+.0012, q=6.2831853/fold, e=0., f=0.;
+    for(int i=0;i<2;i++){ float t=mod(a+float(i)*q*.5,q)-q*.5, x=d*cos(t), y=abs(d*sin(t)); e=max(e,1.-smoothstep(w,w*2.,abs(x*.55+y-.30-.13*float(i))-.004)); }
+    float g=6.2831853/(fold*6.), t=abs(mod(a,g)/g-.5)*2.; f=smoothstep(w*9.,-w*9.,t+abs(d-.875)/.036-1.); e=max(e,1.-smoothstep(w,w*2.,abs(abs(d-.875)-.052)-.003));
+    base=mix(base,pow(inlay,vec3(2.2)),max(e*.55,f*.92)); }
+  if(kind>3.5&&kind<4.5) base*=.94+.06*sin(P.x*260.)*step(.5,abs(n.y));
   float nl=dot(n,key), s=lit(), nv=clamp(dot(n,v),0.,1.);
   float diff=clamp((nl+.22)/1.22,0.,1.)*mix(.12,1.,s);
   vec3 amb=mix(bounce*.62,vec3(.88,.92,1.),n.y*.5+.5)*.5*ao;
@@ -65,8 +69,9 @@ void main(){
 const DARK = `#version 300 es
 precision mediump float; void main(){}`;
 
-window.Scene = function (canvas) {
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
+// keep: the picture stays readable after it is drawn, for screenshots of a design.
+window.Scene = function (canvas, keep = false) {
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: keep });
   if (!gl) throw Error('no WebGL 2');
   const program = (vs, fs) => {
     const p = gl.createProgram();
@@ -76,7 +81,7 @@ window.Scene = function (canvas) {
       gl.attachShader(p, h);
     }
     gl.linkProgram(p); const u = {};
-    for (const k of ['model', 'view', 'light', 'eye', 'key', 'bounce', 'tint', 'kind', 'texel', 'map']) u[k] = gl.getUniformLocation(p, k);
+    for (const k of ['model', 'view', 'light', 'eye', 'key', 'bounce', 'tint', 'kind', 'texel', 'map', 'inlay', 'fold']) u[k] = gl.getUniformLocation(p, k);
     return { p, u };
   };
   const lit = program(VS.replace('O;', 'gl_Position=view*w;'), LIT), dark = program(VS.replace('O;', 'gl_Position=l;'), DARK);
@@ -93,7 +98,7 @@ window.Scene = function (canvas) {
     return { vao, n: ix.length };
   })();
   models.ground ??= (() => { const buf = new ArrayBuffer(80), f = new Int16Array(buf), b = new Uint8Array(buf); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z], i) => { f[i * 10] = x * 32767; f[i * 10 + 2] = z * 32767; b[i * 20 + 9] = 127; }); return { buf, ix: new Uint16Array([0, 2, 1, 1, 2, 3]) }; })();
-  // items: [{mesh, at: matrix, kind?, tint?}]. The camera circles `look`; `fit` works out its distance.
+  // items: [{mesh, at: matrix, kind?, tint?, inlay?, fold?}]. The camera circles `look`; `fit` works out its distance.
   return {
     draw({ items, yaw = 0, pitch = .8, distance = 5, look = [0, 0, 0], floor = 0, reach = 1.7, bounce = [.8, .75, .7], zoom = 2.6, shift = [0, 0], fit }) {
       const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -102,7 +107,7 @@ window.Scene = function (canvas) {
       const L = lightView(reach), eye = [look[0] - Math.sin(yaw) * Math.cos(pitch) * distance, look[1] + Math.sin(pitch) * distance, look[2] + Math.cos(yaw) * Math.cos(pitch) * distance];
       const P = lens(zoom, w / h); P[8] = -shift[0]; P[9] = -shift[1];
       const V = chain(P, move(0, 0, -distance), turnX(pitch), turnY(yaw), move(-look[0], -look[1], -look[2]));
-      const each = (u, all) => { for (const it of all) { const m = mesh(it.mesh); gl.uniformMatrix4fv(u.model, false, it.at); if (u.kind) { gl.uniform1f(u.kind, it.kind ?? 1); gl.uniform3fv(u.tint, it.tint ?? [1, 1, 1]); } gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); } };
+      const each = (u, all) => { for (const it of all) { const m = mesh(it.mesh); gl.uniformMatrix4fv(u.model, false, it.at); if (u.kind) { gl.uniform1f(u.kind, it.kind ?? 1); gl.uniform3fv(u.tint, it.tint ?? [1, 1, 1]); if (it.inlay) { gl.uniform3fv(u.inlay, it.inlay); gl.uniform1f(u.fold, it.fold ?? 8); } } gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); } };
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, N, N); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(dark.p); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
       gl.uniformMatrix4fv(dark.u.light, false, L); each(dark.u, items); gl.disable(gl.POLYGON_OFFSET_FILL);
