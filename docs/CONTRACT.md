@@ -725,7 +725,7 @@ Trust {
   verified: boolean,          // business: an admin checked it. Person: an admin checked who they are
   phone_confirmed: boolean,   // proven by a code sent to that number
   alias: boolean,             // the name shown is not the real one
-  deals: int,                 // completed handovers that count, both directions added up
+  deals: int,                 // completed handovers that count
   people: int,                // with how many different people
   last_deal: "week"|"month"|"older"|null,
   since: Ts,                  // day of joining, 00:00 Damascus
@@ -733,20 +733,25 @@ Trust {
 }
 ```
 
-- `Provider.trust: Trust` and `Claim.counterparty.trust: Trust`. `Card.provider` gains `verified: boolean, deals: int`; `MapPlace` gains `verified: boolean`. `completed_count` and `handovers_count` stay for old clients.
-- A handover **counts** if its strength is 2 or more, or it is an `attest` the other side confirmed. Disputed ones do not count until the dispute is closed for the giver.
-- `people` is what makes the number hard to fake: a hundred deals between two friends are `deals: 100, people: 1`. Kept in `deal_pairs (provider_id, user_id, deals, last_at)`, written in the transaction that completes the claim.
-- `badge`: `trusted` = verified, `people >= 10`, and no upheld report in 180 days. `active` = `people >= 3`. Otherwise `new`.
+- `Provider.trust: Trust` and `Claim.counterparty.trust: Trust`. `Card.provider` gains `verified: boolean, deals: int` (`Claim.provider` and `CustodyEvent.provider` keep `{id, name, kind}`); `MapPlace` gains `verified: boolean`. `completed_count` and `handovers_count` stay for old clients.
+- **The numbers of a giver count only what was given**: in `Provider.trust`, in `Card.provider.deals` and in the receiver's view of a claim, `deals`, `people`, `last_deal` and `badge` say nothing about what that person took. A home's public page never shows whether the person takes food at all. Only in the taker's `Trust`, which only the giver of that claim sees, are both directions added up.
+- A handover **counts** if its strength is 2 or more, or it is an `attest` the other side confirmed. A disputed one does not count until its report is `dismissed`; if the report is `resolved`, the dispute was right and it never counts.
+- `people` is what makes the number hard to fake: a hundred deals between two friends are `deals: 100, people: 1`. Kept in `deal_pairs (provider_id, user_id, deals, last_at)`, written in the transaction that completes the claim. A person counts once, whichever way the food went.
+- `badge`: `trusted` = verified, `people >= 10`, and no upheld report (status `resolved`, against that side) in 180 days. `active` = `people >= 3`. Otherwise `new`.
+- `phone_confirmed` of a business is true only when the shop's number is the confirmed number of its owner. A landline cannot be proven by a code, so it is false there.
 - **Dignity rule.** What a person *took* is never public. A taker's `Trust` is seen only by the giver of that claim, `deals` is one number for sales and free meals together, and no response says how many free meals somebody received. Admins see the full record as before.
-- The giver additionally sees `counterparty.no_shows_90d: int` while a claim waits for an answer. Receivers get `null`.
+- The giver additionally sees `counterparty.no_shows_90d: int` while a claim waits for an answer; afterwards, and for receivers, it is `null`.
+- A `home_area` on the map stands for many homes: `name` is always `null` and `verified` is always false.
 - `GET /listings` accepts `verified=true`.
 
 ### 14.2 Alias for people
 
-- `Me` and `PATCH /users/me` gain `alias: string|null` (2 to 30 characters; `null` removes it). Everybody else then sees the alias in place of `first_name`, and `Card.provider.name` of a home is the alias instead of `null`.
-- The real name stays required at sign-up, is stored with every handover, and is shown to admins beside the alias in search, trace and reports. **An alias never hides anyone from the record.**
+- `Me` and `PATCH /users/me` gain `alias: string|null` (2 to 30 characters; `null` removes it). Everybody else then sees the alias in place of `first_name`, and `Card.provider.name` of a home is the alias instead of `null`. In a list of staff the `last_name` of somebody with an alias is `""`.
+- `Me` also gains `verified: boolean` and `alias_change_from: Ts|null` (`null` = a new alias may be set now).
+- The real name stays required at sign-up, is stored with every handover, and is shown to admins beside the alias in search, trace and reports: `AdminUser` gains `alias: string|null, verified: boolean`, people in a trace are `{user_id, name, alias, phone}`, search titles read "Real Name (alias)". **An alias never hides anyone from the record.**
 - Whoever sees an alias is told so (`Trust.alias`).
-- Refused with 422 `ALIAS_NOT_ALLOWED`: digits in a row of 5 or more, links, `@`, words that claim a role (admin, support, verified, the app's name, in both languages), and the name of a verified business (compared after the usual Arabic folding). One change per 30 days: 429 `ALIAS_TOO_SOON` with `until`.
+- Refused with 422 `ALIAS_NOT_ALLOWED` `{reason: "digits"|"link"|"role"|"business"}`: digits in a row of 5 or more, links and `@`, words that claim a role (admin, support, verified, the app's name, in both languages), and the name of a verified business (compared after the usual Arabic folding).
+- Removing an alias is always allowed. A new one can be set 30 days after the last one was set: 429 `ALIAS_TOO_SOON` `{until}`.
 - Businesses have no alias. Their real name and exact point are what the map shows.
 
 ### 14.3 Verification
@@ -755,17 +760,18 @@ Trust {
 |---|---|---|---|
 | POST `/verifications` | U, or G owner with `provider_id` | `{provider_id?, register_no?: 40, note?: 500, media_ids?: max 4}` | 201 `Verification`; 409 `ALREADY_PENDING` |
 | GET `/verifications/mine` | U | | `Verification[]`, newest first |
-| GET `/admin/verifications` | A | `state=pending`, cursor | Page of `Verification & {provider: AdminProvider\|null, user: AdminUser, register_no, images: Image[]}` |
-| POST `/admin/verifications/{id}/decide` | A | `{approve: bool, reason?: 2-500}` (reason required to refuse) | the row; writes an audit row, sends notice `verification_result` |
+| GET `/admin/verifications` | A | `state=pending`, cursor | Page of `Verification & {provider: AdminProvider\|null, user: AdminUser, register_no: string\|null, note: string\|null, images: Image[]}` |
+| POST `/admin/verifications/{id}/decide` | A | `{approve: bool, reason?: 2-500}` (reason required to refuse) | the row; writes an audit row, sends notice `verification_result`; 409 `INVALID_STATE` when it was decided before |
 | POST `/admin/providers/{id}/unverify`, `/admin/users/{id}/unverify` | A | `{reason}` | the row |
 
 `Verification { id, provider_id: Uuid|null, state: "pending"|"verified"|"rejected", reason: string|null, submitted_at: Ts, decided_at: Ts|null }`
 
 - **Business:** a phone and at least one picture of its front or sign. Uploaded pictures have public addresses, so the app says plainly not to photograph papers; a register number is typed and only admins see it.
-- **Person:** optional, no pictures accepted (`media_ids` gives 422). An admin contacts the person and decides. Identity papers are never stored.
-- **Not at first, but in the end.** A new business may publish at once and is shown as not verified. `Provider.verify_by: Ts|null` (members only) is `created_at + BUSINESS_VERIFY_GRACE_DAYS` (default 30, `0` = before the first offer, `-1` = never). After it, publishing or resuming an offer gives 403 `VERIFICATION_REQUIRED`; offers already live run to their end and claims on them are honoured. Reminder notices `verify_reminder` 14, 7 and 1 day before. While a request is pending the deadline does not bite. Businesses that exist when this ships count from that day.
-- Changing name, kind, or the point by more than 200 m removes the mark and gives 14 days to be checked again.
-- Listing report kinds gain `fake_business`.
+- **Person:** optional, no pictures accepted (`media_ids` gives 422). An admin contacts the person and decides. Identity papers are never stored. A verified person who changes the real first or last name loses the mark.
+- **Not at first, but in the end.** A new business may publish at once and is shown as not verified. `Provider.verify_by: Ts|null` (members and admins only) is `created_at + BUSINESS_VERIFY_GRACE_DAYS` (default 30, `0` = before the first offer, `-1` = never). After it, publishing or resuming an offer, raising the stock or quantity of a live one, or making its `pickup_end` later gives 403 `VERIFICATION_REQUIRED` `{provider_id, verify_by}`; offers already live run to their end and claims on them are honoured. Reminder notices `verify_reminder` 14, 7 and 1 day before. While a request is pending the deadline does not bite. Businesses that exist when this ships count from that day.
+- Changing name, kind, or the point by more than 200 m removes the mark and gives 14 days to be checked again. So does `unverify`.
+- Notices: `verification_result` `{provider_id?, name?, state: "verified"|"rejected", reason?}` (no `provider_id` = it is about the person) and `verify_reminder` `{provider_id, name, days_left: int, verify_by: Ts}`.
+- Listing report kinds gain `fake_business`, for listings of a business only (422 on a home).
 
 ### 14.4 Product names
 
@@ -779,37 +785,48 @@ ProductName { id, text: string, category: string, uses: int, givers: int, first_
 
 | Method, path | Auth | Request | Response |
 |---|---|---|---|
-| GET `/products` | - | `q?, category?, limit?=12` | `Product[]`: matches first, then most used. Cacheable 5 min |
+| GET `/products` | - | `q?, category?, limit?=12` | `Product[]`: with `q` only matches (names that begin with it first, then most used), without `q` the most used. Cacheable 5 min |
 | GET `/admin/product-names` | A | `state=new, category?, q?, cursor` | Page of `ProductName`, most used first |
 | POST `/admin/products` | A | `{name_ar, name_en, category, unit_label?, from_name_id?}` | 201 `Product` |
 | PATCH `/admin/products/{id}` | A | any field, `active: bool` | `Product` |
 | POST `/admin/product-names/{id}/link` · `/ignore` | A | `{product_id}` · none | `ProductName` |
 
 - `ListingInput` gains `product_id?`. The title stays free and is kept exactly as typed; choosing a product fills it in. `Card` gains `product_id: Uuid|null`.
-- Every published title counts once per listing in `product_names`, keyed by the folded text and category. Runs of 5 or more digits are cut out first, so that no phone number is collected.
-- Linking a name also sets `product_id` on past and future listings with that name, in the worker, in batches.
+- Every published title counts once per listing in `product_names`, keyed by the folded text and category. Runs of 5 or more digits are cut out first, so that no phone number is collected. The worker counts, so publishing never waits for it.
+- Linking a name also sets `product_id` on past and future listings with that name, in the worker, in batches. A product the giver chose is never overwritten.
 - Only products an admin made are ever suggested to people. A raw name never is.
 
 ### 14.5 Market data
 
 The owner may sell what the market shows. What is prepared for that holds **no person**.
 
-- `market_facts`, written by the worker when a listing ends: day, hour, governorate, area, provider kind, category, product, offer type, price, original price, discount, unit, quantity offered and handed over, minutes to the first claim and to the last unit, days to expiry. No listing, giver, taker, name, phone, title or coordinates.
+- `market_facts`, written by the worker when a listing ends: day, hour, governorate, area, provider kind, category, product, offer type, price, original price, discount, unit, quantity offered and handed over, handovers, minutes to the first claim and to the last unit, days to expiry. No listing, giver, taker, name, phone, title or coordinates. `unit` is the product's, or one of a fixed list of unit words, else null: `unit_label` is typed freely and could hold a phone or a name. Facts carry the product known when the offer ended.
 - `search_facts`: day, governorate, folded words, times asked, times nothing was found. No person, no address; anything with 5 or more digits is dropped. Counted in memory and flushed every 30 s, so a search never waits for it.
-- `GET /admin/insights?from&to&governorate?&category?` → `{rows, products: [...], unmet_searches: [...], by_day: [...]}` for the admin's own screen.
-- `GET /admin/insights/export?from&to&group=product|category|area|day` → CSV. **A row appears only if it stands on at least 5 different givers and 10 handovers**; smaller groups are added up as `other`. To know the givers without storing them, facts carry a count made per group at write time, never an id.
+- `GET /admin/insights?from&to&governorate?&category?` (dates) → for the admin's own screen only, the running month included:
+
+```ts
+Insights { rows: int,           // offers that ended in the range
+  products: [{ product: Product|null, category, offers: int, handovers: int, quantity: int, handed: int,
+               average_price: Money|null, average_discount: int|null }],        // max 50, most handed over first
+  unmet_searches: [{ words: string, governorate: string|null, asked: int, unmet: int }],  // max 50, most unmet first
+  by_day: [{ day: Date, offers: int, free_offers: int, quantity: int, handed: int }] }
+```
+
+- `GET /admin/insights/export?from&to&group=product|category|area|day` → CSV. It holds **whole, closed calendar months only**, each month standing on its own; a range without one gives 422 on `from`. A month closes when every offer published in it has ended, about 8 days after its last day. Its figures are counted once, then kept in `market_groups` (month, group, figures, number of givers, share of the largest giver; no id of anybody), so two exports of one month are always the same and subtracting two exports shows nothing new.
+- **A row appears only if it stands on at least 5 different givers and 10 handovers and no giver made more than half of them.** Smaller groups are added up as `other`, and `other` must pass the same rule: if it does not, the smallest row shown is added to it until it does; if nothing is left, `other` stands there without numbers. Products are hidden inside their own category, so that a category minus its products shows nothing either. Counts are rounded to 10, `givers_at_least` is a step (5, 10, 20, 50, 100, …), an average price needs 5 givers who sold, there is no lowest or highest price, and the export has no other filter.
+- Columns: `month`, the group's own (`product`: category, name_ar, name_en; `category`: category; `area`: governorate, area_ar, area_en; `day`: day), then offers, handovers, quantity_offered, quantity_handed_over, average_price, average_discount_percent, givers_at_least. `other` stands in the first group column that is hidden.
 - There is no export of people, of who gave to whom, or of homes, and none may be added to this route. The trace export for safety cases stays as it is.
 - The account screen has a page "What is stored and why" in both languages, in plain words, that says this. Its final wording belongs to the owner's law office.
 
 ### 14.6 Acceptance, added to the ruling's list
 
-29. Fifty handovers between two accounts give `people: 1` and never `trusted`.
-30. No response to anybody but the giver of that claim or an admin reveals a taker's record; none reveals a number of free meals. Checked over every route.
+29. Fifty handovers between two accounts give `people: 1` and never `trusted`, whichever way the food went.
+30. No response to anybody but the giver of that claim or an admin reveals a taker's record, not even whether a person who gives also takes; none reveals a number of free meals. Checked over every route.
 31. An alias replaces the first name in every response, message and notice; trace, search and reports show the real name beside it.
-32. A business past its date cannot publish or resume, its live claims still finish, and approval opens it again. Moving the clock proves it.
+32. A business past its date cannot publish, resume or enlarge an offer, its live claims still finish, and approval opens it again. Moving the clock proves it.
 33. A verified business that changes its name loses the mark.
 34. A typed title becomes a `ProductName`, an admin turns it into a product, the form suggests it, and past listings carry it.
-35. The export of a group with 4 givers shows only `other`; the database columns of both fact tables hold no id of a person, provider or listing.
+35. The export of a group with 4 givers shows only `other`, and neither `other`, nor two exports subtracted, nor one grouping subtracted from another shows that group; the database columns of both fact tables and of `market_groups` hold no id of a person, provider or listing.
 36. The load test of item 15 still passes with trust on every card.
 
 ## 15. Nothing thrown away: falling prices, factory lots, feed, fixed products (added 30 Dec 2026)
@@ -938,3 +955,35 @@ What medicine somebody takes says something about their health. It is seen by th
 51. A donated pack can never get a price.
 52. Medicines never appear among food, and no notice, message preview, export or public page names one.
 53. Freezing a batch stops its offers and warns exactly those who took it.
+
+## 17. Everything fit for people: butchers, fishmongers, restaurants, and food kept cold (added 30 Dec 2026)
+
+Asked for by the owner: any shop may offer any food as long as people can safely eat it. Built **after section 15 and before section 16**.
+
+### 17.1 Who and what
+
+- No kind of business is tied to a category: a butcher may sell sauces and a restaurant raw meat. What stops an offer is 15.3 and this section, nothing else.
+- `provider_kind` gains `fish_shop` سمّاك / Fishmonger · `poultry_shop` محل فرّوج / Poultry shop · `dairy_shop` ألبان وأجبان / Dairy shop · `roastery` محمصة / Roastery · `caterer` مطبخ وتعهدات / Caterer · `stall` بسطة / Street stall. The Arabic name of `butcher` becomes "لحّام (قصّاب)".
+
+### 17.2 Food kept cold
+
+- `ListingInput.storage: "room"|"chilled"|"frozen"`, on every `Card` and claim. Required for `meat`, `fish`, `dairy_eggs`, `cooked` and `frozen`; `room` is refused for raw meat, raw fish and `frozen` (`MUST_BE_COLD`).
+- `raw: boolean` is required for `meat` and `fish`. With `raw: true`:
+  - `cut_on: Date` (the day it was cut or caught) is required and shown to the buyer.
+  - Chilled, `pickup_end` may be at most this long after `cut_on`: minced meat, poultry, offal and fish 2 days, whole cuts 5 days (`raw_kind: "mince"|"poultry"|"offal"|"fish"|"cut"`; `TOO_OLD_RAW`). The pickup window is at most 12 hours.
+  - A home may give raw meat away only for free and only on the day it was cut, so that the meat of a sacrifice can be shared at the feast. Raw fish and raw poultry are not taken from homes (`RAW_FROM_HOME`).
+- For everything `chilled` or `frozen` the giver answers one question before publishing: "ضلت باردة، وما انقطعت الكهربا عن البرّاد أكتر من 4 ساعات؟" (`cold_unbroken: true`, else `UNSAFE_FOR_ALL`). It is asked again when a paused offer is resumed and at every `/shelf/{id}/publish`.
+- Thawed food is not offered as `frozen`. Meat and fish never become feed (15.4).
+- The taker sees "خدها عالبيت دغري وحطها بالبرّاد" on the booking.
+- The day limits live in `app/reference` beside the table of 15.3. They are a careful start; **the food-safety specialist confirms them too.**
+
+### 17.3 More market data, still without a person
+
+`market_facts` is written from the first offer on and **kept without a time limit**. It gains: `reason`, `defects`, `storage`, `raw`, `purpose`, `price_kind`, `bulk`, how many times the offer was opened (a number, no viewer), and `sold_at: [{percent_off, units, minutes_before_end}]`, that is, at which discount and how late food really sells. The export of 14.5 gains `group=discount` with the same rules for small groups.
+
+### 17.4 Acceptance, added to the list
+
+54. Every kind of business can offer every food category.
+55. Raw meat or fish without `cut_on`, past its days, at room temperature or with a broken cold chain is refused by every route that creates, edits, resumes, continues or publishes from a shelf item.
+56. A home can share raw meat for free on the day it was cut, and in no other way.
+57. The units in `sold_at` add up to the units handed over, over the demo data.
