@@ -31,7 +31,7 @@ from app.services.cards import Viewpoint
 router = APIRouter(prefix="/listings", tags=["listings"])
 
 
-def viewpoint(
+async def viewpoint(
     lat: Annotated[Latitude | None, Query()] = None,
     lng: Annotated[Longitude | None, Query()] = None,
 ) -> Viewpoint | None:
@@ -46,7 +46,7 @@ def post_listing(data: ListingInput, user: Caller, key: IdempotencyKey, db: Db) 
     return listings.create(db, user, data, key)
 
 
-def _ids(ids: Annotated[str | None, Query(max_length=2000)] = None) -> list[uuid.UUID] | None:
+async def _ids(ids: Annotated[str | None, Query(max_length=2000)] = None) -> list[uuid.UUID] | None:
     if ids is None:
         return None
     try:

@@ -177,8 +177,8 @@ def tile_of(lat: float, lng: float) -> tuple[int, int]:
     return min(max(int(x), 0), size - 1), min(max(int(y), 0), size - 1)
 
 
-def tile_corner(x: int, y: int, zoom: int) -> tuple[float, float]:
-    """Latitude and longitude of the north-west corner of a tile."""
+def tile_corner(x: float, y: float, zoom: int) -> tuple[float, float]:
+    """Latitude and longitude of the north-west corner of a tile, or of a point inside."""
     size = 1 << zoom
     lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / size))))
     return lat, x / size * 360 - 180

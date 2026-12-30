@@ -1,10 +1,12 @@
 .venv/
 media_store/
-__pycache__/
+tests/
+loadtest/
+**/__pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.coverage
 *.egg-info/
-.env
-.git/
+.env*

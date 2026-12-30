@@ -1,4 +1,9 @@
-"""Who is calling, and the database session of the request."""
+"""Who is calling, and the database session of the request.
+
+Dependencies that only look at values are ``async``: a plain function would be sent to a
+worker thread and back, which costs more than the function itself. Whatever asks the
+database stays a plain function, so that it never blocks other requests.
+"""
 
 from __future__ import annotations
 
@@ -39,13 +44,13 @@ def optional_user(request: Request, db: Db) -> User | None:
     return user
 
 
-def current_user(user: Annotated[User | None, Depends(optional_user)]) -> User:
+async def current_user(user: Annotated[User | None, Depends(optional_user)]) -> User:
     if user is None:
         raise AppError("UNAUTHORIZED")
     return user
 
 
-def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
+async def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
     if user.role != "admin":
         raise AppError("FORBIDDEN")
     return user
@@ -56,14 +61,14 @@ Caller = Annotated[User, Depends(current_user)]
 Admin = Annotated[User, Depends(admin_user)]
 
 
-def idempotency_key(idempotency_key: Annotated[str | None, Header()] = None) -> uuid.UUID:
+async def idempotency_key(idempotency_key: Annotated[str | None, Header()] = None) -> uuid.UUID:
     try:
         return uuid.UUID(idempotency_key or "")
     except ValueError:
         raise AppError("BAD_REQUEST", "Idempotency-Key must be a UUID") from None
 
 
-def device_id(x_device_id: Annotated[str | None, Header()] = None) -> uuid.UUID | None:
+async def device_id(x_device_id: Annotated[str | None, Header()] = None) -> uuid.UUID | None:
     """A random number per install. Anything unreadable is simply not recorded."""
     try:
         return uuid.UUID(x_device_id) if x_device_id else None

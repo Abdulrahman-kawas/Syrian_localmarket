@@ -1,58 +1,52 @@
-import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { signIn } from '../api/client';
+import { api } from '../api/endpoints';
+import { useI18n } from '../i18n';
+import { LanguageSwitch } from '../ui/Shell';
 
-export function Login() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      await login(email, password);
-      navigate('/complaints');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
-      setBusy(false);
-    }
-  }
-
+export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
+  const { t, error, language } = useI18n();
+  const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity }).data;
+  const login = useMutation({
+    mutationFn: ({ identifier, password }: { identifier: string; password: string }) => signIn(identifier, password),
+    onSuccess: onSignedIn,
+  });
   return (
-    <div className="login-wrap">
-      <form className="card login-card" onSubmit={onSubmit}>
-        <h1>LocalMarket Admin</h1>
-        <p className="muted">Sign in with an administrator account.</p>
-        <label>
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoFocus
-          />
+    <main className="login">
+      <div className="head">
+        <h1>{config ? (language === 'ar' ? config.app.name_ar : config.app.name_en) : t('login.title')}</h1>
+        <span className="end">
+          <LanguageSwitch />
+        </span>
+      </div>
+      {config ? <p className="soft">{t('login.title')}</p> : null}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          login.mutate({
+            identifier: String(values.get('identifier')).trim(),
+            password: String(values.get('password')),
+          });
+        }}
+      >
+        <label className="field">
+          {t('login.identifier')}
+          <input name="identifier" dir="ltr" autoComplete="username" required />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+        <label className="field">
+          {t('login.password')}
+          <input name="password" type="password" dir="ltr" autoComplete="current-password" required />
         </label>
-        {error && <div className="error">{error}</div>}
-        <button className="primary" disabled={busy} type="submit">
-          {busy ? 'Signing in…' : 'Sign in'}
+        {login.error ? (
+          <p role="alert" className="note danger">
+            {error(login.error)}
+          </p>
+        ) : null}
+        <button type="submit" className="main" disabled={login.isPending}>
+          {t(login.isPending ? 'common.loading' : 'login.submit')}
         </button>
       </form>
-    </div>
+    </main>
   );
 }

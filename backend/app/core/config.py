@@ -141,6 +141,8 @@ class Settings(BaseSettings):
     # Days to keep phone and e-mail in finished custody records. None = keep.
     custody_contact_days: int | None = Field(default=None, ge=1)
     rate_limit_enabled: bool = True
+    # Only for python -m app.db.demo, which production refuses.
+    seed_admin_password: str = _secret()
 
     # --- Images --------------------------------------------------------------
     max_upload_size_mb: int = Field(default=10, ge=1)

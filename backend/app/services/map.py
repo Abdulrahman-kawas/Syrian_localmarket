@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import case, func, literal_column, select
+from sqlalchemy import Double, case, func, literal_column, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
@@ -32,7 +32,6 @@ _IDS_PER_PLACE = 20
 # A tile is 512 px wide on screen and is split into 4 x 4 cells.
 _CELL_SHIFT = 2
 _MAX_TILES = 48
-_INDEX_FROM_ZOOM = 9
 _KEEP_SECONDS = 30
 _KEEP_TILES = 4_096
 _BBOX_PADDING = 0.0005
@@ -195,30 +194,26 @@ def _count(
     shift = TILE_ZOOM - zoom
     left, right = min(t.x for t in result), max(t.x for t in result)
     top, bottom = min(t.y for t in result), max(t.y for t in result)
-    north, west = tile_corner(left, top, zoom)
-    south, east = tile_corner(right + 1, bottom + 1, zoom)
     cell = max(shift - _CELL_SHIFT, 0)
-    cell_x = Listing.tile_x.op(">>")(literal_column(str(cell)))
-    cell_y = Listing.tile_y.op(">>")(literal_column(str(cell)))
+    x, y = Listing.tile_x, Listing.tile_y
+    # Only columns of ix_listings_tiles, so the table itself is not read.
     rows = db.execute(
         select(
-            cell_x.label("x"),
-            cell_y.label("y"),
+            x.op(">>")(literal_column(str(cell))).label("x"),
+            y.op(">>")(literal_column(str(cell))).label("y"),
             func.count().label("count"),
             func.count().filter(Listing.offer_type == "free").label("free_count"),
-            func.avg(Listing.public_lat).label("lat"),
-            func.avg(Listing.public_lng).label("lng"),
-            func.min(Listing.public_lng).label("west"),
-            func.min(Listing.public_lat).label("south"),
-            func.max(Listing.public_lng).label("east"),
-            func.max(Listing.public_lat).label("north"),
+            func.avg(x, type_=Double).label("middle_x"),
+            func.avg(y, type_=Double).label("middle_y"),
+            func.min(x).label("west"),
+            func.min(y).label("north"),
+            func.max(x).label("east"),
+            func.max(y).label("south"),
         )
         .where(
             Listing.status == "active",
-            # Far out, reading the table beats the index; close up it is the other way.
-            *([inside(Listing, west, south, east, north)] if zoom >= _INDEX_FROM_ZOOM else []),
-            Listing.tile_x.between(left << shift, ((right + 1) << shift) - 1),
-            Listing.tile_y.between(top << shift, ((bottom + 1) << shift) - 1),
+            x.between(left << shift, ((right + 1) << shift) - 1),
+            y.between(top << shift, ((bottom + 1) << shift) - 1),
             *filters.conditions(Listing),
         )
         .group_by("x", "y")
@@ -232,14 +227,20 @@ def _count(
 
 
 def _cluster(row: Any) -> dict[str, Any]:
+    """Positions come from the 30 m grid, each offer standing in the middle of its cell."""
+    lat, lng = tile_corner(float(row.middle_x) + 0.5, float(row.middle_y) + 0.5, TILE_ZOOM)
+    north, west = tile_corner(row.west, row.north, TILE_ZOOM)
+    south, east = tile_corner(row.east + 1, row.south + 1, TILE_ZOOM)
     pad = _BBOX_PADDING
     return {
-        "lat": round(row.lat, 6),
-        "lng": round(row.lng, 6),
+        "lat": round(lat, 6),
+        "lng": round(lng, 6),
         "count": row.count,
         "free_count": row.free_count,
-        "bbox": tuple(
-            round(value, 6)
-            for value in (row.west - pad, row.south - pad, row.east + pad, row.north + pad)
+        "bbox": (
+            round(west - pad, 6),
+            round(south - pad, 6),
+            round(east + pad, 6),
+            round(north + pad, 6),
         ),
     }

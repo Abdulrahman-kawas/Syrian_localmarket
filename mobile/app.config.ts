@@ -1,56 +1,50 @@
-import Expo from 'expo/config';
+import type { ExpoConfig } from 'expo/config';
+// The working name lives in this one file.
+import brand from './src/brand.json';
 
-export default {
-  ...Expo,
-  name: 'LocalMarket',
+const BASALT = '#253035';
+
+const config: ExpoConfig = {
+  name: brand.name,
   slug: 'localmarket',
-  version: '0.1.0',
+  scheme: 'localmarket',
+  version: '0.2.0',
   orientation: 'portrait',
-  icon: './assets/icon.png',
+  icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
-  splash: {
-    image: './assets/splash.png',
-    resizeMode: 'contain',
-    backgroundColor: '#0F3D2E',
-  },
-  assetBundlePatterns: ['**/*'],
+  backgroundColor: '#ECEEEB',
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.localmarket.app',
-    // Certificate pinning (iOS 14+, release builds — not Expo Go). Replace the
-    // placeholder with the real SPKI SHA-256 pin (see docs/CERT_PINNING.md).
-    infoPlist: {
-      NSAppTransportSecurity: {
-        NSPinnedDomains: {
-          'api.localmarket.app': {
-            NSIncludesSubdomains: true,
-            NSPinnedCAIdentities: [
-              { 'SPKI-SHA256-BASE64': 'REPLACE_WITH_REAL_SPKI_PIN_BASE64=' },
-            ],
-          },
-        },
-      },
-    },
   },
   android: {
-    adaptiveIcon: {
-      foregroundImage: './assets/adaptive-icon.png',
-      backgroundColor: '#0F3D2E',
-    },
     package: 'com.localmarket.app',
+    adaptiveIcon: {
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      backgroundImage: './assets/images/android-icon-background.png',
+      monochromeImage: './assets/images/android-icon-monochrome.png',
+      backgroundColor: BASALT,
+    },
   },
   web: {
-    favicon: './assets/favicon.png',
+    bundler: 'metro',
+    // Language, theme and governorate come from the device, so there is nothing to render ahead of time.
+    output: 'single',
+    name: `${brand.name} | ${brand.nameLatin}`,
+    lang: 'ar',
+    favicon: './assets/images/favicon.png',
   },
   plugins: [
     'expo-router',
-    // Android certificate pinning via a network-security-config pin-set.
+    'expo-secure-store',
+    'expo-sqlite',
+    ['expo-localization', { supportsRTL: true, supportedLocales: ['ar', 'en'] }],
     [
-      './plugins/withAndroidCertPinning',
-      {
-        host: 'api.localmarket.app',
-        pins: ['REPLACE_WITH_REAL_SPKI_PIN_BASE64='],
-      },
+      'expo-splash-screen',
+      { image: './assets/images/splash-icon.png', imageWidth: 168, backgroundColor: BASALT },
     ],
   ],
+  experiments: { typedRoutes: true, reactCompiler: true },
 };
+
+export default config;

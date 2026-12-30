@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+from collections.abc import Sequence
 from typing import Annotated, Any
 
 from fastapi import Query
@@ -46,7 +47,7 @@ def decode_cursor(cursor: str | None, *kinds: type) -> tuple[Any, ...] | None:
         raise invalid("cursor", "not a cursor of this list") from None
 
 
-def page[T](rows: list[T], limit: int, cursor_of: Any) -> dict[str, Any]:
+def page[T](rows: Sequence[T], limit: int, cursor_of: Any) -> dict[str, Any]:
     """Build a page from ``limit + 1`` rows."""
     more = len(rows) > limit
     shown = rows[:limit]

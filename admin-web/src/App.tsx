@@ -1,71 +1,52 @@
-import { Navigate, Route, Routes, NavLink } from 'react-router-dom';
-import { useAuth } from './auth';
-import { Login } from './pages/Login';
-import { Complaints } from './pages/Complaints';
-import { Users } from './pages/Users';
-import { Audit } from './pages/Audit';
-import type { ReactNode } from 'react';
-
-function RequireAuth({ children }: { children: ReactNode }) {
-  const { isAuthed } = useAuth();
-  return isAuthed ? <>{children}</> : <Navigate to="/login" replace />;
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  const { logout } = useAuth();
-  return (
-    <div className="shell">
-      <header className="topbar">
-        <span className="brand">LocalMarket Admin</span>
-        <nav>
-          <NavLink to="/complaints">Complaints</NavLink>
-          <NavLink to="/users">Users</NavLink>
-          <NavLink to="/audit">Audit Log</NavLink>
-        </nav>
-        <button className="linkbtn" onClick={logout}>
-          Sign out
-        </button>
-      </header>
-      <main className="content">{children}</main>
-    </div>
-  );
-}
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Route, Routes } from 'react-router';
+import { hasSession, onSessionEnd, signOut } from './api/client';
+import { AuditPage } from './pages/Audit';
+import { JobsPage } from './pages/Jobs';
+import { ListingsPage } from './pages/Listings';
+import { LoginPage } from './pages/Login';
+import { OverviewPage } from './pages/Overview';
+import { ProviderPage, ProvidersPage } from './pages/Providers';
+import { ReportsPage } from './pages/Reports';
+import { SearchPage } from './pages/Search';
+import { TracePage } from './pages/Trace';
+import { UserPage, UsersPage } from './pages/Users';
+import { Shell } from './ui/Shell';
+import { useI18n } from './i18n';
 
 export function App() {
+  const { t } = useI18n();
+  const queries = useQueryClient();
+  const [signedIn, setSignedIn] = useState(hasSession);
+  useEffect(() => {
+    onSessionEnd(() => {
+      queries.clear();
+      setSignedIn(false);
+    });
+  }, [queries]);
+  if (!signedIn) return <LoginPage onSignedIn={() => setSignedIn(true)} />;
+  const leave = () => {
+    queries.clear();
+    setSignedIn(false);
+    void signOut();
+  };
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route
-        path="/complaints"
-        element={
-          <RequireAuth>
-            <Shell>
-              <Complaints />
-            </Shell>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/users"
-        element={
-          <RequireAuth>
-            <Shell>
-              <Users />
-            </Shell>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/audit"
-        element={
-          <RequireAuth>
-            <Shell>
-              <Audit />
-            </Shell>
-          </RequireAuth>
-        }
-      />
-      <Route path="*" element={<Navigate to="/complaints" replace />} />
-    </Routes>
+    <Shell onSignOut={leave}>
+      <Routes>
+        <Route index element={<OverviewPage />} />
+        <Route path="search" element={<SearchPage />} />
+        <Route path="trace/:by/:id" element={<TracePage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="offers" element={<ListingsPage />} />
+        <Route path="providers" element={<ProvidersPage />} />
+        <Route path="providers/:id" element={<ProviderPage />} />
+        <Route path="people" element={<UsersPage />} />
+        <Route path="people/:id" element={<UserPage />} />
+        <Route path="jobs" element={<JobsPage />} />
+        <Route path="log" element={<AuditPage />} />
+        <Route path="*" element={<p>{t('error.NOT_FOUND')}</p>} />
+      </Routes>
+    </Shell>
   );
 }

@@ -21,7 +21,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal, engine
 from app.providers.push import PushMessage, PushOutcome
 from app.reference import NoticeType
-from app.services import jobs, notices, texts
+from app.services import jobs, lifecycle, notices, texts
 from tests.conftest import TEST_DATABASE_URL, requires_db
 from tests.world import World, in_minutes, number_now, ok
 
@@ -53,7 +53,7 @@ def test_overdue_claims_end_without_anybody_looking(world: World, travel) -> Non
     travel(minutes=71)
     with SessionLocal() as db:
         assert worker.end_overdue_claims(db) == 2
-    states = dict(
+    states: dict[str, str] = dict(
         engine.connect()
         .execute(text("SELECT id::text, state || ' ' || end_reason FROM claims"))
         .all()
@@ -69,14 +69,14 @@ def test_overdue_claims_end_without_anybody_looking(world: World, travel) -> Non
 def test_one_broken_listing_does_not_hold_up_the_others(world: World, travel, monkeypatch) -> None:
     claims = [world.person().claim(world.person("ليلى").share()) for _ in range(3)]
     travel(minutes=20)
-    real, broken = worker.lifecycle.expire_overdue, uuid.UUID(claims[0]["listing"]["id"])
+    real, broken = lifecycle.expire_overdue, uuid.UUID(claims[0]["listing"]["id"])
 
     def sometimes(db: Any, listing: Any) -> None:
         if listing.id == broken:
             raise RuntimeError("a bug")
         real(db, listing)
 
-    monkeypatch.setattr(worker.lifecycle, "expire_overdue", sometimes)
+    monkeypatch.setattr(lifecycle, "expire_overdue", sometimes)
     with SessionLocal() as db:
         assert worker.end_overdue_claims(db) == 2
 

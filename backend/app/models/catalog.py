@@ -138,6 +138,13 @@ class Listing(Base):
             text("id DESC"),
             postgresql_where=_ACTIVE,
         ),
+        Index(
+            "ix_listings_tiles",
+            "tile_x",
+            "tile_y",
+            postgresql_include=["pickup_end", "offer_type", "category"],
+            postgresql_where=_ACTIVE,
+        ),
         Index("ix_listings_search", "search", postgresql_using="gin", postgresql_where=_ACTIVE),
         Index("ix_listings_provider", "provider_id", text("id DESC")),
         Index(

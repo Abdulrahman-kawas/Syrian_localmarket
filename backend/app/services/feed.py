@@ -9,12 +9,13 @@ equally far away.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Double, false, func, literal, select, tuple_
+from sqlalchemy import ColumnElement, Double, Select, false, func, literal, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -100,20 +101,16 @@ def search(
     if chosen in ("nearest", "discount") and viewpoint is None:
         raise invalid("sort", f"'{chosen}' needs lat and lng")
     summary: dict[str, Any] | None = None
-    result: dict[str, Any]
-    if chosen == "nearest":
-        assert viewpoint
-        rows, more, next_cursor, summary = _nearest(db, filters, viewpoint, limit, cursor)
-        result = {"items": rows, "has_more": more, "next_cursor": next_cursor}
+    if viewpoint and chosen == "nearest":
+        result, summary = _nearest(db, filters, viewpoint, limit, cursor)
     else:
-        if chosen == "discount":
-            assert viewpoint
+        if viewpoint and chosen == "discount":
             result = _by_discount(db, filters, viewpoint, limit, cursor)
         else:
             result = _by_time(db, filters, chosen, viewpoint, limit, cursor)
         if viewpoint and not cursor:
-            near, _ = _walk(db, filters, viewpoint, None, _SUMMARY_ROWS)
-            summary = _summary(near, viewpoint)
+            first, _ = _walk(db, filters, viewpoint, None, _SUMMARY_ROWS, _closest(viewpoint, 1))
+            summary = _summary(first)
     result["items"] = cards.cards(db, result["items"], viewpoint)
     result["summary"] = summary
     return result
@@ -142,22 +139,52 @@ def by_ids(
 
 
 # --- By distance --------------------------------------------------------------
+# Turns the matching offers near somebody (a subquery with the distance ``d``) into the
+# rows wanted from them. Each row also says in ``matched`` how many there were.
+_Finish = Callable[[Any], Select[Any]]
+
+
+def _closest(viewpoint: cards.Viewpoint, count: int) -> _Finish:
+    def finish(found: Any) -> Select[Any]:
+        within = found.c.d <= (viewpoint.radius_km or 0) * 1000
+        closing = found.c.pickup_end <= clock.utcnow() + _CLOSING_SOON
+        return (
+            select(
+                found,
+                func.count().over().label("matched"),
+                func.count().filter(within).over().label("within"),
+                func.count().filter(within, closing).over().label("closing"),
+            )
+            .order_by(found.c.d)
+            .limit(count)
+        )
+
+    return finish
+
+
+def _summary(rows: Sequence[Any]) -> dict[str, Any]:
+    count, closing = (rows[0].within, rows[0].closing) if rows else (0, 0)
+    return {"count": count, "capped": count >= _SUMMARY_ROWS, "closing_soon": closing}
+
+
 def _nearest(
     db: Session,
     filters: Filters,
     viewpoint: cards.Viewpoint,
     limit: int,
     cursor: str | None,
-) -> tuple[list[Any], bool, str | None, dict[str, Any] | None]:
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
     after = decode_cursor(cursor, float)
-    wanted = limit + 1 if after else max(limit + 1, _SUMMARY_ROWS)
-    rows, horizon = _walk(db, filters, viewpoint, after[0] if after else None, wanted)
-    summary = None if after else _summary(rows, viewpoint)
+    pool = limit + 1 if after else _SUMMARY_ROWS
+    rows, horizon = _walk(
+        db, filters, viewpoint, after[0] if after else None, pool, _closest(viewpoint, limit + 1)
+    )
+    summary = None if after else _summary(rows)
     shown = rows[:limit]
-    if len(rows) > limit:
-        return shown, True, encode_cursor(shown[-1].d), summary
-    # Not full, yet there are neighbours nobody has looked at: let the client go on.
-    return shown, horizon is not None, encode_cursor(horizon) if horizon else None, summary
+    # Not full, yet there are neighbours nobody has looked at: let the client go on there.
+    go_on = shown[-1].d if len(rows) > limit else horizon
+    next_cursor = encode_cursor(go_on) if go_on else None
+    return {"items": shown, "has_more": bool(go_on), "next_cursor": next_cursor}, summary
 
 
 def _walk(
@@ -165,29 +192,27 @@ def _walk(
     filters: Filters,
     viewpoint: cards.Viewpoint,
     after: float | None,
-    wanted: int,
-) -> tuple[list[Any], float | None]:
-    """Up to ``wanted`` matching offers by distance, and how far we looked if we stopped
-    before the last offer."""
+    pool: int,
+    finish: _Finish,
+) -> tuple[Sequence[Any], float | None]:
+    """The wanted rows out of the ``pool`` nearest matching offers, and how far we looked
+    if we stopped before the last offer."""
     if filters.provider_id:
         # At most a few hundred offers: read them all through their own index.
-        return _all_by_distance(db, filters, viewpoint, after, wanted), None
-    rows: list[Any] = []
+        return _all_by_distance(db, filters, viewpoint, after, pool, finish), None
+    rows: Sequence[Any] = []
     for look in _LOOKS:
         near = _neighbours(filters, viewpoint, after, look)
-        rows = list(
-            db.execute(
-                select(near).where(*filters.conditions(near.c)).order_by(near.c.d).limit(wanted)
-            ).all()
-        )
-        if len(rows) >= wanted:
+        found = select(near).where(*filters.conditions(near.c)).order_by(near.c.d).limit(pool)
+        rows = db.execute(finish(found.subquery("found"))).all()
+        if rows and rows[0].matched >= pool:
             return rows, None
         seen, horizon = db.execute(select(func.count(), func.max(near.c.d))).one()
         if seen < look:
             return rows, None
         if filters.q is not None:
             # A rare word: the word index knows all its offers.
-            return _all_by_distance(db, filters, viewpoint, after, wanted), None
+            return _all_by_distance(db, filters, viewpoint, after, pool, finish), None
     return rows, horizon
 
 
@@ -214,29 +239,19 @@ def _all_by_distance(
     filters: Filters,
     viewpoint: cards.Viewpoint,
     after: float | None,
-    wanted: int,
-) -> list[Any]:
-    found = (
+    pool: int,
+    finish: _Finish,
+) -> Sequence[Any]:
+    every = (
         select(*cards.CARD_COLUMNS, distance_from(Listing, viewpoint).label("d"))
         .where(Listing.status == "active", *filters.conditions(Listing))
-        .cte("found")
+        .cte("every")
         .prefix_with("MATERIALIZED")
     )
-    query = select(found).order_by(found.c.d).limit(wanted)
+    found = select(every).order_by(every.c.d).limit(pool)
     if after is not None:
-        query = query.where(found.c.d > after)
-    return list(db.execute(query).all())
-
-
-def _summary(rows: list[Any], viewpoint: cards.Viewpoint) -> dict[str, Any]:
-    metres = (viewpoint.radius_km or 0) * 1000
-    near = [row for row in rows[:_SUMMARY_ROWS] if row.d <= metres]
-    soon = clock.utcnow() + _CLOSING_SOON
-    return {
-        "count": len(near),
-        "capped": len(near) >= _SUMMARY_ROWS,
-        "closing_soon": sum(row.pickup_end <= soon for row in near),
-    }
+        found = found.where(every.c.d > after)
+    return db.execute(finish(found.subquery("found"))).all()
 
 
 def _by_discount(
@@ -247,14 +262,16 @@ def _by_discount(
     cursor: str | None,
 ) -> dict[str, Any]:
     """The best offers among the thousand nearest. Free food counts as 100 %."""
-    rows, _ = _walk(db, filters, viewpoint, None, _DISCOUNT_POOL)
-
-    def rank(row: Any) -> tuple[int, float]:
-        return -(100 if row.discount_percent is None else row.discount_percent), row.d
-
     after = decode_cursor(cursor, int, float)
-    ranked = sorted((row for row in rows if after is None or rank(row) > after), key=rank)
-    return page(ranked[: limit + 1], limit, lambda row: encode_cursor(*rank(row)))
+
+    def finish(found: Any) -> Select[Any]:
+        counted = select(found, func.count().over().label("matched")).subquery("counted")
+        rank = -func.coalesce(counted.c.discount_percent, 100)
+        query = select(counted, rank.label("rank")).order_by(rank, counted.c.d).limit(limit + 1)
+        return query.where(tuple_(rank, counted.c.d) > tuple_(*after)) if after else query
+
+    rows, _ = _walk(db, filters, viewpoint, None, _DISCOUNT_POOL, finish)
+    return page(rows, limit, lambda row: encode_cursor(row.rank, row.d))
 
 
 # --- By time ------------------------------------------------------------------
