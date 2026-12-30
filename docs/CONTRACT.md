@@ -713,3 +713,101 @@ Clients: `EXPO_PUBLIC_API_URL` (mobile), `VITE_API_URL` (admin), both including 
 Seeded `places`: at least 120 towns and city quarters with Arabic and English names; a test proves each lies inside its governorate or within 5 km of it.
 
 Removed from the API, tables kept only if old data needs them: `/products`, `/sellers`, `/qr`, `/search`, `/maps`, `/delivery`, `/reviews`, `/complaints`, `/notifications`, subscriptions, `PUT /users/me/location`. Not in v1, do not build screens or stubs for them: reviews, "tell me when free", nearby alerts, AI drafts, in-app routing, swapped handover direction, partial handover.
+
+## 14. Trust, aliases, product names, market data (added 30 Dec 2026)
+
+Asked for by the owner. Where this section and an earlier one differ, this one wins. Ships as new migrations; existing rows keep working.
+
+### 14.1 Trust, shown wherever a giver or a taker is shown
+
+```ts
+Trust {
+  verified: boolean,          // business: an admin checked it. Person: an admin checked who they are
+  phone_confirmed: boolean,   // proven by a code sent to that number
+  alias: boolean,             // the name shown is not the real one
+  deals: int,                 // completed handovers that count, both directions added up
+  people: int,                // with how many different people
+  last_deal: "week"|"month"|"older"|null,
+  since: Ts,                  // day of joining, 00:00 Damascus
+  badge: "new"|"active"|"trusted"
+}
+```
+
+- `Provider.trust: Trust` and `Claim.counterparty.trust: Trust`. `Card.provider` gains `verified: boolean, deals: int`; `MapPlace` gains `verified: boolean`. `completed_count` and `handovers_count` stay for old clients.
+- A handover **counts** if its strength is 2 or more, or it is an `attest` the other side confirmed. Disputed ones do not count until the dispute is closed for the giver.
+- `people` is what makes the number hard to fake: a hundred deals between two friends are `deals: 100, people: 1`. Kept in `deal_pairs (provider_id, user_id, deals, last_at)`, written in the transaction that completes the claim.
+- `badge`: `trusted` = verified, `people >= 10`, and no upheld report in 180 days. `active` = `people >= 3`. Otherwise `new`.
+- **Dignity rule.** What a person *took* is never public. A taker's `Trust` is seen only by the giver of that claim, `deals` is one number for sales and free meals together, and no response says how many free meals somebody received. Admins see the full record as before.
+- The giver additionally sees `counterparty.no_shows_90d: int` while a claim waits for an answer. Receivers get `null`.
+- `GET /listings` accepts `verified=true`.
+
+### 14.2 Alias for people
+
+- `Me` and `PATCH /users/me` gain `alias: string|null` (2 to 30 characters; `null` removes it). Everybody else then sees the alias in place of `first_name`, and `Card.provider.name` of a home is the alias instead of `null`.
+- The real name stays required at sign-up, is stored with every handover, and is shown to admins beside the alias in search, trace and reports. **An alias never hides anyone from the record.**
+- Whoever sees an alias is told so (`Trust.alias`).
+- Refused with 422 `ALIAS_NOT_ALLOWED`: digits in a row of 5 or more, links, `@`, words that claim a role (admin, support, verified, the app's name, in both languages), and the name of a verified business (compared after the usual Arabic folding). One change per 30 days: 429 `ALIAS_TOO_SOON` with `until`.
+- Businesses have no alias. Their real name and exact point are what the map shows.
+
+### 14.3 Verification
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/verifications` | U, or G owner with `provider_id` | `{provider_id?, register_no?: 40, note?: 500, media_ids?: max 4}` | 201 `Verification`; 409 `ALREADY_PENDING` |
+| GET `/verifications/mine` | U | | `Verification[]`, newest first |
+| GET `/admin/verifications` | A | `state=pending`, cursor | Page of `Verification & {provider: AdminProvider\|null, user: AdminUser, register_no, images: Image[]}` |
+| POST `/admin/verifications/{id}/decide` | A | `{approve: bool, reason?: 2-500}` (reason required to refuse) | the row; writes an audit row, sends notice `verification_result` |
+| POST `/admin/providers/{id}/unverify`, `/admin/users/{id}/unverify` | A | `{reason}` | the row |
+
+`Verification { id, provider_id: Uuid|null, state: "pending"|"verified"|"rejected", reason: string|null, submitted_at: Ts, decided_at: Ts|null }`
+
+- **Business:** a phone and at least one picture of its front or sign. Uploaded pictures have public addresses, so the app says plainly not to photograph papers; a register number is typed and only admins see it.
+- **Person:** optional, no pictures accepted (`media_ids` gives 422). An admin contacts the person and decides. Identity papers are never stored.
+- **Not at first, but in the end.** A new business may publish at once and is shown as not verified. `Provider.verify_by: Ts|null` (members only) is `created_at + BUSINESS_VERIFY_GRACE_DAYS` (default 30, `0` = before the first offer, `-1` = never). After it, publishing or resuming an offer gives 403 `VERIFICATION_REQUIRED`; offers already live run to their end and claims on them are honoured. Reminder notices `verify_reminder` 14, 7 and 1 day before. While a request is pending the deadline does not bite. Businesses that exist when this ships count from that day.
+- Changing name, kind, or the point by more than 200 m removes the mark and gives 14 days to be checked again.
+- Listing report kinds gain `fake_business`.
+
+### 14.4 Product names
+
+What people call things is collected as typed, and becomes a fixed list to choose from.
+
+```ts
+Product { id: Uuid, name_ar: string, name_en: string, category: string, unit_label: string|null }
+ProductName { id, text: string, category: string, uses: int, givers: int, first_seen: Ts, last_seen: Ts,
+              state: "new"|"linked"|"ignored", product: Product|null, similar: Product[] /* max 3 */ }
+```
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| GET `/products` | - | `q?, category?, limit?=12` | `Product[]`: matches first, then most used. Cacheable 5 min |
+| GET `/admin/product-names` | A | `state=new, category?, q?, cursor` | Page of `ProductName`, most used first |
+| POST `/admin/products` | A | `{name_ar, name_en, category, unit_label?, from_name_id?}` | 201 `Product` |
+| PATCH `/admin/products/{id}` | A | any field, `active: bool` | `Product` |
+| POST `/admin/product-names/{id}/link` · `/ignore` | A | `{product_id}` · none | `ProductName` |
+
+- `ListingInput` gains `product_id?`. The title stays free and is kept exactly as typed; choosing a product fills it in. `Card` gains `product_id: Uuid|null`.
+- Every published title counts once per listing in `product_names`, keyed by the folded text and category. Runs of 5 or more digits are cut out first, so that no phone number is collected.
+- Linking a name also sets `product_id` on past and future listings with that name, in the worker, in batches.
+- Only products an admin made are ever suggested to people. A raw name never is.
+
+### 14.5 Market data
+
+The owner may sell what the market shows. What is prepared for that holds **no person**.
+
+- `market_facts`, written by the worker when a listing ends: day, hour, governorate, area, provider kind, category, product, offer type, price, original price, discount, unit, quantity offered and handed over, minutes to the first claim and to the last unit, days to expiry. No listing, giver, taker, name, phone, title or coordinates.
+- `search_facts`: day, governorate, folded words, times asked, times nothing was found. No person, no address; anything with 5 or more digits is dropped. Counted in memory and flushed every 30 s, so a search never waits for it.
+- `GET /admin/insights?from&to&governorate?&category?` → `{rows, products: [...], unmet_searches: [...], by_day: [...]}` for the admin's own screen.
+- `GET /admin/insights/export?from&to&group=product|category|area|day` → CSV. **A row appears only if it stands on at least 5 different givers and 10 handovers**; smaller groups are added up as `other`. To know the givers without storing them, facts carry a count made per group at write time, never an id.
+- There is no export of people, of who gave to whom, or of homes, and none may be added to this route. The trace export for safety cases stays as it is.
+- The account screen has a page "What is stored and why" in both languages, in plain words, that says this. Its final wording belongs to the owner's law office.
+
+### 14.6 Acceptance, added to the ruling's list
+
+29. Fifty handovers between two accounts give `people: 1` and never `trusted`.
+30. No response to anybody but the giver of that claim or an admin reveals a taker's record; none reveals a number of free meals. Checked over every route.
+31. An alias replaces the first name in every response, message and notice; trace, search and reports show the real name beside it.
+32. A business past its date cannot publish or resume, its live claims still finish, and approval opens it again. Moving the clock proves it.
+33. A verified business that changes its name loses the mark.
+34. A typed title becomes a `ProductName`, an admin turns it into a product, the form suggests it, and past listings carry it.
+35. The export of a group with 4 givers shows only `other`; the database columns of both fact tables hold no id of a person, provider or listing.
+36. The load test of item 15 still passes with trust on every card.
