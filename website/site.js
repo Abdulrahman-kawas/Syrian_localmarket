@@ -8,9 +8,9 @@ let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0)), street = null, co
 
 // --- the ornament stands on the same lines as the picture, so its light runs on behind the battlements
 const grid = () => {
-  const big = innerWidth > 1000, a = $(big ? '.art.wide' : '.art.slim').getBoundingClientRect(), c = $('#wall').getBoundingClientRect(), k = a.height / (big ? 900 : 380), flip = big && root.dir === 'ltr';
-  const x = flip ? a.right - c.left - 330 * k : a.left - c.left + (big ? 330 : 180) * k, edge = flip ? a.right - c.left - 770 * k : a.left - c.left + 770 * k;
-  return { step: (big ? 220 : 120) * k, x, y: a.top - c.top + (big ? 520 : 190) * k, down: !big, from: big ? edge - (flip ? 0 : 60) * k : 300 * k, to: big ? edge + (flip ? -170 : 170) * k : 345 * k };
+  const big = getComputedStyle($('.art.wide')).display !== 'none', a = $(big ? '.art.wide' : '.art.slim').getBoundingClientRect(), c = $('#wall').getBoundingClientRect(), k = a.height / (big ? 900 : 394), flip = big && root.dir === 'ltr';
+  const x = flip ? a.right - c.left - 330 * k : a.left - c.left + (big ? 330 : 292.5) * k, edge = flip ? a.right - c.left - 770 * k : a.left - c.left + 770 * k;
+  return { step: (big ? 220 : 120) * k, x, y: a.top - c.top + (big ? 520 : 204) * k, down: !big, from: big ? edge - (flip ? 0 : 60) * k : 310 * k, to: big ? edge + (flip ? -170 : 170) * k : 360 * k };
 };
 Light($('#wall'), { grid });
 

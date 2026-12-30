@@ -9,7 +9,7 @@
 @font-face { font-family: Plex; font-weight: 600; src: url(fonts/ibm-plex-sans-arabic-latin-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; font-display: swap; }
 
 /* --paper page, --tint the one quiet band, --card, --ink, --soft quiet text, --line, --tone green for text, prices and buttons, --onbtn text on it, --less a reduction, --gold, --seam between the pictures */
-:root { --paper: #FFFFFF; --tint: #F3F8F4; --card: #FFFFFF; --ink: #12312A; --soft: #4C635B; --line: #D9E5DD; --tone: #0B5A47; --press: #094B3B; --onbtn: #FFFFFF; --less: #7A5A12; --gold: #C2A05A; --seam: #FFFDF4; --bad: #A8211B; --deep: #0B3D31; --orn: url(img/ornament.svg); --edge: max(20px, 50vw - 590px); color-scheme: light; }
+:root { --paper: #FFFFFF; --tint: #F3F8F4; --card: #FFFFFF; --ink: #12312A; --soft: #4C635B; --line: #D9E5DD; --tone: #0B5A47; --press: #094B3B; --onbtn: #FFFFFF; --less: #7A5A12; --gold: #C2A05A; --seam: #FFFDF4; --bad: #A8211B; --deep: #0B3D31; --orn: url(img/ornament.svg); --side: 20px; --edge: max(var(--side), 50vw - 590px); color-scheme: light; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --paper: #0A2620; --tint: #0D2D26; --card: #12362D; --ink: #EEF5F0; --soft: #A8C2B8; --line: #24513F; --tone: #A6DDBB; --press: #B9E6C9; --onbtn: #0A2620; --less: #E2C789; --gold: #D9BC78; --seam: #E7D9A8; --bad: #FFB4A8; --deep: #0D3229; color-scheme: dark; } }
 :root[data-theme=dark] { --paper: #0A2620; --tint: #0D2D26; --card: #12362D; --ink: #EEF5F0; --soft: #A8C2B8; --line: #24513F; --tone: #A6DDBB; --press: #B9E6C9; --onbtn: #0A2620; --less: #E2C789; --gold: #D9BC78; --seam: #E7D9A8; --bad: #FFB4A8; --deep: #0D3229; color-scheme: dark; }
 .deep { --paper: #0B3D31; --card: #124B3D; --ink: #EEF5F0; --soft: #B4CEC3; --line: #2C6152; --tone: #A6DDBB; --gold: #D9BC78; color: var(--ink); background: var(--deep); }
@@ -27,7 +27,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 button, select { min-height: 44px; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 8px; }
 [hidden] { display: none !important; }
-.wrap { width: min(1180px, 100% - 40px); margin-inline: auto; }
+.wrap { width: min(1180px, 100% - 2 * var(--side));  margin-inline: auto; }
 .sub { max-width: 60ch; margin-top: 12px; color: var(--soft); font-size: 1.06rem; text-wrap: pretty; }
 .fine { font-size: .94rem; line-height: 1.65; color: var(--soft); }
 .bad { color: var(--bad); font-weight: 600; }
@@ -150,20 +150,34 @@ footer { padding: 56px 0; } footer .wrap { display: grid; gap: 28px; }
 .spread::view-transition-old(root), .spread::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 @media (max-width: 1080px) { .top nav { margin-inline-start: 8px; gap: 0; } .top nav a { padding: 8px; font-size: .97rem; } #govs { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); justify-content: normal; } }
-@media (max-width: 1000px) {
-  .top nav a:not(:first-child) { display: none; } .top nav a:first-child { color: var(--tone); font-weight: 600; }
-  .hero { --u: calc(100vw / 390); min-height: 0; } .motif { background: linear-gradient(var(--tone) calc(var(--u) * 320), color-mix(in srgb, var(--tone) 22%, transparent) calc(var(--u) * 400)); -webkit-mask: var(--orn) calc(var(--u) * 120) calc(var(--u) * 130) / calc(var(--u) * 120); mask: var(--orn) calc(var(--u) * 120) calc(var(--u) * 130) / calc(var(--u) * 120); }
-  .art.wide { display: none; } .art.slim { display: block; left: 0; right: 0; width: 100%; height: auto; }
-  .hero .words { width: 100%; margin: 0; padding: calc(83.4vw + 12px) 20px 36px; }
-  .lead { margin-top: 12px; } .go { margin-top: 20px; } .go .btn { flex: 1 1 0; padding: 0 10px; white-space: nowrap; }
-  .near, .offerit, .two-up { grid-template-columns: minmax(0, 1fr); } .mapbox { order: -1; min-height: 300px; } .headline .field { width: 100%; }
+@media (max-width: 1000px) { .near, #hand { grid-template-columns: minmax(0, 1fr); } .near .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mapbox { order: -1; min-height: 420px; } }
+@media (min-width: 700px) { :root { --side: 32px; } }
+
+/* Phones and upright tablets: everything stands on one line down the middle. Wordmark, citadel, star, title, buttons.
+   The drawing is 585 wide with its star in the middle and runs to both edges; a phone sees the inner 390 of it. */
+@media (max-width: 799px), (max-width: 1000px) and (orientation: portrait) {
+  .top:not(.bar) { display: grid; grid-template-columns: 1fr auto 1fr; } .top:not(.bar) .brand { grid-area: 1 / 2; font-size: 2.2rem; }
+  .top nav { grid-area: 1 / 1; margin: 0; margin-inline-start: -8px; } .top nav a { padding: 8px; font-size: .97rem; } .top nav a:nth-child(n+3) { display: none; }
+  .top:not(.bar) #mode { grid-area: 1 / 3; justify-self: end; margin-inline-end: 52px; } .top:not(.bar) #lang { grid-area: 1 / 3; justify-self: end; }
+  .top #lang { width: 44px; padding: 0; font-size: 0; } .top #lang::after { content: "En"; font-size: .97rem; } :root[lang=en] .top #lang::after { content: "ع"; }
+  .hero { --W: min(150vw, max(100vw, 740px)); --u: calc(var(--W) / 585); display: block; min-height: 0; }
+  .motif { --at: calc(50vw - var(--u) * 60) calc(var(--u) * 144) / calc(var(--u) * 120); background: linear-gradient(var(--tone) calc(var(--u) * 330), color-mix(in srgb, var(--tone) 22%, transparent) calc(var(--u) * 410)); -webkit-mask: var(--orn) var(--at); mask: var(--orn) var(--at); }
+  .art.wide { display: none; } .art.slim { display: block; inset-inline: auto; left: calc(50vw - var(--W) / 2); width: var(--W); height: calc(var(--u) * 394); }
+  .hero .words { width: min(100%, 660px); margin: 0 auto; padding: calc(var(--u) * 343 + 24px) 20px 44px; text-align: center; } .hero h1 { font-size: clamp(1.8rem, 9.2vw, 2.6rem); }
+  .hero .lead, .hero .fine { text-wrap: balance; } .lead { margin-top: 12px; } .go { justify-content: center; margin-top: 24px; } .go .btn { flex: 1 1 0; max-width: 220px; padding: 0 10px; white-space: nowrap; } .hero .fine { margin-top: 16px; }
+}
+@media (min-width: 541px) and (max-width: 799px), (min-width: 541px) and (max-width: 1000px) and (orientation: portrait) {  /* more of the drawing shows, so the pictures in it are larger */
+  .art .c { transform: translate(-69.2px, -45px) scale(1.394); } .art .s { transform: translate(-87px, -119px) scale(1.44); } .art .n { transform: translate(-76px, -108px) scale(1.4); }
+}
+@media (min-width: 700px) and (max-width: 799px), (min-width: 700px) and (max-width: 1000px) and (orientation: portrait) { .hero h1 { font-size: clamp(2.6rem, 5.8vw, 3.2rem); } .hero .lead { font-size: 1.15rem; } .hero .words { padding-bottom: 64px; } }
+@media (max-width: 699px) {
+  .top nav { display: none; } .top:not(.bar) { grid-template-columns: 44px 1fr 44px; } .top:not(.bar) .brand { justify-self: center; } .top:not(.bar) #mode { grid-area: 1 / 1; margin: 0; }
+  .near .cards, .offerit, .two-up { grid-template-columns: minmax(0, 1fr); } .mapbox { min-height: 300px; } .headline .field { width: 100%; }
   #steps { grid-template-columns: minmax(0, 1fr); gap: 20px; } #steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr); } #steps li::before { grid-row: span 2; } #steps h3 { margin-top: 0; }
 }
-@media (min-width: 621px) and (max-width: 1000px) { .hero .words { max-width: 640px; margin-inline: auto; } .near .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { #safe { grid-template-columns: minmax(0, 1fr); gap: 20px; } #map text { font-size: 22px; } #govs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rows .pic { width: 116px; } }
 @media (max-width: 480px) {
   .desk { grid-template-columns: minmax(0, 1fr); gap: 14px; } .desk .phone { grid-template-columns: 1fr auto auto; align-items: center; padding: 10px 18px; border-radius: 12px; text-align: start; justify-items: start; } .phone img { width: 46px; height: 46px; padding: 5px; }
-  .top { gap: 6px; padding-inline: 14px; } .top button { padding-inline: 10px; } .top nav { margin-inline-start: 0; } .top nav a { padding: 8px 6px; font-size: .92rem; } .brand { font-size: 1.85rem; } .btn { padding: 0 18px; }
+  .bar { gap: 6px; padding-inline: 14px; } .bar button { padding-inline: 10px; } .bar .brand { font-size: 1.85rem; } .btn { padding: 0 18px; }
 }
-@media (max-width: 359px) { .top nav { visibility: hidden; width: 0; margin-inline: auto; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }

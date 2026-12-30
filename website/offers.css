@@ -98,7 +98,6 @@ dialog .seg { margin-top: 14px; } .fields .seg { margin-top: 0; width: 100%; } .
   .full { width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
 }
 @media (max-width: 440px) { .bar .long { display: none; } .bar .short { display: inline; } .bar select { flex: 0 1 auto; min-width: 0; } }
-@media (max-width: 400px) { .bar #lang { width: 44px; padding: 0; font-size: 0; } .bar #lang::after { content: "En"; font-size: .97rem; } :root[lang=en] .bar #lang::after { content: "ع"; } }
 @media (max-width: 860px) { .full[open] { grid-template: minmax(230px, 44dvh) minmax(0, 1fr) / minmax(0, 1fr); } }
 @media (max-width: 359px) { .bar .brand { font-size: 1.4rem; } :root[lang=en] .bar .brand { font-size: 1.1rem; } .bar .btn.small { padding: 0 8px; } .bar select { max-width: 22vw; } }
 @media (prefers-reduced-motion: reduce) { ::before, ::after, ::view-transition-group(*) { animation: none !important; transition: none !important; } }
