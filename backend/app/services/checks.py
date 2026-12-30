@@ -15,7 +15,7 @@ from app.core.pages import decode_cursor, encode_cursor, page
 from app.models import Provider, User, Verification
 from app.reference import INDIVIDUAL
 from app.schemas.verification import VerificationIn
-from app.services import media, providers, verification
+from app.services import media, providers, streets, verification
 from app.services.admin import provider_row
 from app.services.audit import audit
 from app.services.notices import member_ids, notify
@@ -113,6 +113,7 @@ def for_admin(db: Session, row: Verification, admin: User) -> dict[str, Any]:
         "register_no": row.register_no,
         "note": row.note,
         "images": [images[i] for i in row.media_ids if i in images],
+        "move": row.move,
     }
 
 
@@ -142,7 +143,10 @@ def decide(
     about.reason = reason or None
     about.decided_at, about.decided_by = now, admin.id
     if provider and approve:
+        if about.move:
+            providers.settle(db, provider, about.move)
         about.lat, about.lng = provider.lat, provider.lng
+        streets.learn(db, provider)
     notify(
         db,
         member_ids(db, provider.id) if provider else [user.id],
@@ -151,6 +155,7 @@ def decide(
         name=provider.name if provider else None,
         state=about.state,
         reason=about.reason,
+        **({"move": True} if about.move else {}),
     )
     what = "verification_approve" if approve else "verification_refuse"
     kind, target = ("provider", provider.id) if provider else ("user", user.id)

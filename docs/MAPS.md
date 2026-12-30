@@ -60,6 +60,20 @@ Tiles must be vector tiles in the OpenMapTiles schema. A change needs no new app
 
 `pick-place` moves the map under a fixed mark and saves the middle. It works on the street map; without one, "my place now" fills the point.
 
+The website and the app ask `GET /geo/address` for what lies there and offer the names of the streets as buttons.
+
+## Names of streets
+
+The server knows them from its own table, so nobody else learns where a person stands. Fill it once, and again when there is newer data:
+
+```sh
+cd backend
+python -m app.geo.streets ../website/streets          # the fourteen cities, nothing to download
+python -m app.geo.streets syria-latest.osm.pbf        # the whole country, from Geofabrik; needs: pip install osmium
+```
+
+The street of every shop that is verified is learned as well. Without any import the website reads the names from the tiles of the map.
+
 ## Checks
 
 `src/map/map.test.ts`: no two pins overlap and no offer is lost, grouping does not depend on the order of the answer, scale and direction of the sketch, requests that do not change with a trembling finger, names in both languages, no glyph address.

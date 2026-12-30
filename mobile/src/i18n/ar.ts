@@ -816,6 +816,8 @@ export const ar = {
   'notice.message_new': 'رسالة جديدة من {name}',
   'notice.verification_result': 'تم التوثيق: {name}',
   'notice.verification_refused': 'طلب التوثيق ما انقبل ({name}): {reason}',
+  'notice.move_agreed': '{name} صار عالخريطة بمكانه الجديد.',
+  'notice.move_refused': '{name} ضل محله وموثّق متل ما هو: {reason}',
   'notice.verification_me': 'حسابي',
   'notice.verify_reminder': '{left} لتوثيق {name}. بعدها النشر بيوقف.',
 

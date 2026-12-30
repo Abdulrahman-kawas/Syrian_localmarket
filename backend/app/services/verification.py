@@ -13,12 +13,14 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, func, or_, select, true, update
+from sqlalchemy import ColumnElement, delete, exists, func, or_, select, text, true, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.config import settings
 from app.core.errors import AppError
+from app.core.ids import uuid7
 from app.core.types import ts
 from app.geo import distance_km
 from app.models import Listing, Provider, User, Verification
@@ -26,7 +28,7 @@ from app.reference import INDIVIDUAL
 from app.services.notices import member_ids, notify
 
 AGAIN_DAYS = 14
-MOVED_KM = 0.2
+MOVED_KM = 0.1
 _REMIND_DAYS = (1, 7, 14)
 
 
@@ -152,21 +154,77 @@ def mark_person(db: Session, user: User, when: datetime | None) -> None:
     user.checked_at = when
 
 
-def loses_mark(db: Session, provider: Provider, changed: set[str]) -> bool:
+def loses_mark(provider: Provider, changed: set[str]) -> bool:
     """Whether a verified business is no longer the one that was checked."""
-    if provider.checked_at is None:
+    return provider.checked_at is not None and bool(changed & {"name", "kind"})
+
+
+def ask_to_move(
+    db: Session,
+    provider: Provider,
+    user: User,
+    to: tuple[float, float],
+    address: dict[str, str | None] | None,
+) -> bool:
+    """A verified business stays where it was checked until an administrator agrees to the
+    new place (contract 19.2). True: that is asked now, and nothing else moves."""
+    if to == (provider.lat, provider.lng):
         return False
-    if changed & {"name", "kind"}:
-        return True
+    if provider.checked_at is None or distance_km(*_checked_place(db, provider), *to) <= MOVED_KM:
+        forget_move(db, provider)  # it stands somewhere new now, so the old wish is settled
+        return False
+    here = (provider.lat, provider.lng)
+    move = {
+        "from": {"lat": here[0], "lng": here[1]},
+        "to": {"lat": to[0], "lng": to[1]},
+        "distance_m": round(distance_km(*here, *to) * 1000),
+        "address": address,
+    }
+    waiting = insert(Verification).values(
+        id=uuid7(),
+        user_id=user.id,
+        provider_id=provider.id,
+        media_ids=[],
+        state="pending",
+        move=move,
+        submitted_at=clock.utcnow(),
+    )
+    db.execute(
+        waiting.on_conflict_do_update(
+            index_elements=[Verification.provider_id],
+            index_where=text("state = 'pending' AND provider_id IS NOT NULL"),
+            set_={"move": move, "user_id": user.id},
+        )
+    )
+    return True
+
+
+def forget_move(db: Session, provider: Provider) -> dict[str, Any] | None:
+    """Take back what ``ask_to_move`` asked, and say what it was."""
+    asked: dict[str, Any] | None = db.scalar(
+        delete(Verification)
+        .where(
+            Verification.provider_id == provider.id,
+            Verification.state == "pending",
+            Verification.move.is_not(None),
+        )
+        .returning(Verification.move)
+        .execution_options(synchronize_session=False)
+    )
+    return asked
+
+
+def _checked_place(db: Session, provider: Provider) -> tuple[float, float]:
+    """Not where it stands now, or a business could wander off in small steps."""
     seen = db.execute(
         select(Verification.lat, Verification.lng)
         .where(Verification.provider_id == provider.id, Verification.state == "verified")
         .order_by(Verification.id.desc())
         .limit(1)
     ).first()
-    if seen is None or seen.lat is None:
-        return False
-    return distance_km(seen.lat, seen.lng, provider.lat, provider.lng) > MOVED_KM
+    if seen is None or seen.lat is None or seen.lng is None:
+        return provider.lat, provider.lng
+    return seen.lat, seen.lng
 
 
 # --- Reminders (app.worker) ---------------------------------------------------

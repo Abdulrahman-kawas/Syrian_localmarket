@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.core.address import line, street_key
 from app.core.config import settings
 from app.core.email import email_key
 from app.core.errors import AppError, invalid
@@ -20,6 +21,7 @@ from app.geo import Coverage, area_name, coverage, home_public_point, tile_of
 from app.models import Listing, Media, Provider, ProviderMember, User
 from app.reference import INDIVIDUAL
 from app.schemas.catalog import ProviderIn, ProviderPatch
+from app.schemas.common import AddressIn
 from app.services import media, trust, verification
 from app.services.accounts import proven_holder, required_phone
 
@@ -132,6 +134,7 @@ def describe(db: Session, provider: Provider, viewer: User) -> dict[str, Any]:
         "kind": provider.kind,
         "governorate": provider.governorate,
         "area": {"name_ar": provider.area_ar, "name_en": provider.area_en},
+        "address": None if home else provider.address,
         "address_note": None if home else provider.address_note,
         "photo": media.describe(photo) if photo else None,
         "phone": provider.phone if may_see_phone and not home else None,
@@ -155,6 +158,20 @@ def business_phone(raw: str) -> str:
     return phone
 
 
+def _address(address: AddressIn) -> dict[str, str | None]:
+    """Many streets have no name on any sign, so something to look out for is enough."""
+    if not address.street and not address.landmark:
+        raise invalid("address", "a street or a landmark is needed")
+    return address.model_dump()
+
+
+def _stands_at(provider: Provider, address: dict[str, str | None] | None) -> None:
+    provider.address = address
+    provider.street_key = street_key(address["street"]) if address else None
+    if address:
+        provider.address_note = line(address)
+
+
 def create(db: Session, user: User, data: ProviderIn) -> dict[str, Any]:
     provider = Provider(
         owner_id=user.id,
@@ -167,6 +184,7 @@ def create(db: Session, user: User, data: ProviderIn) -> dict[str, Any]:
         handovers_count=0,
         verify_from=clock.utcnow(),
     )
+    _stands_at(provider, _address(data.address) if data.address else None)
     _move(provider, data.lat, data.lng)
     db.add(provider)
     db.flush()
@@ -195,18 +213,35 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
             raise invalid(field, "cannot be empty")
     if ("lat" in given) != ("lng" in given):
         raise invalid("lng" if "lat" in given else "lat", "send both or neither")
+    address = _address(patch.address) if patch.address else None
     changed = set()
+    if address:
+        given.discard("address_note")  # the line is made of the parts
     for field in given & {"name", "kind", "address_note", "phone_public"}:
         if getattr(provider, field) != getattr(patch, field):
             changed.add(field)
             setattr(provider, field, getattr(patch, field))
+    if "address_note" in changed and address is None:
+        _stands_at(provider, None)  # only the line was typed: the parts are out of date
     if "phone" in given:
         provider.phone = business_phone(patch.phone) if patch.phone else None
     if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
         provider.photo_id = _photo(db, user, patch.photo_media_id)
+    lost = verification.loses_mark(provider, changed)
+    asked = verification.forget_move(db, provider) if lost else None
+    if asked and "lat" not in given:
+        # Without the mark there is nothing left to protect: it stands where it asked to.
+        _move(provider, asked["to"]["lat"], asked["to"]["lng"])
+        address = address or asked["address"]
+    waits = False
     if patch.lat is not None and patch.lng is not None:
-        _move(provider, patch.lat, patch.lng)
-    lost = verification.loses_mark(db, provider, changed)
+        syrian_point(patch.lat, patch.lng)
+        to = (patch.lat, patch.lng)
+        waits = not lost and verification.ask_to_move(db, provider, user, to, address)
+        if not waits:
+            _move(provider, *to)
+    if address and not waits:
+        _stands_at(provider, address)
     if lost:
         verification.start_again(provider)
     db.flush()
@@ -215,6 +250,16 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
     if lost:
         verification.catch_up(db, provider)
     return describe(db, provider, user)
+
+
+def settle(db: Session, provider: Provider, move: dict[str, Any]) -> None:
+    """An administrator agreed to the new place of a verified business (contract 19.2)."""
+    open_offers = _lock_open_offers(db, provider.id)
+    _move(provider, move["to"]["lat"], move["to"]["lng"])
+    if move["address"]:
+        _stands_at(provider, move["address"])
+    db.flush()
+    _update_offers(db, provider, open_offers)
 
 
 def _lock_open_offers(db: Session, provider_id: uuid.UUID) -> Sequence[uuid.UUID]:
@@ -239,6 +284,7 @@ def _update_offers(db: Session, provider: Provider, open_offers: Sequence[uuid.U
                 provider_name=provider.name,
                 provider_kind=provider.kind,
                 provider_checked=provider.checked_at is not None,
+                address=provider.address,
                 address_note=provider.address_note,
                 governorate=provider.governorate,
                 area_ar=provider.area_ar,

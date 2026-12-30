@@ -727,6 +727,7 @@ def _pickup(claim: Claim, listing: Listing, now: datetime) -> dict[str, Any] | N
         "place": listing.pickup_place,
         "lat": listing.lat,
         "lng": listing.lng,
+        "address": listing.address,
         "address_note": listing.address_note,
     }
 

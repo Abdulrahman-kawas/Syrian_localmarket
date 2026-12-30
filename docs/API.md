@@ -41,6 +41,10 @@ Who may call: **-** everybody, **U** signed in,
 | `GET /categories` | - | kinds of food |
 | `GET /geo/coverage` | - | is this point supported, and in which governorate |
 | `GET /geo/places` | - | towns by name or governorate |
+| `GET /geo/address` | - | what lies under a pin: governorate, quarter, streets within 60 m, shops within 40 m |
+| `GET /geo/search` | - | places, streets and shops by name, near me first |
+| `GET /shops` | - | the shops of a map view, also without an offer; `live_offers` for members only |
+| `GET /shops/on-street` | - | the shops of one street, in walking order |
 | `GET /products` | - | the fixed list of products, for the form of an offer |
 | `GET /public/offers` | - | teasers: what is offered, without price, giver, place or quantity |
 | `GET /public/offers/{listing_id}` | - | one teaser, for a link somebody sent |

@@ -18,6 +18,7 @@ from app.reference import (
 )
 from app.schemas.catalog import Card
 from app.schemas.common import (
+    Address,
     ClaimDeliveryOut,
     DeliveryTo,
     DeviceLocation,
@@ -41,6 +42,7 @@ class Pickup(Out):
     place: PickupPlace
     lat: float
     lng: float
+    address: Address | None
     address_note: str | None
 
 

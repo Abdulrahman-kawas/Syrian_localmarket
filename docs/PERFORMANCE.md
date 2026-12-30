@@ -112,6 +112,17 @@ What made the difference:
 | one category, sorted by an index of its own (migration 0007), p95 over all categories and 6 towns, one request at a time | 232 ms | 8 ms |
 | the same, sorted by discount | 441 ms | 18 ms |
 
+The map of shops (contract 19), 200,000 shops and 60,000 streets, one request at a time,
+p95 of 60 random places:
+
+| Question | p95 |
+|---|---|
+| `/shops`, a quarter or the widest view | 23 ms |
+| `/shops`, widest view, by name (before migration 0014 told the planner what folding a name costs: up to 690 ms) | 33 ms |
+| `/shops/on-street` | 17 ms |
+| `/geo/address` | 9 ms |
+| `/geo/search` | 90 ms |
+
 Still slow, one request at a time on the same data: a kind of business together with a
 category and a price limit, sorted by discount (about 135 ms, up to 200 ms), and a rare
 category inside a chosen governorate (up to 180 ms, by discount up to 310 ms).

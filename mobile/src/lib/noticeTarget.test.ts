@@ -14,6 +14,10 @@ describe('notices about being checked', () => {
       text('verification_result', { name: 'فرن الشهباء', state: 'rejected', reason: 'الصورة مو واضحة' }),
     ).toContain('الصورة مو واضحة');
     expect(text('verification_result', { state: 'verified' })).toBe('تم التوثيق: حسابي');
+    expect(text('verification_result', { name: 'فرن الشهباء', state: 'verified', move: true })).toContain('بمكانه الجديد');
+    expect(
+      text('verification_result', { name: 'فرن الشهباء', state: 'rejected', move: true, reason: 'ما لقيناه' }),
+    ).toBe('فرن الشهباء ضل محله وموثّق متل ما هو: ما لقيناه');
   });
   it('count the days that are left', () => {
     expect(text('verify_reminder', { name: 'فرن الشهباء', days_left: 7 })).toContain('باقي 7 أيام');

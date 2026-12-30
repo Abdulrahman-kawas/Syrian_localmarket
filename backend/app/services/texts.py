@@ -71,6 +71,15 @@ _PUSH: dict[str, dict[str, tuple[str, str]]] = {
         "ar": ("بخصوص التوثيق", "{reason}"),
         "en": ("About your verification", "{reason}"),
     },
+    # A verified business asked to stand somewhere else; its mark stays either way.
+    "move_verified": {
+        "ar": ("المكان الجديد انقبل", "{name} صار عالخريطة بمكانه الجديد."),
+        "en": ("Your new place is on the map", "{name} now stands at its new place."),
+    },
+    "move_rejected": {
+        "ar": ("المكان الجديد بدو توضيح", "{name} ضل محله وموثّق متل ما هو. {reason}"),
+        "en": ("About your new place", "{name} stays where it was, and verified. {reason}"),
+    },
     "verify_reminder": {
         "ar": ("وثّق محلك", "{name}: لتضل تنشر عروض. الأيام الباقية: {days_left}."),
         "en": (
@@ -113,7 +122,7 @@ class _Blank(dict[str, Any]):
 
 def push(kind: str, locale: str, data: dict[str, Any]) -> tuple[str, str]:
     if kind == "verification_result":
-        kind = f"verification_{data['state']}"
+        kind = f"{'move' if data.get('move') else 'verification'}_{data['state']}"
     title, body = _PUSH[kind]["en" if locale == "en" else "ar"]
     if note := data.get(f"note_{locale}"):
         body = str(note)

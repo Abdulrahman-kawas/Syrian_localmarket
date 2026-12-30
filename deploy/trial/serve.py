@@ -209,7 +209,7 @@ def samples() -> None:
     while True:
         try:
             with SessionLocal() as db:
-                log.warning("example data: %s live offers", sum(fill(db)["live"].values()))
+                log.warning("example data: %s live offers", sum(fill(db, SITE)["live"].values()))
         except Exception:  # the trial goes on with what is there
             log.exception("example data could not be made")
         time.sleep(HOURS_BETWEEN_SAMPLES * 3600)

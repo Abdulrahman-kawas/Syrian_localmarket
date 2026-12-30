@@ -772,8 +772,8 @@ Trust {
 - **Business:** a phone and at least one picture of its front or sign. Uploaded pictures have public addresses, so the app says plainly not to photograph papers; a register number is typed and only admins see it.
 - **Person:** optional, no pictures accepted (`media_ids` gives 422). An admin contacts the person and decides. Identity papers are never stored. A verified person who changes the real first or last name loses the mark.
 - **Not at first, but in the end.** A new business may publish at once and is shown as not verified. `Provider.verify_by: Ts|null` (members and admins only) is `created_at + BUSINESS_VERIFY_GRACE_DAYS` (default 30, `0` = before the first offer, `-1` = never). After it, publishing or resuming an offer, raising the stock or quantity of a live one, or making its `pickup_end` later gives 403 `VERIFICATION_REQUIRED` `{provider_id, verify_by}`; offers already live run to their end and claims on them are honoured. `Provider.verify_pending: boolean|null` (members and admins only, else `null`) says that a request waits for an answer. Reminder notices `verify_reminder` 14, 7 and 1 day before. While a request is pending the deadline does not bite. Businesses that exist when this ships count from that day.
-- Changing name, kind, or the point by more than 200 m removes the mark and gives 14 days to be checked again. So does `unverify`.
-- Notices: `verification_result` `{provider_id?, name?, state: "verified"|"rejected", reason?}` (no `provider_id` = it is about the person) and `verify_reminder` `{provider_id, name, days_left: int, verify_by: Ts}`.
+- Changing name or kind removes the mark and gives 14 days to be checked again. So does `unverify`. Moving the point is asked first (19.2).
+- Notices: `verification_result` `{provider_id?, name?, state: "verified"|"rejected", reason?, move?: true}` (no `provider_id` = it is about the person; `move` = the answer to a request to move, 19.2, and the mark stays either way) and `verify_reminder` `{provider_id, name, days_left: int, verify_by: Ts}`.
 - Listing report kinds gain `fake_business`, for listings of a business only (422 on a home).
 
 ### 14.4 Product names
@@ -1104,6 +1104,7 @@ Address { quarter: string|null /* حي, 60 */, street: string|null /* 80 */, bui
 
 - `POST` and `PATCH /providers` take `address?: Address`; `Provider.address: Address|null`; `Claim.pickup.address` and `Listing.address` likewise. At least one of `street` and `landmark` is required for a new shop, because many Syrian streets have no name on any sign. `address_note` stays for old clients and is then written by the server from the parts, in this order: street, building, floor, landmark, quarter.
 - A home gives the same parts with an offer. **They are treated like the exact point:** never public, released only through the claim (section 6, household privacy).
+- An older client that sends `address_note` alone still works; the parts are then `null`, because they would say something else.
 - Runs of 5 or more digits are refused in every part (`VALIDATION_ERROR`), so that no phone number ends up in an address.
 
 ### 19.2 Putting a shop on the map
@@ -1129,12 +1130,12 @@ ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boole
 
 - **A shop stands on the map from the moment it is made, also without an offer today**: small and grey without one, in colour with one. Not verified: "لسا ما توثّق" beside the name, exactly as in 14.3. A home is never a `ShopPin`.
 - Moving the pin of a verified shop by more than 100 m opens a verification request; until it is answered the old point stays public and the mark stays (this replaces the 200 m in 14.3). Such a row of `GET /admin/verifications` carries `move: {from: {lat, lng}, to: {lat, lng}, distance_m: int, address: Address|null} | null`, `null` for an ordinary request; `/decide` works as before: approving takes the new point and address, refusing keeps the old ones. `verify_pending` is true meanwhile for the shop's own people.
-- `GET /shops*` hold no phone number, no owner and no figures, and are limited to 60 requests a minute per network, so that the list of shops cannot simply be copied.
+- `GET /shops*` hold no phone number, no owner and no figures, and are limited to 60 requests a minute, so that the list of shops cannot simply be copied: per network for visitors, per account for whoever is signed in, because a whole town may share the address of its mobile network. When a view holds more than 300, those nearest to its middle are given.
 
 ### 19.3 Where street names come from
 
-- Table `geo_streets (id, name_ar, name_en, name_key, governorate, area, geom LineString 4326, source 'osm'|'shops', uses int)` with GiST on `geom` and trigram on `name_key`. `GET /geo/address` and `/geo/search` read only our own database: no outside service, no limit, no person's position sent to anybody.
-- `python -m app.geo.streets FILE` fills it from an OpenStreetMap extract of Syria (`.osm.pbf` or `.osm.xml`; Geofabrik offers one), names in `name:ar`, `name`, `name:en`. It can be run again. Pieces of one street are joined. The source is named on the map and in the documents: "© OpenStreetMap contributors", ODbL.
+- Table `geo_streets (id, name_ar, name_en, name_key, governorate, area, geom MultiLineString 4326, source 'osm'|'shops', uses int)` with GiST on `geom` and trigram on both names, folded. `GET /geo/address` and `/geo/search` read only our own database: no outside service, no limit, no person's position sent to anybody.
+- `python -m app.geo.streets FILE` fills it from an OpenStreetMap extract of Syria (`.osm.pbf` or `.osm.xml`; Geofabrik offers one), names in `name:ar`, `name`, `name:en`. `FILE` may also be the folder `website/streets`: the fourteen cities the website brings along, so a trial needs no download. It can be run again. Pieces of one street are joined. The source is named on the map and in the documents: "© OpenStreetMap contributors", ODbL.
 - **The map learns.** When a shop is verified and its street is not known there, the name is stored with `source = 'shops'` as a short line at that point, and is offered to the neighbours from then on. A name typed by an unverified shop is offered to nobody.
 - Without any import everything still works: the client then reads the street names from the map's own tiles (`transportation_name` under the pin).
 

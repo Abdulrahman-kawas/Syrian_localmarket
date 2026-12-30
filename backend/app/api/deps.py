@@ -45,6 +45,12 @@ def current_user(request: Request, db: Db) -> User:
     return user
 
 
+def maybe_user(request: Request, db: Db) -> User | None:
+    """For routes that anybody may ask and that say more to members. A token that has run
+    out is refused all the same, so that the client gets a new one."""
+    return current_user(request, db) if "authorization" in request.headers else None
+
+
 async def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
     if user.role != "admin":
         raise AppError("FORBIDDEN")
@@ -52,6 +58,7 @@ async def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
 
 
 Caller = Annotated[User, Depends(current_user)]
+MaybeCaller = Annotated[User | None, Depends(maybe_user)]
 Admin = Annotated[User, Depends(admin_user)]
 
 

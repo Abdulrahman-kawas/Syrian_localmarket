@@ -44,8 +44,9 @@ Ids are UUIDv7, so they grow with time. All times are `timestamptz` in UTC. Pric
 
 | Table | Holds | Worth knowing |
 |---|---|---|
-| `providers` | businesses, and one `individual` provider per person who gives from home | a home has no name (a check constraint). Also the numbers of the badge: `deals_count`, `people_count`, `last_deal_at`, `last_upheld_at`; and since when the business has to be verified (`verify_from`) |
-| `verifications` | requests to be checked, about a person or a business | one open request each (a unique index) |
+| `providers` | businesses, and one `individual` provider per person who gives from home | a home has no name (a check constraint). Also the numbers of the badge: `deals_count`, `people_count`, `last_deal_at`, `last_upheld_at`; and since when the business has to be verified (`verify_from`). `address` holds the parts, `address_note` the line made of them, `street_key` the street in one spelling |
+| `verifications` | requests to be checked, about a person or a business | one open request each (a unique index); `move` when a verified business asks to stand somewhere else |
+| `geo_streets` | the streets of the country, one row each with all its pieces | from OpenStreetMap, or learned from a verified shop; nothing about people |
 | `deal_pairs` | how often a provider gave to a person | makes "how many different people" cheap; never shown |
 | `provider_members` | owner and staff of a business | |
 | `media` | pictures | three WebP sizes named after the id; no location data |
@@ -153,5 +154,6 @@ member of a business has an own mark).
 | `0011_sign_in` | codes and Google; one proven owner per mailbox: of two accounts that proved the same Gmail mailbox in two spellings, the older one keeps the address |
 | `0012_media_files` | a table for pictures, empty unless `STORAGE_PROVIDER=database` |
 | `0013_delivery` | `listings.delivery` (`{pickup, fee}` or nothing) and `claims.delivery` (`{address, phone, fee}`), which the worker clears 48 hours after the claim has closed |
+| `0014_streets` | addresses in parts, `geo_streets`, every shop findable by its place, requests to move; tells the planner what folding a name really costs |
 
 `alembic upgrade head` takes a lock, so several containers can start at the same time.

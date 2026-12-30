@@ -54,6 +54,17 @@ class Provider(Base):
         ),
         Index("ix_providers_owner_id", "owner_id"),
         Index("ix_providers_name", text("ar_tokens(name::text)"), postgresql_using="gin"),
+        Index(
+            "ix_providers_spot",
+            text("st_setsrid(st_makepoint(lng, lat), 4326)"),
+            postgresql_using="gist",
+            postgresql_where=text("kind <> 'individual' AND suspended_at IS NULL"),
+        ),
+        Index(
+            "ix_providers_street_key",
+            "street_key",
+            postgresql_where=text("street_key IS NOT NULL"),
+        ),
         one_of("kind", ProviderKind),
         one_of("governorate", GovernorateCode),
         CheckConstraint("(kind = 'individual') = (name IS NULL)", name="name"),
@@ -69,6 +80,9 @@ class Provider(Base):
     lat: Mapped[float] = mapped_column(Double)
     lng: Mapped[float] = mapped_column(Double)
     address_note: Mapped[str | None] = mapped_column(String(300))
+    # The parts ``address_note`` was written from; null when only that line was typed.
+    address: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
+    street_key: Mapped[str | None] = mapped_column(String(100))
     phone: Mapped[str | None] = mapped_column(String(16))
     phone_public: Mapped[bool] = mapped_column(default=False)
     photo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("media.id"))
@@ -135,6 +149,9 @@ class Verification(Base):
     # Where the business stood when it was approved; moving away ends the mark.
     lat: Mapped[float | None] = mapped_column(Double)
     lng: Mapped[float | None] = mapped_column(Double)
+    # Only when a verified business asks to stand somewhere else: {from, to, distance_m,
+    # address}. Until somebody agrees, it stays where it is.
+    move: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     submitted_at: Mapped[CreatedAt]
     decided_at: Mapped[At | None]
     decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
@@ -310,6 +327,7 @@ class Listing(Base):
     area_ar: Mapped[str] = mapped_column(String(80))
     area_en: Mapped[str] = mapped_column(String(80))
     address_note: Mapped[str | None] = mapped_column(String(300))
+    address: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
     # {pickup: bool, fee: "25.00"} when the giver also brings it to people.
     delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Position on a 2^20 grid; shifted right it names the map tile of any zoom.

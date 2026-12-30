@@ -38,6 +38,7 @@ from app.models.market import (
     SearchFact,
 )
 from app.models.messages import Conversation, ConversationRead, Message
+from app.models.places import GeoStreet
 from app.models.platform import Job, RateHits, WorkerBeat
 
 __all__ = [
@@ -52,6 +53,7 @@ __all__ = [
     "CustodyEvent",
     "DealPair",
     "Device",
+    "GeoStreet",
     "HandoverEventRow",
     "HandoverPresence",
     "Job",

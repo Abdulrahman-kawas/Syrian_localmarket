@@ -66,7 +66,7 @@ MARKET = (
 SAKBEH = (
     Food("مجدرة برغل", "cooked", quantity=3, contains=GLUTEN, description="مع سلطة ولبن."),
     Food("شوربة عدس", "cooked", quantity=4, description="سخنة، جيب وعاء معك."),
-    Food("رز وبازلا", "cooked", quantity=2, contains=("meat",)),
+    Food("رز أصفر ببصل مقلي", "cooked", quantity=2),
     Food("محشي كوسا", "cooked", quantity=3, contains=("meat",)),
     Food("فاصوليا بزيت", "cooked", quantity=2),
     Food("ملوخية ورز", "cooked", quantity=3, contains=("meat",)),
@@ -92,7 +92,7 @@ REGIONS: dict[str, Region] = {
             "حلويات الميدان",
             (
                 Food("بقلاوة مشكلة", "sweets", 900, 600, "كيلو", 12, ("gluten", "nuts", "milk")),
-                Food("نمورة", "sweets", 300, 170, "كيلو", 10, ("gluten", "milk")),
+                Food("كنافة بالجبن", "sweets", 450, 270, "كيلو", 10, ("gluten", "milk")),
             ),
         ),
     ),
@@ -106,7 +106,7 @@ REGIONS: dict[str, Region] = {
             "مشاوي الزبداني",
             (
                 Food("فروج مشوي", "meat", 750, 480, "فروج", 9, ("meat",)),
-                Food("بطاطا وحمص وسلطة", "cooked", 200, 110, "وجبة", 14, ("sesame",)),
+                Food("شاورما مع سلطة", "cooked", 260, 150, "وجبة", 14, ("gluten", "meat")),
             ),
         ),
         Shop(
@@ -430,6 +430,22 @@ FACTORY = Food(
     "مكان ناشف",
     45,
 )
+
+# The photographs of the website, for the food they really show. The rest has no picture,
+# as with real offers: a wrong one would be worse than none.
+PHOTOS = {
+    "خبز عربي، ربطة": "bread",
+    "خبز مبارح للي بدو": "bread",
+    "بندورة بلدية": "tomatoes",
+    "لبنة ومكدوس": "labneh",
+    "رز أصفر ببصل مقلي": "rice",
+    "بقلاوة مشكلة": "sweets",
+    "كنافة بالجبن": "kunafa",
+    "شاورما مع سلطة": "wrap",
+    "جبنة بلدية": "cheese",
+    "بيض بلدي": "eggs",
+    "مربى كرز": "jam",
+}
 
 # What people look for, folded as the app folds it, and how often there is none.
 SEARCHES = {

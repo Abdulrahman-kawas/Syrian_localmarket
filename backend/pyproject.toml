@@ -72,6 +72,11 @@ warn_unused_configs = true
 disallow_untyped_defs = true
 
 [[tool.mypy.overrides]]
+# Only for reading an .osm.pbf file, and installed by whoever does that (app/geo/streets.py).
+module = ["osmium.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = ["tests.*"]
 # Test functions take pytest fixtures (client, db, ...) whose types add no
 # value to spell out; relax both the fully-untyped and partially-typed checks.

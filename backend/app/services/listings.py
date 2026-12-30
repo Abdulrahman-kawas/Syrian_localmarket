@@ -203,7 +203,7 @@ def create(db: Session, user: User, data: ListingInput, key: uuid.UUID) -> dict[
     _apply(listing, data, home=home)
     _place(listing, provider, home=home)
     if not home:
-        listing.address_note = provider.address_note
+        listing.address, listing.address_note = provider.address, provider.address_note
     db.add(listing)
     try:
         db.flush()
@@ -266,6 +266,7 @@ def _apply(listing: Listing, data: ListingFields, *, home: bool) -> None:
     if home:
         assert data.lat is not None and data.lng is not None
         listing.lat, listing.lng = data.lat, data.lng
+        listing.address = data.address.model_dump() if data.address else None
         listing.address_note = data.address_note
         listing.pickup_place = data.pickup_place or "landmark"
         listing.auto_accept = data.auto_accept
@@ -335,6 +336,7 @@ def detail(
         "images": [images[i] for i in listing.media_ids if i in images],
         "location": {"lat": listing.public_lat, "lng": listing.public_lng, "exact": not home},
         "pickup_place": listing.pickup_place,
+        "address": None if home else listing.address,
         "address_note": None if home else listing.address_note,
         "phone": provider.phone if provider.phone_public and not home else None,
         "delivery": listing.delivery,
@@ -440,8 +442,13 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
     given = {name: getattr(patch, name) for name in patch.model_fields_set if name != "status"}
     if not home:
         # A business offer is always at the business, whatever the form sent.
-        for field in ("lat", "lng", "address_note", "pickup_place", "auto_accept"):
+        for field in ("lat", "lng", "address", "address_note", "pickup_place", "auto_accept"):
             given.pop(field, None)
+    elif (
+        "address" not in given
+        and given.get("address_note", before["address_note"]) != (before["address_note"])
+    ):
+        given["address"] = None  # an older client typed a new line: the parts are out of date
     try:
         data = ListingFields.model_validate({**before, **given})
     except ValidationError as exc:

@@ -6,8 +6,9 @@ import uuid
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, create_model
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, create_model, model_validator
 
+from app.core.address import line
 from app.core.pages import Page
 from app.core.types import Money, MoneyIn, Ts, TsIn
 from app.reference import (
@@ -23,6 +24,8 @@ from app.reference import (
     ProviderKind,
 )
 from app.schemas.common import (
+    Address,
+    AddressIn,
     Area,
     DeliveryOffer,
     DeliveryOut,
@@ -82,6 +85,7 @@ class ProviderOut(Out):
     kind: ProviderKind
     governorate: str
     area: Area
+    address: Address | None
     address_note: str | None
     photo: Image | None
     phone: str | None
@@ -122,6 +126,8 @@ class ProviderIn(BaseModel):
     kind: BusinessKind
     lat: Latitude
     lng: Longitude
+    address: AddressIn | None = None
+    # From older clients; written by the server when the parts are there.
     address_note: AddressNote | None = None
     phone: PhoneText | None = None
     phone_public: bool = True
@@ -133,6 +139,8 @@ class ProviderPatch(BaseModel):
     kind: BusinessKind | None = None
     lat: Latitude | None = None
     lng: Longitude | None = None
+    address: AddressIn | None = None
+    # From older clients; written by the server when the parts are there.
     address_note: AddressNote | None = None
     phone: PhoneText | None = None
     phone_public: bool | None = None
@@ -247,6 +255,7 @@ class ListingOut(Card):
     images: list[Image]
     location: PublicPoint
     pickup_place: PickupPlace
+    address: Address | None
     address_note: str | None
     phone: str | None
     delivery: DeliveryOut | None
@@ -286,10 +295,17 @@ class ListingFields(BaseModel):
     hold_minutes: int | None = Field(default=None, ge=30, le=180)
     lat: Latitude | None = None
     lng: Longitude | None = None
+    address: AddressIn | None = None
     address_note: Annotated[str, text(0, 300)] | None = None
     pickup_place: Literal["door", "landmark"] | None = None
     auto_accept: bool = False
     delivery: DeliveryOffer | None = None
+
+    @model_validator(mode="after")
+    def _one_line(self) -> ListingFields:
+        if self.address:
+            self.address_note = line(self.address.model_dump())
+        return self
 
 
 class ListingInput(ListingFields):

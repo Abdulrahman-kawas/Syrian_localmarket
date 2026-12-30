@@ -618,6 +618,8 @@ export interface Notice {
     /** `verification_result`, `verify_reminder`. */
     provider_id?: Uuid;
     state?: 'verified' | 'rejected';
+    /** The answer to a request to move a verified shop. Its mark stays either way. */
+    move?: boolean;
     reason?: string;
     days_left?: number;
   };

@@ -5,12 +5,12 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.types import Ts
 from app.reference import VerificationState
 from app.schemas.admin import AdminProvider, AdminUser
-from app.schemas.common import Image, Out, text
+from app.schemas.common import Address, Image, Out, Point, text
 
 
 class VerificationIn(BaseModel):
@@ -29,12 +29,23 @@ class VerificationOut(Out):
     decided_at: Ts | None
 
 
+class Move(Out):
+    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
+
+    start: Point = Field(alias="from")
+    to: Point
+    distance_m: int
+    address: Address | None
+
+
 class AdminVerification(VerificationOut):
     provider: AdminProvider | None
     user: AdminUser
     register_no: str | None
     note: str | None
     images: list[Image]
+    # A verified business that wants to stand somewhere else; null for an ordinary request.
+    move: Move | None
 
 
 class DecisionIn(BaseModel):

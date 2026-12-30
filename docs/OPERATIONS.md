@@ -83,12 +83,19 @@ behind the address opens the same account, so protect it as well.
 `python -m app.db.demo` makes an administrator with a public password and refuses to run in
 production.
 
+## The streets, once
+
+`python -m app.geo.streets FILE` fills the names of the streets from an extract of
+OpenStreetMap; [MAPS.md](MAPS.md) says which. It may run while people use the server.
+
 ## Every day
 
 - **Businesses wait for verification.** `/admin/overview` counts the open requests. A
   business may publish for `BUSINESS_VERIFY_GRACE_DAYS` days without being checked; after
   that its running offers go on and new ones are refused, until somebody has decided. A
   request that waits stops this clock, so a slow answer closes nobody.
+- **A verified shop that moved** by more than 100 m waits in the same list, with both points
+  and the distance. Until somebody agrees it stays where it was.
 - **New names of products** wait in the admin web. Linking a name to a product brings the
   offers with that name along.
 - **A month is closed** by the worker, a day after it is over at the earliest and not before

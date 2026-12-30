@@ -231,8 +231,8 @@ def test_the_oldest_request_is_answered_first(world: World) -> None:
     [
         ({"name": "فرن الشام"}, False),
         ({"kind": "restaurant"}, False),
-        ({"lat": 33.5158, "lng": 36.2765}, False),  # 220 m
-        ({"lat": 33.5151, "lng": 36.2765}, True),  # 145 m
+        ({"lat": 33.5146, "lng": 36.2765}, True),  # 90 m
+        ({"lat": 33.5158, "lng": 36.2765}, True),  # 220 m: it waits there, see below
         ({"name": "فرن الحي", "kind": "bakery"}, True),
         ({"phone": "011 222 3344", "address_note": "جنب الجامع"}, True),
     ],
@@ -254,15 +254,17 @@ def test_the_mark_belongs_to_what_was_checked(world: World, shop, fields, keeps)
 
 
 def test_moving_in_small_steps_is_moving_too(world: World, shop) -> None:
+    """The second step leads too far from where the shop was checked: it has to be asked."""
     owner, place = shop
     world.approve(owner, place["id"])
-    marks = []
+    seen = []
     for step in (1, 2):
-        moved = _change(
-            owner, f"/providers/{place['id']}", lat=33.5138 + step * 0.0013, lng=36.2765
+        moved = ok(
+            _change(owner, f"/providers/{place['id']}", lat=33.5138 + step * 0.0007, lng=36.2765)
         )
-        marks.append(ok(moved)["trust"]["verified"])
-    assert marks == [True, False]
+        assert moved["trust"]["verified"] is True
+        seen.append((round(moved["location"]["lat"], 6), moved["verify_pending"]))
+    assert seen == [(33.5145, False), (33.5145, True)]
 
 
 def test_a_new_name_gives_an_unverified_business_no_new_days(world: World, shop, travel) -> None:

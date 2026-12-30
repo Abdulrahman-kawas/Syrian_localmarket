@@ -695,6 +695,8 @@ export const en: Strings = {
   'notice.message_new': 'New message from {name}',
   'notice.verification_result': 'Verified: {name}',
   'notice.verification_refused': 'The request was refused ({name}): {reason}',
+  'notice.move_agreed': '{name} now stands at its new place on the map.',
+  'notice.move_refused': '{name} stays where it was, and verified: {reason}',
   'notice.verification_me': 'my account',
   'notice.verify_reminder': '{left} to get {name} verified. After that, posting stops.',
 

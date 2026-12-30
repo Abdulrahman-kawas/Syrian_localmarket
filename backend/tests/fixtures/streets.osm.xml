@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented lines in the shape of an OpenStreetMap extract. -->
+<osm version="0.6" generator="tests">
+  <node id="1" lat="33.5110" lon="36.2900"/>
+  <node id="2" lat="33.5114" lon="36.2930"/>
+  <node id="3" lat="33.5150" lon="36.2960"/>
+  <node id="4" lat="33.5170" lon="36.2962"/>
+  <node id="5" lat="33.5190" lon="36.2965"/>
+  <node id="6" lat="33.5200" lon="36.2900"/>
+  <node id="7" lat="33.5240" lon="36.2880"/>
+  <node id="8" lat="33.8890" lon="35.4950"/>
+  <node id="9" lat="33.8900" lon="35.4990"/>
+  <way id="11"><nd ref="1"/><nd ref="2"/><tag k="highway" v="primary"/><tag k="name" v="شارع النصر"/><tag k="name:en" v="Al Nasr Street"/></way>
+  <way id="12"><nd ref="3"/><nd ref="4"/><tag k="highway" v="primary"/><tag k="name" v="شارع الثورة"/></way>
+  <way id="13"><nd ref="4"/><nd ref="5"/><tag k="highway" v="primary"/><tag k="name" v="شارع الثورة"/></way>
+  <way id="14"><nd ref="6"/><nd ref="7"/><tag k="highway" v="residential"/><tag k="name" v="Salhiyeh Road"/><tag k="name:ar" v="طريق الصالحية"/></way>
+  <way id="15"><nd ref="1"/><nd ref="6"/><tag k="highway" v="residential"/></way>
+  <way id="16"><nd ref="1"/><nd ref="7"/><tag k="waterway" v="river"/><tag k="name" v="نهر بردى"/></way>
+  <way id="17"><nd ref="1"/><nd ref="404"/><tag k="highway" v="service"/><tag k="name" v="ناقص"/></way>
+  <way id="18"><nd ref="8"/><nd ref="9"/><tag k="highway" v="primary"/><tag k="name" v="شارع الحمرا، بيروت"/></way>
+</osm>

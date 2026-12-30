@@ -11,7 +11,8 @@ from sqlalchemy import func, select
 from app.core import clock
 from app.core.config import settings
 from app.db import demo
-from app.db.demo_data import FACTORY
+from app.db.demo_data import FACTORY, PHOTOS
+from app.geo import GOVERNORATES
 from app.models import (
     Claim,
     CustodyEvent,
@@ -158,3 +159,17 @@ def test_production_is_refused(monkeypatch, capsys):
     with pytest.raises(SystemExit) as stopped:
         demo.main()
     assert "Refusing" in str(stopped.value)
+
+
+@requires_db
+def test_the_website_lends_its_photographs_and_streets(db) -> None:
+    result = demo.fill(db, demo.WEBSITE)
+    assert set(result["live"]) == set(GOVERNORATES)
+    shown = db.scalars(select(Listing.title).where(func.cardinality(Listing.media_ids) > 0))
+    assert set(shown) == set(PHOTOS)
+    named = db.scalar(select(func.count()).where(Provider.street_key.is_not(None)))
+    shops = db.scalar(select(func.count()).where(Provider.kind != "individual"))
+    assert shops == 58 and named >= 15, "the packs know the middle of the cities"
+    before = db.scalar(select(func.count(Media.id)))
+    demo.fill(db, demo.WEBSITE)
+    assert db.scalar(select(func.count(Media.id))) == before

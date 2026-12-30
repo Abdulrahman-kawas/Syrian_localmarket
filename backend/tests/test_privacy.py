@@ -198,6 +198,10 @@ _WHY = {"reason": "بدون سبب"}
 # How to ask, where a question needs more than its path. A function gets the scene.
 QUERIES: dict[str, list[dict[str, Any]]] = {
     "GET /geo/coverage": [HERE],
+    "GET /geo/address": [HERE],
+    "GET /geo/search": [{"q": "فرن", **HERE}, {"q": "الشام"}],
+    "GET /shops": [{"bbox": "36.23,33.47,36.32,33.56"}, {"bbox": "36.23,33.55,36.32,33.65"}],
+    "GET /shops/on-street": [{"street": "شارع بغداد", **HERE}],
     "GET /map": [
         {"bbox": "36.0,33.3,36.6,33.8", "zoom": 14},
         {"bbox": "36.0,33.3,36.6,33.8", "zoom": 14, "verified": True},
@@ -363,7 +367,7 @@ def _questions(scene: Scene) -> Iterator[tuple[str, str, str, dict[str, Any], An
         for label, path in _paths(template, scene):
             for query in QUERIES.get(name, [{}]):
                 filled = {key: fill(value) for key, value in query.items()}
-                for body in (BODIES[name](scene) if name in BODIES else [None]):
+                for body in BODIES[name](scene) if name in BODIES else [None]:
                     yield f"{method} {label} {query or ''}", method, path, filled, body
 
 

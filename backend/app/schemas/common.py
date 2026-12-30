@@ -7,8 +7,9 @@ import uuid
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.core.text import has_long_number
 from app.core.types import Money, Ts
 from app.reference import Badge, ProviderKind
 
@@ -25,6 +26,23 @@ def text(minimum: int, maximum: int) -> StringConstraints:
 
 
 Name = Annotated[str, text(1, 50)]
+
+
+class AddressIn(BaseModel):
+    """Section 19.1. Empty parts are left out, and none may carry a phone number."""
+
+    quarter: Annotated[str, text(0, 60)] | None = None
+    street: Annotated[str, text(0, 80)] | None = None
+    building: Annotated[str, text(0, 40)] | None = None
+    floor: Annotated[str, text(0, 20)] | None = None
+    landmark: Annotated[str, text(0, 120)] | None = None
+
+    @field_validator("*")
+    @classmethod
+    def _an_address(cls, part: str | None) -> str | None:
+        if part and has_long_number(part):
+            raise ValueError("a number this long does not belong in an address")
+        return part or None
 
 
 class DeliveryOffer(BaseModel):
@@ -63,6 +81,14 @@ class Image(Out):
 class Area(Out):
     name_ar: str
     name_en: str
+
+
+class Address(Out):
+    quarter: str | None
+    street: str | None
+    building: str | None
+    floor: str | None
+    landmark: str | None
 
 
 class Point(Out):
@@ -104,6 +130,8 @@ class DeviceLocation(BaseModel):
 
 
 __all__ = [
+    "Address",
+    "AddressIn",
     "Area",
     "Created",
     "DeviceLocation",

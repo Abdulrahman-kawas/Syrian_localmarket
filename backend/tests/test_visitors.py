@@ -26,12 +26,16 @@ PUBLIC = {
     "GET /config",
     "GET /categories",
     "GET /governorates",
+    "GET /geo/address",
     "GET /geo/coverage",
     "GET /geo/places",
+    "GET /geo/search",
     "GET /products",
     "GET /public/map",
     "GET /public/offers",
     "GET /public/offers/{listing_id}",
+    "GET /shops",
+    "GET /shops/on-street",
     "POST /auth/email/start",
     "POST /auth/email/verify",
     "POST /auth/google",
@@ -44,9 +48,12 @@ PUBLIC = {
     "POST /auth/signup",
     "POST /auth/verify",
 }
-# Where a point or a price is about Syria and not about an offer.
+# Where a point or a price is about Syria or a shop, and not about an offer. What the shops
+# on the map may say is checked in test_streets.py.
 REFERENCE = {
-    name for name in PUBLIC if re.match(r"GET /(health|config|categ|govern|geo|products)", name)
+    name
+    for name in PUBLIC
+    if re.match(r"GET /(health|config|categ|govern|geo|products|shops)", name)
 }
 TEASER = {
     "id",

@@ -16,7 +16,7 @@ from app.services.feed import Filters
 router = APIRouter(prefix="/map", tags=["listings"])
 
 
-def _box(bbox: str) -> offers_map.Box:
+def box_of(bbox: str) -> offers_map.Box:
     try:
         west, south, east, north = (float(part) for part in bbox.split(","))
     except ValueError:
@@ -40,4 +40,4 @@ def get_map(
 ) -> Any:
     response.headers["Cache-Control"] = "private, max-age=30"
     filters = Filters(q=q, offer_type=offer_type, category=category, verified=verified)
-    return offers_map.view(db, viewer, _box(bbox), int(zoom), filters)
+    return offers_map.view(db, viewer, box_of(bbox), int(zoom), filters)

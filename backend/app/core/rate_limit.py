@@ -223,6 +223,7 @@ _BUDGETS: dict[str, tuple[int, int]] = {
 }
 _ANONYMOUS_PER_MINUTE = 300
 _SIGNED_IN_PER_MINUTE = 600
+_SHOPS_PER_MINUTE = 60
 
 
 def spend(scope: str, identity: object) -> None:
@@ -245,6 +246,17 @@ def account_attempt(request: Request, identifier: object = None) -> None:
     spend("account_ip", limiter_identity(request))
     if identifier is not None:
         spend("account", identifier)
+
+
+def shops_limit(request: Request, user_id: object | None) -> None:
+    """So that the list of all shops cannot simply be copied (contract 19.2). Members count
+    for themselves: a whole town may share the address of its mobile network."""
+    if not settings.rate_limit_enabled:
+        return
+    who = f"user:{user_id}" if user_id else f"ip:{limiter_identity(request)}"
+    wait = _memory.hit(f"shops:{who}", _SHOPS_PER_MINUTE, 60)
+    if wait > 0:
+        _refuse(wait)
 
 
 async def flood_limit(request: Request) -> None:
