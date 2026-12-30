@@ -310,6 +310,8 @@ class Listing(Base):
     area_ar: Mapped[str] = mapped_column(String(80))
     area_en: Mapped[str] = mapped_column(String(80))
     address_note: Mapped[str | None] = mapped_column(String(300))
+    # {pickup: bool, fee: "25.00"} when the giver also brings it to people.
+    delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Position on a 2^20 grid; shifted right it names the map tile of any zoom.
     tile_x: Mapped[int]
     tile_y: Mapped[int]

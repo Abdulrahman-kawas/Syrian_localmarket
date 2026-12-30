@@ -552,7 +552,7 @@ export const ar = {
   'invalid.discount': 'التخفيض لازم يكون {n}% أو أكتر',
   'invalid.quantity': 'الكمية لازم تكون 1 أو أكتر، لحد {n}',
   'invalid.expiry': 'هالتاريخ مو صحيح',
-  'invalid.useBy': 'ممنوع عرض أكل مرّ تاريخ "يُستعمل قبل" تبعه',
+  'invalid.useBy': 'العرض لازم يخلص قبل ما يمرّ تاريخ الصلاحية',
   'invalid.cookedAt': 'ناقص وقت الطبخ',
   'invalid.location': 'ناقص المكان',
   'invalid.address': 'ناقص الشارع أو علامة قريبة',

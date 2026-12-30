@@ -160,7 +160,7 @@ export function checkForm(form: OfferForm, home: boolean, at: Point | null, now:
     const day = calendarDay(form.day, form.month, form.year);
     const lastPickup = form.end ? damascusDay(new Date(form.end)) : damascusDay(now);
     if (!day) problems.expiry = { key: 'invalid.expiry' };
-    else if (form.expiryClass === 'use_by' && day < lastPickup) problems.expiry = { key: 'invalid.useBy' };
+    else if (day < lastPickup) problems.expiry = { key: 'invalid.useBy' };
   }
   const start = form.start ? Date.parse(form.start) : now.getTime();
   if (!form.end || Date.parse(form.end) <= Math.max(start, now.getTime())) {

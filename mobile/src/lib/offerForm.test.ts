@@ -74,8 +74,8 @@ describe('what an offer needs', () => {
     expect(wrong(sale({ expiryClass: 'use_by', ...day, end: '2026-12-30T22:30:00Z' }), false)).toEqual([
       'expiry',
     ]);
-    // A best-before date in the past is allowed: the screen says so in words.
-    expect(wrong(sale({ expiryClass: 'best_before', ...day, day: '1' }), false)).toEqual([]);
+    // The same for "best before": what is offered to people is within its date (contract 15.1).
+    expect(wrong(sale({ expiryClass: 'best_before', ...day, day: '1' }), false)).toEqual(['expiry']);
     expect(wrong(sale({ expiryClass: 'best_before', day: '31', month: '2', year: '2027' }), false)).toEqual([
       'expiry',
     ]);

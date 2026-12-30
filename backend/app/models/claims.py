@@ -69,6 +69,7 @@ class Claim(Base):
             postgresql_where=text("confirm_side IS NOT NULL"),
         ),
         Index("ix_claims_due", "due_at", postgresql_where=text(_LIVE)),
+        Index("ix_claims_addresses", "closed_at", postgresql_where=text("delivery IS NOT NULL")),
         Index("ix_claims_completed", "completed_at", postgresql_where=text("state = 'completed'")),
         one_of("state", ClaimState),
         one_of("end_reason", EndReason),
@@ -95,6 +96,8 @@ class Claim(Base):
     unit_no: Mapped[int | None] = mapped_column(SmallInteger)
     quantity: Mapped[int]
     total_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    # {address, phone, fee} when it is brought to the receiver; cleared soon after.
+    delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     state: Mapped[str] = mapped_column(String(14))
     end_reason: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[CreatedAt]

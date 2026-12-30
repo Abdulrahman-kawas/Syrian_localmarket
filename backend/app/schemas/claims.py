@@ -17,7 +17,15 @@ from app.reference import (
     TilesState,
 )
 from app.schemas.catalog import Card
-from app.schemas.common import DeviceLocation, Out, ProviderRef, Trust, text
+from app.schemas.common import (
+    ClaimDeliveryOut,
+    DeliveryTo,
+    DeviceLocation,
+    Out,
+    ProviderRef,
+    Trust,
+    text,
+)
 
 
 class Counterparty(Out):
@@ -81,6 +89,7 @@ class ClaimOut(Out):
     counterparty: Counterparty
     my_phone_shared: bool
     pickup: Pickup | None
+    delivery: ClaimDeliveryOut | None
     proof_kit: ProofKit | None
     proof: ProofState
     handover: Handover | None
@@ -91,6 +100,7 @@ class ClaimOut(Out):
 class ClaimIn(BaseModel):
     listing_id: uuid.UUID
     quantity: int = Field(default=1, ge=1, le=60_000)
+    delivery: DeliveryTo | None = None
 
 
 class CancelIn(BaseModel):

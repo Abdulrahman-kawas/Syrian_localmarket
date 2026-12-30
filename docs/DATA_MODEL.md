@@ -152,5 +152,6 @@ member of a business has an own mark).
 | `0010_market` | facts, searches, closed months |
 | `0011_sign_in` | codes and Google; one proven owner per mailbox: of two accounts that proved the same Gmail mailbox in two spellings, the older one keeps the address |
 | `0012_media_files` | a table for pictures, empty unless `STORAGE_PROVIDER=database` |
+| `0013_delivery` | `listings.delivery` (`{pickup, fee}` or nothing) and `claims.delivery` (`{address, phone, fee}`), which the worker clears 48 hours after the claim has closed |
 
 `alembic upgrade head` takes a lock, so several containers can start at the same time.

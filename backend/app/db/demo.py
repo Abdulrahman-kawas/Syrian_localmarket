@@ -195,7 +195,9 @@ def _in_days(days: int) -> str:
     return (clock.today() + timedelta(days=days)).isoformat()
 
 
-def _sell(db: Session, member: User, shop: Provider, food: Food, hours: float) -> Listing:
+def _sell(
+    db: Session, member: User, shop: Provider, food: Food, hours: float, fee: int | None = None
+) -> Listing:
     found = _live(db, shop.id, food.title)
     if found:
         return found
@@ -205,6 +207,7 @@ def _sell(db: Session, member: User, shop: Provider, food: Food, hours: float) -
             "provider_id": shop.id,
             "price": food.price,
             "original_price": food.original,
+            "delivery": None if fee is None else {"pickup": True, "fee": fee},
         }
     )
     return db.get_one(Listing, listings.create(db, member, data, uuid.uuid4())["id"])
@@ -247,7 +250,8 @@ def _region(db: Session, people: _People, index: int, code: str) -> None:
         for number, food in enumerate(foods):
             # Most stay for days; the kitchens close tonight or tomorrow.
             hours = 26 + 8 * number if kind == "restaurant" else 60 + 13 * number + 9 * turn
-            _sell(db, owner, shop, food, hours)
+            # Every second product can also be brought to the door.
+            _sell(db, owner, shop, food, hours, 25 if number % 2 == 0 else None)
     for turn, name in enumerate(region.neighbours):
         giver = people.get(f"900001{index:02d}{turn + 2}", name)
         food = SAKBEH[(index * 2 + turn) % len(SAKBEH)]

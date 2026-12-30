@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from types import FrameType
 from typing import Any
 
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -40,6 +40,7 @@ from app.models import (
 )
 from app.reference import LIVE_STATES
 from app.services import jobs, lifecycle, market, products, verification
+from app.services.claims import AFTERWARDS
 
 logger = get_logger("app.worker")
 
@@ -143,6 +144,11 @@ def sweep(db: Session) -> dict[str, int]:
             )
         ),
     }
+    steps["addresses"] = (
+        update(Claim)
+        .where(Claim.delivery.is_not(None), Claim.closed_at < now - AFTERWARDS)
+        .values(delivery=null())
+    )
     if settings.custody_contact_days:
         steps["contacts"] = _forget_contacts(now - timedelta(days=settings.custody_contact_days))
     for name, statement in steps.items():

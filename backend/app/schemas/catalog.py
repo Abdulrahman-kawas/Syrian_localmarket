@@ -24,6 +24,8 @@ from app.reference import (
 )
 from app.schemas.common import (
     Area,
+    DeliveryOffer,
+    DeliveryOut,
     Image,
     Latitude,
     Longitude,
@@ -172,6 +174,7 @@ class Teaser(Out):
     expiry_date: date | None
     expiry_class: ExpiryClass | None
     pickup_end: Ts
+    delivers: bool
 
 
 class Teasers(Out):
@@ -217,6 +220,7 @@ class Card(Out):
     distance_m: int | None
     location_exact: bool
     within_radius: bool | None
+    delivers: bool
 
 
 class OwnerCard(Card):
@@ -245,6 +249,7 @@ class ListingOut(Card):
     pickup_place: PickupPlace
     address_note: str | None
     phone: str | None
+    delivery: DeliveryOut | None
     hold_minutes: int | None
     max_per_person: int | None
     created_at: Ts
@@ -284,6 +289,7 @@ class ListingFields(BaseModel):
     address_note: Annotated[str, text(0, 300)] | None = None
     pickup_place: Literal["door", "landmark"] | None = None
     auto_accept: bool = False
+    delivery: DeliveryOffer | None = None
 
 
 class ListingInput(ListingFields):

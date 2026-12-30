@@ -41,6 +41,7 @@ _COLUMNS = (
     Listing.expiry_date,
     Listing.expiry_class,
     Listing.pickup_end,
+    Listing.delivery,
 )
 
 _lists: Kept[dict[str, Any]] = Kept(_KEEP_SECONDS, 1000)
@@ -124,6 +125,7 @@ def _describe(db: Session, rows: Any) -> list[dict[str, Any]]:
             "expiry_date": row.expiry_date,
             "expiry_class": row.expiry_class,
             "pickup_end": row.pickup_end,
+            "delivers": row.delivery is not None,
         }
         for row in rows
     ]

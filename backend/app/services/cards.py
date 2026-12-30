@@ -50,6 +50,7 @@ CARD_COLUMNS = (
     Listing.public_lat,
     Listing.public_lng,
     Listing.created_at,
+    Listing.delivery,
 )
 
 
@@ -108,6 +109,7 @@ def card(
         "distance_m": distance,
         "location_exact": exact,
         "within_radius": within,
+        "delivers": row.delivery is not None,
     }
 
 

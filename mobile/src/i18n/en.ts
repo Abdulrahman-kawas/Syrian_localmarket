@@ -460,7 +460,7 @@ export const en: Strings = {
   'invalid.discount': 'The discount must be {n}% or more',
   'invalid.quantity': 'Enter 1 or more, up to {n}',
   'invalid.expiry': 'This is not a real date',
-  'invalid.useBy': 'Food past its "use by" date cannot be offered',
+  'invalid.useBy': 'The offer has to end by the expiry date',
   'invalid.cookedAt': 'Say when it was cooked',
   'invalid.location': 'Set the place',
   'invalid.address': 'Add the street or a landmark',

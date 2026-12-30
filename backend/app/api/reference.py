@@ -74,6 +74,7 @@ def get_config(response: Response) -> Any:
             "whatsapp": settings.whatsapp_provider != "none",
             "email": settings.email_provider != "none",
             "ai": settings.ai_provider != "none",
+            "delivery": True,
         },
         "sign_in": {
             "google_client_id": next(iter(settings.google_client_ids), None),

@@ -6,6 +6,7 @@ import secrets
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import and_, case, func, or_, select, text, tuple_, update
@@ -16,6 +17,7 @@ from app.core.config import settings
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
 from app.core.pages import decode_cursor, encode_cursor, page
+from app.core.text import normalize_phone
 from app.core.types import ts
 from app.geo import distance_km
 from app.models import Claim, Conversation, Listing, Provider, User
@@ -173,6 +175,7 @@ def create(
     db.refresh(user)
     if listing.offer_type == "free" and data.quantity != 1:
         raise invalid("quantity", "one portion per person")
+    to = _delivery(listing, data)
     problem = obstacle(db, user, listing, quantity=data.quantity)
     if problem:
         db.commit()  # keeps whatever just expired
@@ -190,7 +193,8 @@ def create(
         is_free=free,
         unit_no=free_unit(db, listing) if free else None,
         quantity=data.quantity,
-        total_price=None if listing.price is None else listing.price * data.quantity,
+        total_price=_total(listing, data),
+        delivery=to,
         created_at=now,
     )
     if listing.auto_accept:
@@ -219,6 +223,34 @@ def create(
     )
     db.commit()
     return view(db, claim, user)
+
+
+def _delivery(listing: Listing, data: ClaimIn) -> dict[str, Any] | None:
+    """Where the giver brings it, checked. None when it is picked up."""
+    if data.delivery is None:
+        if listing.delivery and not listing.delivery["pickup"]:
+            raise invalid("delivery", "this offer is only brought to an address")
+        return None
+    if listing.delivery is None:
+        raise invalid("delivery", "this offer is only picked up")
+    address = data.delivery.address
+    if not (address.street or address.landmark):
+        raise invalid("delivery.address", "a street or something near it")
+    phone = normalize_phone(data.delivery.phone)
+    if phone is None:
+        raise invalid("delivery.phone", "not a phone number")
+    return {
+        "address": {name: value or None for name, value in address.model_dump().items()},
+        "phone": phone,
+        "fee": listing.delivery["fee"],
+    }
+
+
+def _total(listing: Listing, data: ClaimIn) -> Decimal | None:
+    """What is paid by hand: the goods, and the way when it is brought."""
+    goods = (listing.price or Decimal(0)) * data.quantity
+    way = Decimal(listing.delivery["fee"]) if data.delivery and listing.delivery else Decimal(0)
+    return None if listing.price is None and not way else goods + way
 
 
 def _continue_talk(db: Session, claim: Claim) -> None:
@@ -626,6 +658,7 @@ def _view(
             claim.receiver_phone_shared if receiving else claim.giver_phone_of == user.id
         ),
         "pickup": _pickup(claim, listing, now),
+        "delivery": _brought_to(claim, now, receiving=receiving),
         "proof_kit": _proof_kit(claim) if receiving and claim.state == "reserved" else None,
         "proof": {
             "tap_allowed": not claim.tap_used,
@@ -670,6 +703,18 @@ def _receiver_side(claim: Claim, people: dict[uuid.UUID, User], pickups: int) ->
         "completed_count": pickups,
         "phone": person.phone if shared else None,
     }
+
+
+def _brought_to(claim: Claim, now: datetime, *, receiving: bool) -> dict[str, Any] | None:
+    """The receiver's address is lent for the delivery, not given away. Before agreeing, a
+    home sees the street, to know how far it is, and neither the door nor the number."""
+    over = claim.closed_at is not None and claim.closed_at + AFTERWARDS <= now
+    if not claim.delivery or over or not _still_connected(claim):
+        return None
+    if receiving or claim.accepted_at:
+        return claim.delivery
+    near = {**claim.delivery["address"], "building": None, "floor": None}
+    return {**claim.delivery, "address": near, "phone": None}
 
 
 def _pickup(claim: Claim, listing: Listing, now: datetime) -> dict[str, Any] | None:

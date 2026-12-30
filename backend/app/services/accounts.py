@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, null, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -623,6 +623,11 @@ def delete_me(db: Session, user: User) -> None:
     now = clock.utcnow()
     revoke_sessions(db, user.id)
     db.execute(delete(Device).where(Device.user_id == user.id))
+    db.execute(
+        update(Claim)
+        .where(Claim.claimant_id == user.id, Claim.delivery.is_not(None))
+        .values(delivery=null())
+    )
     db.execute(
         delete(ProviderMember).where(
             ProviderMember.user_id == user.id, ProviderMember.role == "staff"

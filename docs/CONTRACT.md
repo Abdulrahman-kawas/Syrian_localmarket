@@ -264,8 +264,8 @@ ListingInput {
 | Sale discount | `price <= original_price * 0.90`, else `DISCOUNT_TOO_SMALL`. `discount_percent = floor((1 - price/original_price) * 100)` |
 | Free quantity | individual 1 to 10, business 1 to 500 |
 | Sale quantity | individual 1 to 20, business 1 to 60000 |
-| Pickup window (until section 15 is built) | `pickup_end` in the future and after `pickup_start`. Individuals: `pickup_start` within 24 h from now and window at most 24 h. Businesses: `pickup_end` within 7 days from now |
-| Expired food | `use_by` before today in Damascus, or `pickup_end` later than the end of the `use_by` day: `PAST_USE_BY`. `best_before` may be past |
+| Pickup window (15.0) | `pickup_end` in the future and after `pickup_start`. Homes and businesses alike: `pickup_start` at most 14 days from now, `pickup_end` at most 30 days from now, and at most 48 h after `cooked_at` |
+| Expiry date | `expiry_date` before today in Damascus, or `pickup_end` later than the end of that day: `PAST_USE_BY`, for `use_by` and `best_before` alike |
 | Cooked food | `cooked_at` required when an individual posts `category: cooked`; at most 24 h ago |
 | Live listings | individual: 2 until the first completed handover, then 5 (`LISTING_LIMIT`). Business: 500 |
 | Location | outside Syria: `COUNTRY_NOT_SUPPORTED`. A business listing uses the provider's point; `lat/lng` are ignored |
@@ -714,7 +714,7 @@ Each account also has a proven e-mail address: `layla@`, `samia@`, `abdulrahman@
 
 Seeded `places`: at least 120 towns and city quarters with Arabic and English names; a test proves each lies inside its governorate or within 5 km of it.
 
-Removed from the API, tables kept only if old data needs them: `/products`, `/sellers`, `/qr`, `/search`, `/maps`, `/delivery`, `/reviews`, `/complaints`, `/notifications`, subscriptions, `PUT /users/me/location`. Not in v1, do not build screens or stubs for them: reviews, "tell me when free", nearby alerts, AI drafts, in-app routing, swapped handover direction, partial handover.
+Removed from the API, tables kept only if old data needs them: `/products`, `/sellers`, `/qr`, `/search`, `/maps`, `/delivery` (delivery came back in another form, section 20), `/reviews`, `/complaints`, `/notifications`, subscriptions, `PUT /users/me/location`. Not in v1, do not build screens or stubs for them: reviews, "tell me when free", nearby alerts, AI drafts, in-app routing, swapped handover direction, partial handover.
 
 ## 14. Trust, aliases, product names, market data (added 30 Dec 2026)
 
@@ -844,7 +844,7 @@ Insights { rows: int,           // offers that ended in the range
 
 ### 15.0 From which day to which day, and nobody has to count
 
-- Homes and businesses alike: `pickup_start` from now to 14 days ahead, `pickup_end` at most 30 days after publishing. This replaces the 24 hours for homes and the 7 days for businesses in section 6. What the food itself allows still limits it: the `use_by` day, `cooked` food 48 hours after `cooked_at`, and the days of 17.2.
+- Homes and businesses alike: `pickup_start` from now to 14 days ahead, `pickup_end` at most 30 days ahead. **Built** (the rest of 15 is not yet). What the food itself allows still limits it: the `use_by` day, `cooked` food 48 hours after `cooked_at`, and the days of 17.2.
 - `daily_hours?: {from: "HH:MM", to: "HH:MM"}` when an offer lasts longer than a day: the food is handed over within these hours. `Card.open_now: bool`.
 - The form asks three things, in this order: **what is it, from when until when, and how** (reduced, at cost, free, for animals). The days are pressed, not typed: today, tomorrow, 3 days, a week, or two days on a calendar. Everything else has a value already and sits under "more".
 - `quantity` is no longer required. Without it the offer is **open**: `quantity_available: null`, no number anywhere, and it stands until the giver presses "it is gone" (`POST /listings/{id}/gone` (G) → `Listing`: no new claims; the giver then keeps or cancels each held claim, reason `ran_out`). A free offer from a home without a quantity is one thing for one person (`quantity: 1`).
@@ -1153,3 +1153,23 @@ ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boole
 74. A shop without an offer is on the map; a second one of the same name within 40 m asks first.
 75. A verified shop moved by 150 m keeps its public point until an administrator agrees.
 76. The street import run twice gives the same table; an extract in XML with 3 streets is part of the tests.
+
+## 20. Brought to the address, paid by hand (added 30 Dec 2026)
+
+Asked for by the owner: whoever sees an offer can talk to the seller, reserve it, or have it sent to their home, and pays by hand outside the app. The seller brings it, or somebody they send. **There are no couriers, no tracking and no payment here.** Built on the server and on the website; the mobile app has no button for it yet.
+
+- `ListingInput.delivery?: {pickup: bool = true, fee: Money = "0"} | null`: the giver also brings it. `pickup: false`: only that. Homes and businesses alike, for sale and for free. It can be edited like the price: not while somebody holds a claim.
+- `Card.delivers: bool`, `Teaser.delivers: bool`, `Listing.delivery: {pickup, fee} | null`. A visitor sees that it is brought, not for how much.
+- `POST /claims` takes `delivery?: {address: {street?, building?, floor?, landmark?}, phone}`. `VALIDATION_ERROR` with `field`: `delivery` (the offer is only picked up, or only brought), `delivery.address` (neither a street nor something near it), `delivery.phone`.
+- `Claim.total_price` = price × quantity + fee. A gift with a fee costs the fee.
+- `Claim.delivery: {address, phone, fee} | null`, for the receiver and the giving side only. A home that has not agreed yet sees street and landmark, and neither building, floor nor phone. Nobody sees it once the claim is cancelled or 48 hours after the handover, and the worker clears it from the database then. Deleting an account clears it at once.
+- The proof at the door is the same as in the shop: the live number, the QR code or the pickup code (section 8).
+- On the website the giver finds the requests under "my offers": agree or decline, address and phone, a message, and the receiver's number typed in at the door.
+- `GET /config` → `features.delivery: true`. A page that talks to an older server leaves the choice out.
+
+### 20.1 Acceptance, added to the list
+
+77. A shop with a fee of 25: two pieces cost two prices and 25; both sides see address and phone, a stranger sees neither.
+78. An offer that is only picked up refuses an address; one that is only brought refuses a claim without.
+79. A home sees the door and the phone only after it has agreed.
+80. 49 hours after the claim closed there is no address in the database.

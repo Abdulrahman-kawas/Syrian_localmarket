@@ -20,6 +20,7 @@ from app.geo import home_public_point, search_point, tile_of
 from app.models import Claim, Listing, Provider, User
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.catalog import ListingFields, ListingInput
+from app.schemas.common import DeliveryOffer
 from app.services import (
     cards,
     claims,
@@ -35,7 +36,9 @@ from app.services import (
 MIN_DISCOUNT_PERCENT = 10
 MAX_IMAGES = 5
 _DAY = timedelta(hours=24)
-_BUSINESS_AHEAD = timedelta(days=7)
+# Section 15.0: the giver decides from which day to which day.
+_START_AHEAD, _END_AHEAD = timedelta(days=14), timedelta(days=30)
+_COOKED_KEEPS = timedelta(hours=48)
 _CLOCK_SLACK = timedelta(minutes=2)
 _LIVE_LIMIT_NEW_HOME, _LIVE_LIMIT_HOME, _LIVE_LIMIT_BUSINESS = 2, 5, 500
 _MAX_QUANTITY = {
@@ -66,8 +69,8 @@ def _check(
         raise invalid("max_per_person", "a free portion is always one per person")
     if offer_type == "sale" and data.hold_minutes is not None:
         raise invalid("hold_minutes", "only free offers have a hold time")
-    if changed & {"pickup_start", "pickup_end"}:
-        _check_window(data, home=home, now=now)
+    if changed & {"pickup_start", "pickup_end", "cooked_at"}:
+        _check_window(data, now=now)
     if changed & {"pickup_end", "expiry_date", "expiry_class"}:
         _check_expiry(data)
     if changed & {"cooked_at", "category"}:
@@ -100,27 +103,27 @@ def _discount(price: Decimal | None, original: Decimal | None) -> int | None:
     return int(((original - price) * 100 / original).to_integral_value(ROUND_FLOOR))
 
 
-def _check_window(data: ListingFields, *, home: bool, now: datetime) -> None:
+def _check_window(data: ListingFields, *, now: datetime) -> None:
     if data.pickup_end <= now:
         raise invalid("pickup_end", "already over")
     if data.pickup_end <= data.pickup_start:
         raise invalid("pickup_end", "must be after pickup_start")
-    if home and data.pickup_start > now + _DAY:
-        raise invalid("pickup_start", "at most 24 hours from now")
-    if home and data.pickup_end - data.pickup_start > _DAY:
-        raise invalid("pickup_end", "at most 24 hours after pickup_start")
-    if not home and data.pickup_end > now + _BUSINESS_AHEAD:
-        raise invalid("pickup_end", "at most 7 days from now")
+    if data.pickup_start > now + _START_AHEAD:
+        raise invalid("pickup_start", f"at most {_START_AHEAD.days} days from now")
+    if data.pickup_end > now + _END_AHEAD:
+        raise invalid("pickup_end", f"at most {_END_AHEAD.days} days from now")
+    if data.cooked_at and data.pickup_end > data.cooked_at + _COOKED_KEEPS:
+        raise invalid("pickup_end", "at most 48 hours after cooked_at")
 
 
 def _check_expiry(data: ListingFields) -> None:
     if (data.expiry_date is None) != (data.expiry_class is None):
         field = "expiry_class" if data.expiry_class is None else "expiry_date"
         raise invalid(field, "send expiry_date and expiry_class together")
-    if data.expiry_class == "use_by" and data.expiry_date:
-        over = data.expiry_date < clock.today()
-        if over or data.pickup_end > clock.end_of_day(data.expiry_date):
-            raise AppError("PAST_USE_BY")
+    if data.expiry_date and (
+        data.expiry_date < clock.today() or data.pickup_end > clock.end_of_day(data.expiry_date)
+    ):
+        raise AppError("PAST_USE_BY")
 
 
 def _check_cooked(data: ListingFields, *, home: bool, now: datetime) -> None:
@@ -257,6 +260,7 @@ def _apply(listing: Listing, data: ListingFields, *, home: bool) -> None:
     listing.media_ids = list(dict.fromkeys(data.media_ids))
     listing.discount_percent = _discount(data.price, data.original_price)
     listing.qty_total = data.quantity
+    listing.delivery = data.delivery.model_dump(mode="json") if data.delivery else None
     if listing.offer_type == "free":
         listing.hold_minutes = data.hold_minutes or lifecycle.FREE_HOLD_MINUTES
     if home:
@@ -333,6 +337,7 @@ def detail(
         "pickup_place": listing.pickup_place,
         "address_note": None if home else listing.address_note,
         "phone": provider.phone if provider.phone_public and not home else None,
+        "delivery": listing.delivery,
         "hold_minutes": listing.hold_minutes,
         "max_per_person": listing.max_per_person,
         "created_at": listing.created_at,
@@ -413,13 +418,18 @@ def _current(listing: Listing) -> dict[str, Any]:
     values = {
         name: getattr(listing, name)
         for name in ListingFields.model_fields
-        if name not in ("quantity", "pickup_place", "auto_accept")
+        if name not in ("quantity", "pickup_place", "auto_accept", "delivery")
     }
     return {
         **values,
         "quantity": listing.qty_total,
         "pickup_place": listing.pickup_place if home else None,
         "auto_accept": listing.auto_accept if home else False,
+        "delivery": (
+            DeliveryOffer.model_validate(listing.delivery).model_dump()
+            if listing.delivery
+            else None
+        ),
     }
 
 

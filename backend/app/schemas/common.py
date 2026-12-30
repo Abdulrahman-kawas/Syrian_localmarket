@@ -4,11 +4,12 @@ that forgets one fails its tests instead of sending an incomplete answer."""
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.core.types import Ts
+from app.core.types import Money, Ts
 from app.reference import Badge, ProviderKind
 
 Latitude = Annotated[float, Field(ge=-90, le=90)]
@@ -24,6 +25,25 @@ def text(minimum: int, maximum: int) -> StringConstraints:
 
 
 Name = Annotated[str, text(1, 50)]
+
+
+class DeliveryOffer(BaseModel):
+    """The giver also brings it. ``pickup`` false: only that."""
+
+    pickup: bool = True
+    fee: Decimal = Field(default=Decimal(0), ge=0, le=10_000_000, decimal_places=2)
+
+
+class DeliveryAddress(BaseModel):
+    street: Annotated[str, text(0, 80)] | None = None
+    building: Annotated[str, text(0, 80)] | None = None
+    floor: Annotated[str, text(0, 80)] | None = None
+    landmark: Annotated[str, text(0, 80)] | None = None
+
+
+class DeliveryTo(BaseModel):
+    address: DeliveryAddress
+    phone: Annotated[str, text(1, 30)]
 
 
 class Out(BaseModel):
@@ -99,3 +119,14 @@ __all__ = [
     "Ts",
     "text",
 ]
+
+
+class DeliveryOut(Out):
+    pickup: bool
+    fee: Money
+
+
+class ClaimDeliveryOut(Out):
+    address: DeliveryAddress
+    phone: str | None
+    fee: Money

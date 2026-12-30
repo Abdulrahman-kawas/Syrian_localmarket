@@ -60,6 +60,7 @@ TEASER = {
     "expiry_date",
     "expiry_class",
     "pickup_end",
+    "delivers",
 }
 
 

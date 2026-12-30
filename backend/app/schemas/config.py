@@ -19,6 +19,7 @@ class Features(Out):
     whatsapp: bool
     email: bool
     ai: bool
+    delivery: bool
 
 
 class SignIn(Out):
