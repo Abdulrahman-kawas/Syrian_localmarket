@@ -1,7 +1,8 @@
 // Syria as 14 blocks. The more offers, the higher. They rise under the mouse, and a press sends a wave through the country.
+// No page uses it any more: the street map took its place. Kept as an example.
 // Needs scene.js (own WebGL) and strings.js (GOVS). Without WebGL the same outlines are drawn flat.
-import { SHAPES, SHEET } from './syria.js';
-import { CODES } from './words.js';
+import { SHAPES, SHEET } from '../market/syria.js';
+import { CODES } from '../market/words.js';
 
 const W = 3.3, at = (x, y) => [(x / SHEET[0] - .5) * W, (y - SHEET[1] / 2) / SHEET[0] * W], calm = matchMedia('(prefers-reduced-motion: reduce)');
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

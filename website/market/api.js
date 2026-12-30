@@ -18,7 +18,7 @@ const keepTokens = (t) => write({ access: t.access_token, refresh: t.refresh_tok
 async function send(method, path, body, headers) {
   if (demo) return (await import('./demo.js')).answer(method, path, body, session?.access);
   let r;
-  try { r = await fetch(API + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }); }
+  try { r = await fetch(API + path, { method, headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined }); }
   catch { throw new Refused(0, { code: 'OFFLINE' }); }
   const text = await r.text(); let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { throw new Refused(r.status, {}); }
@@ -47,6 +47,13 @@ export async function call(method, path, body, { once } = {}) {
 }
 export const get = (path, query = {}) => { const q = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '')); return call('GET', path + (q.size ? `?${q}` : '')); };
 export const post = (path, body = {}, o) => call('POST', path, body, o);
+
+export const put = (path, method = 'PUT', body) => call(method, path, body);
+/** The photograph, as the browser made it smaller: a data: address. The server answers with the addresses of its own copies. */
+export async function upload(photo) {
+  if (demo) return { id: crypto.randomUUID(), url: photo };
+  const form = new FormData(); form.append('file', new Blob([Uint8Array.from(atob(photo.split(',')[1]), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }), 'photo.jpg'); return call('POST', '/media', form);
+}
 
 export async function signIn(path, body) { const t = await send('POST', path, body, {}); keepTokens(t); return t.user; }
 export async function signOut() { const s = session; write(null); if (s) await send('POST', '/auth/logout', { refresh_token: s.refresh }, {}).catch(() => {}); }

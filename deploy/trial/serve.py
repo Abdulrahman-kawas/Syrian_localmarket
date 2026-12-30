@@ -69,9 +69,9 @@ PASS = key(f"door:{CODE}")
 wrong: dict[str, list[float]] = {}  # address -> times of wrong words in the last ten minutes
 DOOR = """<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta name="robots" content="noindex"><title>لمّة</title><style>body{{margin:0;min-height:100vh;display:grid;place-items:center;
-background:#1F4E96;color:#fff;font:18px/1.6 system-ui,sans-serif}}form{{width:min(340px,86vw);text-align:center}}h1{{font-size:44px;margin:0}}
+background:#0A2620;color:#EEF5F0;font:18px/1.6 system-ui,sans-serif}}form{{width:min(340px,86vw);text-align:center}}h1{{font-size:44px;margin:0}}
 input,button{{box-sizing:border-box;width:100%;min-height:54px;margin-top:12px;border:0;border-radius:14px;font:inherit;text-align:center}}
-button{{background:#86CBBE;font-weight:700}}</style><form method="post" action="/enter"><h1>لمّة</h1><p>{say}</p>
+button{{background:#A6DDBB;color:#0A2620;font-weight:700}}</style><form method="post" action="/enter"><h1>لمّة</h1><p>{say}</p>
 <input name="k" type="password" autocomplete="off" required aria-label="كلمة التجربة / trial word"><input type="hidden" name="to" value="{to}">
 <button>فوت · Enter</button></form></html>"""
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.webp" width="100%" alt="Four arches of pale stone on deep green with photographs of kunafa, bread, white cheese and baklava in them, beside the name Lamma in English and Arabic and the words: Here for one another">
+  <img src="docs/images/banner.webp" width="100%" alt="The citadel of Aleppo, the norias of Hama and the Hamidiyah souq of Damascus, joined by the lines of a Syrian ornament on deep green, beside the words: Good food for less, from shops near you">
 </p>
 
 <h1 align="center">Lamma · لمّة</h1>
@@ -33,6 +33,7 @@ Trader and neighbour alike, we all need each other. **When a product comes close
 
 - **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is close to its date, at least 10 % below its usual price. Every offer shows its expiry date, the old price and the new one.
 - **Sakbeh.** A plate for the neighbours, an old Syrian habit. Anybody, homes included, gives food as a gift. One portion goes to exactly one person.
+- **Reserved, or brought to the door.** Whoever sees an offer writes to the seller, reserves it, or has it brought to their address if the seller delivers. Payment is by hand, outside the app.
 - **For animals.** What is no longer for people becomes feed. A collector calls on everybody in one round and brings it to a farm.
 - **A record for every handover.** Who gave, who took, what, when, and how we know. Nobody can change or delete it afterwards.
 
@@ -70,11 +71,11 @@ Colour means place. Damascus has damask, Aleppo its stacked laurel soap, Hama th
 
 ## The website
 
-<img src="docs/images/website.webp" width="100%" alt="The website by day and by night, the offers page with a street map of Damascus and prices on it, and two phones in Arabic with the map of Syria and a plate of cheese close to its expiry date">
+<img src="docs/images/website.webp" width="100%" alt="The front page, the form where a giver adds their own photograph and price, the offers page with the streets of Damascus and prices on them, and two phones in Arabic with the map by night and the front page">
 
-Pick a product and see its expiry date, the old price, the new one and the dates of the offer. Then try "I have food": what it is, when it expires, from which date to which date, and how. The food is shown in real photographs, each one with [the name of who took it](website/photos.html) (CC BY 2.0).
+The first page says what Lamma is for and shows what is on offer around you, on a street map that also works when the map server does not. Anybody can offer something: **their own photograph, their own name for it**, the price, the expiry date, from which day to which day, and whether people pick it up or have it brought to them. A shop puts itself on the map street by street.
 
-The second page has the offers: Syria as 14 inlaid blocks, then streets with the price at every door. Anybody can look. Price, place and reserving come after signing in with one press (Google) or a code by e-mail. A shop puts itself on the map street by street. A look for the day and one for the night; behind both, an ornament whose lines are lit very softly from behind, as if they were cut through.
+Anybody can look. Price, place and reserving come after signing in with one press (Google) or a code by e-mail. There is a look for the day and one for the night. Every photograph carries [the name of who took it](website/photos.html).
 
 ## Run it
 
@@ -192,7 +193,7 @@ How this was measured, and what it does not show: [PERFORMANCE.md](docs/PERFORMA
 
 | | |
 |---|---|
-| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with offers and a map of Syria in 3D |
+| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with offers, a street map, own photographs, delivery and messages to the seller |
 | 🔨 Being built now | trust marks and verified shops, aliases, a fixed list of products, market figures without personal data; signing in with Google or an e-mail code in the app |
 | 📋 Decided, next | offers without counting, a reminder before the expiry date, factory lots, animal feed and its collectors, rules for meat, fish and chilled food, medicines through pharmacies (switched off at first) |
 | ⚠️ Not tried yet | real phones, the Google button with a real client ID, the camera on a device, push messages, a public server |
@@ -209,7 +210,7 @@ The app wears its first design. Four more were drawn for the same screens, and t
 backend/      API and worker
 mobile/       the app
 admin-web/    the administrators' website
-website/      the public website, its photographs and its map in 3D
+website/      the public website, its photographs and the streets of 14 cities
 infra/        the backend on Azure, described with Bicep
 deploy/trial/ everything in one container, for trying it with a few friends (steps in Arabic)
 docs/         documents

@@ -30,7 +30,6 @@ COPY --from=admin /out /srv/site/admin
 # The website talks to this server, and every text file gets a packed copy.
 RUN rm -rf /srv/site/3d /srv/site/README.md \
  && sed -i "s#^export const API = .*#export const API = '/api/v1';#; s#^export const APP = .*#export const APP = '/app/';#" /srv/site/market/config.js \
- && sed -i "s#^const APP = .*#const APP = '/app/';#" /srv/site/site.js \
  && find /srv/site -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.json' -o -name '*.ttf' \) -size +1k -exec gzip -k9 {} + \
  && useradd --system --uid 10001 app && mkdir -p /data/media && chown -R app /data
 USER app
