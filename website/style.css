@@ -61,7 +61,7 @@ main > section:not(.hero, .page, .stage, .side) { padding: clamp(56px, 7.4vw, 96
 
 /* First screen. The picture and the ornament are drawn on one net of lines: 900 high, tiles of 220, a small star at (330, 520). --A is its height. */
 .hero { --h: min(100svh, 62.5vw, 1080px); --A: min(62.5vw, max(var(--h), 620px) * 1.06); --u: calc(var(--A) / 900); position: relative; isolation: isolate; overflow: hidden; margin-top: -64px; min-height: max(var(--h), 620px); display: grid; align-items: center; background: var(--tint); }
-.motif { position: absolute; inset: 0; z-index: -3; background: var(--tone); opacity: .1; -webkit-mask: var(--orn) calc(var(--u) * 220) calc(var(--u) * 410) / calc(var(--u) * 220); mask: var(--orn) calc(var(--u) * 220) calc(var(--u) * 410) / calc(var(--u) * 220); }
+.motif { position: absolute; inset: 0; z-index: -3; background: linear-gradient(90deg, var(--tone) 44%, color-mix(in srgb, var(--tone) 22%, transparent) 60%); opacity: .1; -webkit-mask: var(--orn) calc(var(--u) * 220) calc(var(--u) * 410) / calc(var(--u) * 220); mask: var(--orn) calc(var(--u) * 220) calc(var(--u) * 410) / calc(var(--u) * 220); }
 [dir=ltr] .hero .motif { transform: scaleX(-1); }
 .light { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; pointer-events: none; } .light.on { opacity: 1; }
 .art { position: absolute; z-index: -1; top: 0; inset-inline-end: 0; height: var(--A); width: calc(var(--A) * 1.6); } .art.slim { display: none; }
@@ -152,7 +152,7 @@ footer { padding: 56px 0; } footer .wrap { display: grid; gap: 28px; }
 @media (max-width: 1080px) { .top nav { margin-inline-start: 8px; gap: 0; } .top nav a { padding: 8px; font-size: .97rem; } #govs { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); justify-content: normal; } }
 @media (max-width: 1000px) {
   .top nav a:not(:first-child) { display: none; } .top nav a:first-child { color: var(--tone); font-weight: 600; }
-  .hero { --u: calc(100vw / 390); min-height: 0; } .motif { -webkit-mask: var(--orn) calc(var(--u) * 120) calc(var(--u) * 130) / calc(var(--u) * 120); mask: var(--orn) calc(var(--u) * 120) calc(var(--u) * 130) / calc(var(--u) * 120); }
+  .hero { --u: calc(100vw / 390); min-height: 0; } .motif { background: linear-gradient(var(--tone) calc(var(--u) * 320), color-mix(in srgb, var(--tone) 22%, transparent) calc(var(--u) * 400)); -webkit-mask: var(--orn) calc(var(--u) * 120) calc(var(--u) * 130) / calc(var(--u) * 120); mask: var(--orn) calc(var(--u) * 120) calc(var(--u) * 130) / calc(var(--u) * 120); }
   .art.wide { display: none; } .art.slim { display: block; left: 0; right: 0; width: 100%; height: auto; }
   .hero .words { width: 100%; margin: 0; padding: calc(83.4vw + 12px) 20px 36px; }
   .lead { margin-top: 12px; } .go { margin-top: 20px; } .go .btn { flex: 1 1 0; padding: 0 10px; white-space: nowrap; }
