@@ -15,6 +15,10 @@ _REDACT_KEYS = re.compile(
 )
 
 
+# PostgreSQL quotes the row in question here: names, numbers, addresses.
+_ROW_DETAIL = re.compile(r"^DETAIL:.*?(?=\n\n(?:\[SQL|\(Background|The above)|\Z)", re.M | re.S)
+
+
 def _redact(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: ("***" if _REDACT_KEYS.search(k) else _redact(v)) for k, v in value.items()}
@@ -34,7 +38,7 @@ class JsonFormatter(logging.Formatter):
             "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
         }
         if record.exc_info:
-            payload["exc"] = self.formatException(record.exc_info)
+            payload["exc"] = _ROW_DETAIL.sub("DETAIL: ***", self.formatException(record.exc_info))
         extra = getattr(record, "extra_fields", None)
         if isinstance(extra, dict):
             payload.update(_redact(extra))

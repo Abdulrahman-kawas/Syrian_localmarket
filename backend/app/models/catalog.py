@@ -125,6 +125,13 @@ class Listing(Base):
             postgresql_where=_ACTIVE,
         ),
         Index(
+            "ix_listings_category_geo",
+            "category",
+            "geo",
+            postgresql_using="gist",
+            postgresql_where=_ACTIVE,
+        ),
+        Index(
             "ix_listings_ending",
             "governorate",
             "pickup_end",

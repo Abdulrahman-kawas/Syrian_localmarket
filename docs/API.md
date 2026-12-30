@@ -1,535 +1,143 @@
-# API.md — Endpoint Catalogue
-
-## Base URL
-
-```
-https://<your-api-url>/api/v1
-```
-
-## Authentication
-
-All protected endpoints require a JWT token in the Authorization header:
-
-```
-Authorization: Bearer <token>
-```
-
----
-
-## Auth Endpoints
-
-### POST /auth/signup
-Create a new user account.
-
-**Request:**
-```json
-{
-  "email": "user@example.com",
-  "phone": "+963912345678",
-  "password": "securepassword",
-  "role": "consumer",
-  "verification_method": "email"
-}
-```
-
-**Response:** 201 Created
-```json
-{
-  "id": "uuid",
-  "email": "user@example.com",
-  "phone": "+963912345678",
-  "role": "consumer",
-  "verification_status": "pending"
-}
-```
-
-### POST /auth/verify
-Verify email/WhatsApp code.
-
-**Request:**
-```json
-{
-  "email": "user@example.com",
-  "code": "123456"
-}
-```
-
-**Response:** 200 OK
-```json
-{
-  "access_token": "jwt_token",
-  "token_type": "bearer"
-}
-```
-
-### POST /auth/login
-Login with email/phone and password.
-
-**Request:**
-```json
-{
-  "email": "user@example.com",
-  "password": "securepassword"
-}
-```
-
-**Response:** 200 OK
-```json
-{
-  "access_token": "jwt_token",
-  "token_type": "bearer"
-}
-```
-
----
-
-## Seller Endpoints
-
-### GET /sellers/me
-Get current seller profile.
-
-**Response:** 200 OK
-```json
-{
-  "id": "uuid",
-  "type": "shop",
-  "shop_name": "My Shop",
-  "category_id": "uuid",
-  "geo_point": {
-    "type": "Point",
-    "coordinates": [36.2765, 33.5138]
-  },
-  "plus_code": "4M7J+22 Damascus",
-  "location_description": "Near Umayyad Mosque"
-}
-```
-
-### PUT /sellers/me
-Update seller profile.
-
-**Request:**
-```json
-{
-  "shop_name": "Updated Shop Name",
-  "category_id": "uuid",
-  "location": {
-    "latitude": 33.5138,
-    "longitude": 36.2765,
-    "plus_code": "4M7J+22 Damascus",
-    "description": "Near Umayyad Mosque"
-  }
-}
-```
-
-**Response:** 200 OK
-
----
-
-## Product Endpoints
-
-### GET /products
-List products with filters.
-
-**Query Parameters:**
-- `type` - regular/market_discount/near_expiry
-- `seller_type` - shop/factory
-- `category_id` - Category UUID
-- `lat`, `lng` - Coordinates for "near me"
-- `radius` - Search radius in km
-- `min_discount` - Minimum discount percentage
-- `max_price` - Maximum price
-- `sort` - price_asc/price_desc/expiry_asc/nearby
-
-**Response:** 200 OK
-```json
-{
-  "items": [
-    {
-      "id": "uuid",
-      "title": "Product Name",
-      "type": "near_expiry",
-      "original_price": 1000,
-      "discounted_price": 500,
-      "expiry_date": "2024-02-01",
-      "quantity": 10,
-      "seller": {
-        "id": "uuid",
-        "shop_name": "Shop Name",
-        "type": "shop"
-      }
-    }
-  ],
-  "total": 100,
-  "page": 1,
-  "per_page": 20
-}
-```
-
-### POST /products
-Create a new product (seller only).
-
-**Request:**
-```json
-{
-  "title": "Product Name",
-  "description": "Product description",
-  "type": "near_expiry",
-  "original_price": 1000,
-  "discounted_price": 500,
-  "expiry_date": "2024-02-01",
-  "expiry_class": "best_before",
-  "quantity": 10
-}
-```
-
-**Response:** 201 Created
-
-### GET /products/{id}
-Get product details.
-
-**Response:** 200 OK
-```json
-{
-  "id": "uuid",
-  "title": "Product Name",
-  "description": "Product description",
-  "type": "near_expiry",
-  "original_price": 1000,
-  "discounted_price": 500,
-  "expiry_date": "2024-02-01",
-  "quantity": 10,
-  "images": ["url1", "url2"],
-  "seller": {
-    "id": "uuid",
-    "shop_name": "Shop Name",
-    "phone": "+963912345678"
-  }
-}
-```
-
-### PUT /products/{id}
-Update product (seller only).
-
-### DELETE /products/{id}
-Delete product (seller only).
-
-### PUT /products/{id}/quantity
-Update product quantity (seller only).
-
-**Request:**
-```json
-{
-  "quantity": 5
-}
-```
-
-**Response:** 200 OK
-
----
-
-## QR Endpoints
-
-### GET /products/{id}/qr
-Get QR code for product (seller only).
-
-**Response:** 200 OK
-```json
-{
-  "code": "qr_code_value",
-  "image_url": "https://cdn.example.com/qr/uuid.png"
-}
-```
-
-### POST /qr/scan
-Scan a QR code (consumer).
-
-**Request:**
-```json
-{
-  "code": "qr_code_value"
-}
-```
-
-**Response:** 200 OK
-```json
-{
-  "transaction_id": "uuid",
-  "status": "pending"
-}
-```
-
-### POST /qr/confirm/{transaction_id}
-Confirm a scanned QR (seller).
-
-**Request:**
-```json
-{
-  "quantity": 2
-}
-```
-
-**Response:** 200 OK
-```json
-{
-  "transaction_id": "uuid",
-  "status": "confirmed",
-  "proof_record": {
-    "buyer": "uuid",
-    "seller": "uuid",
-    "product": "uuid",
-    "quantity": 2,
-    "timestamp": "2024-01-15T10:30:00Z"
-  }
-}
-```
-
----
-
-## Search Endpoints
-
-### GET /search
-Unified search with filters.
-
-**Query Parameters:**
-- `q` - Search query (Arabic-aware)
-- `type` - Product type
-- `seller_type` - Seller type
-- `category_id` - Category
-- `lat`, `lng` - Coordinates
-- `radius` - Radius in km
-- `min_discount` - Minimum discount %
-- `max_price` - Maximum price
-- `sort` - Sort order
-
-**Response:** 200 OK
-```json
-{
-  "items": [...],
-  "total": 100,
-  "filters_applied": {
-    "type": "near_expiry",
-    "lat": 33.5138,
-    "lng": 36.2765,
-    "radius": 5
-  }
-}
-```
-
----
-
-## Review Endpoints
-
-### POST /reviews
-Create a review.
-
-**Request:**
-```json
-{
-  "target_id": "uuid",
-  "target_type": "seller",
-  "rating": 5,
-  "text": "Great shop!"
-}
-```
-
-**Response:** 201 Created
-
-### GET /reviews/{target_id}
-Get reviews for a target.
-
-**Response:** 200 OK
-```json
-{
-  "items": [...],
-  "average_rating": 4.5,
-  "total_reviews": 50
-}
-```
-
----
-
-## Complaint Endpoints
-
-### POST /complaints
-File a complaint.
-
-**Request:**
-```json
-{
-  "target_id": "uuid",
-  "target_type": "seller",
-  "listing_id": "uuid",
-  "reason": "Product was not as described"
-}
-```
-
-**Response:** 201 Created
-
----
-
-## Chat Endpoints
-
-### POST /conversations
-Create or get conversation.
-
-**Request:**
-```json
-{
-  "participant_id": "uuid"
-}
-```
-
-**Response:** 200 OK
-```json
-{
-  "id": "uuid",
-  "participant": {
-    "id": "uuid",
-    "name": "Shop Name"
-  }
-}
-```
-
-### GET /conversations/{id}/messages
-Get messages in a conversation.
-
-**Response:** 200 OK
-```json
-{
-  "items": [
-    {
-      "id": "uuid",
-      "sender_id": "uuid",
-      "content": "Hello!",
-      "created_at": "2024-01-15T10:30:00Z"
-    }
-  ]
-}
-```
-
----
-
-## Map Endpoints
-
-### GET /maps/nearby
-Get nearby sellers.
-
-**Query Parameters:**
-- `lat` - Latitude
-- `lng` - Longitude
-- `radius` - Radius in km (default: 5)
-
-**Response:** 200 OK
-```json
-{
-  "sellers": [
-    {
-      "id": "uuid",
-      "shop_name": "Shop Name",
-      "type": "shop",
-      "geo_point": {
-        "type": "Point",
-        "coordinates": [36.2765, 33.5138]
-      },
-      "category": {
-        "name_ar": "بقالة",
-        "name_en": "Groceries"
-      }
-    }
-  ]
-}
-```
-
-### POST /maps/directions
-Get directions to a seller.
-
-**Request:**
-```json
-{
-  "origin": {
-    "lat": 33.5138,
-    "lng": 36.2765
-  },
-  "destination": {
-    "lat": 33.5200,
-    "lng": 36.2800
-  }
-}
-```
-
-**Response:** 200 OK
-```json
-{
-  "distance": "1.2 km",
-  "duration": "5 mins",
-  "directions_url": "https://maps.google.com/..."
-}
-```
-
----
-
-## Media Endpoints
-
-### POST /media/upload
-Upload an image.
-
-**Request:** multipart/form-data
-- `file` - Image file
-
-**Response:** 200 OK
-```json
-{
-  "url": "https://cdn.example.com/images/uuid.jpg",
-  "thumbnail_url": "https://cdn.example.com/images/uuid_thumb.jpg"
-}
-```
-
----
-
-## Notification Endpoints
-
-### POST /notifications/register
-Register device for push notifications.
-
-**Request:**
-```json
-{
-  "platform": "fcm",
-  "token": "device_token"
-}
-```
-
-**Response:** 200 OK
-
----
-
-## Error Responses
-
-All errors follow this format:
+# API
+
+[CONTRACT.md](CONTRACT.md) is the definition: every field, rule, limit and error code.
+This page is the overview. With `APP_ENV=development` the server also shows a page to try
+everything at `http://localhost:8000/docs`; it does not exist in production.
+
+- Base address: `/api/v1`. JSON in UTF-8, times in UTC, prices as strings in new Syrian
+  pounds.
+- Signed in: `Authorization: Bearer <access token>`, valid for 30 minutes. `/auth/refresh`
+  gives the next one.
+- `POST /listings` and `POST /claims` need an `Idempotency-Key` (a new UUID per form). The
+  same key gives the same answer, so a phone may simply try again.
+- Lists: `?limit=` (1 to 50) and `?cursor=` with the `next_cursor` of the answer before.
+- Every error looks like this. Clients translate `code`; `message` is for logs.
 
 ```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Invalid input",
-    "details": {
-      "field": "email",
-      "issue": "already exists"
-    }
-  }
-}
+{"error": {"code": "ALREADY_TAKEN", "message": "Somebody was faster", "details": {}}}
 ```
 
-### Common Error Codes
-- `400` - Bad Request
-- `401` - Unauthorized
-- `403` - Forbidden
-- `404` - Not Found
-- `409` - Conflict
-- `422` - Validation Error
-- `429` - Rate Limit Exceeded
-- `500` - Internal Server Error
+An example, with the demo data (`python -m app.db.demo`):
 
----
+```bash
+curl 'http://localhost:8000/api/v1/listings?lat=33.51&lng=36.29&offer_type=free&limit=3'
+```
 
-*This document is auto-generated from OpenAPI. Keep in sync with backend/app/api/.*
+Who may call: **-** everybody, **+** everybody, more for those signed in, **U** signed in,
+**R** the receiver of the claim, **G** a member of the giving side, **E** either of them,
+**A** administrators.
+
+## Before signing in
+
+| Request | Who | What |
+|---|---|---|
+| `GET /config` | - | names, map addresses, limits, public keys for QR codes |
+| `GET /governorates` | - | the 14, with their number of offers |
+| `GET /categories` | - | kinds of food |
+| `GET /geo/coverage` | - | is this point supported, and in which governorate |
+| `GET /geo/places` | - | towns by name or governorate |
+
+## Accounts
+
+| Request | Who | What |
+|---|---|---|
+| `POST /auth/signup` | - | new account; sends a code |
+| `POST /auth/resend` | - | another code, after a minute |
+| `POST /auth/verify` | - | code against tokens |
+| `POST /auth/login` | - | phone or e-mail, and password |
+| `POST /auth/refresh` | - | new tokens |
+| `POST /auth/logout` | - | end this session |
+| `POST /auth/password/forgot` | - | sends a code; the same answer whether the account exists or not |
+| `POST /auth/password/reset` | - | new password with the code |
+| `GET /users/me` | U | me, my businesses, numbers for badges |
+| `PATCH /users/me` | U | name, language, governorate |
+| `DELETE /users/me` | U | leave and be forgotten |
+| `PUT /users/me/device` | U | push token of this phone |
+| `GET /users/me/notices` | U | inbox |
+| `POST /users/me/notices/read` | U | mark as read |
+| `GET /blocks` | U | whom I blocked |
+| `POST /blocks` | U | block the other side of a claim or conversation |
+| `DELETE /blocks/{block_id}` | U | undo |
+
+## Businesses and pictures
+
+| Request | Who | What |
+|---|---|---|
+| `POST /providers` | U | open a business |
+| `GET /providers/{provider_id}` | + | its page |
+| `PATCH /providers/{provider_id}` | G | change it (owner) |
+| `GET /providers/{provider_id}/members` | G | staff |
+| `POST /providers/{provider_id}/members` | G | add by phone number (owner) |
+| `DELETE /providers/{provider_id}/members/{user_id}` | G | remove (owner), or leave |
+| `POST /media` | U | one picture; answers with three sizes |
+
+## Offers
+
+| Request | Who | What |
+|---|---|---|
+| `GET /listings` | + | near me, search, filters, four orders |
+| `GET /map` | + | pins close up, counts further out |
+| `POST /listings` | U | new offer; without `provider_id` it is a home offer |
+| `GET /listings/mine` | U | my offers, live or past |
+| `GET /listings/{listing_id}` | + | one offer |
+| `PATCH /listings/{listing_id}` | G | change or pause |
+| `PUT /listings/{listing_id}/stock` | G | what is really left on the shelf |
+| `DELETE /listings/{listing_id}` | G | take it back |
+| `POST /listings/{listing_id}/report` | U | something is wrong with this offer |
+
+## Claims and handover
+
+| Request | Who | What |
+|---|---|---|
+| `POST /claims` | U | ask for food |
+| `GET /claims` | U | what I collect, or what is collected from me |
+| `GET /claims/{claim_id}` | E | one claim; for the receiver with everything to show at the door |
+| `POST /claims/{claim_id}/accept` | G | |
+| `POST /claims/{claim_id}/decline` | G | |
+| `POST /claims/{claim_id}/cancel` | E | |
+| `POST /claims/{claim_id}/share-phone` | E | show my number to the other side |
+| `POST /claims/{claim_id}/giver-absent` | R | nobody opened the door |
+| `POST /claims/{claim_id}/presence` | R | the open screen reports every 4 seconds |
+| `POST /claims/{claim_id}/tiles` | G | nine numbers to tap one of |
+| `POST /claims/{claim_id}/handover` | E | finish, with one of the five proofs |
+| `POST /claims/{claim_id}/confirm` | E | agree or disagree with "it was handed over" |
+| `POST /claims/{claim_id}/report` | E | illness, smell, wrong person and others |
+| `POST /handovers/sync` | U | handovers finished without a network |
+
+## Messages
+
+| Request | Who | What |
+|---|---|---|
+| `POST /conversations` | U | open, or find the one that exists |
+| `GET /conversations` | U | mine |
+| `GET /conversations/{conversation_id}/messages` | E | newest first, or everything after one |
+| `POST /conversations/{conversation_id}/messages` | E | send |
+| `POST /conversations/{conversation_id}/read` | E | seen |
+
+## Administration
+
+| Request | Who | What |
+|---|---|---|
+| `GET /admin/overview` | A | numbers of today |
+| `GET /admin/search` | A | record number, phone, name or id |
+| `GET /admin/trace` | A | who gave what to whom, with the check of the chain |
+| `GET /admin/reports` | A | |
+| `PATCH /admin/reports/{report_id}` | A | |
+| `GET /admin/listings` | A | |
+| `POST /admin/listings/{listing_id}/{action}` | A | `freeze`, `unfreeze`, `hide`, `unhide` |
+| `POST /admin/listings/{listing_id}/notify-takers` | A | warn everybody who took from it, or give the all-clear |
+| `GET /admin/providers` | A | businesses (without homes) |
+| `GET /admin/providers/{provider_id}` | A | one, homes included |
+| `POST /admin/providers/{provider_id}/suspend` | A | |
+| `GET /admin/users` | A | |
+| `GET /admin/users/{user_id}` | A | |
+| `POST /admin/users/{user_id}/suspend` | A | |
+| `GET /admin/jobs` | A | messages that wait or failed for good |
+| `POST /admin/jobs/{job_id}/retry` | A | |
+| `GET /admin/audit` | A | who read or did what in here |
+
+## Health
+
+`GET /health/live` and `GET /health/ready`, with and without `/api/v1`. Ready is 503
+without a database. It also shows when the worker was last seen, how many messages failed
+for good and how long the oldest one waits.

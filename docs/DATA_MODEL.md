@@ -1,262 +1,128 @@
-# DATA_MODEL.md — Entity Relationship Diagram
+# Data model
 
-## ERD
+The definitions are in `backend/app/models`, the history in `backend/alembic/versions`.
+`alembic check` finds no difference between the two; `tests/test_migrations.py` proves it
+for an empty database and for one of the first version with data in it.
 
 ```mermaid
 erDiagram
-    USERS ||--o| SELLERS : "is-a (if seller)"
-    USERS ||--o{ REVIEWS : writes
-    USERS ||--o{ COMPLAINTS : files
-    USERS ||--o{ DEVICE_REGISTRATIONS : has
-    USERS ||--o| SUBSCRIPTIONS : has
-    CATEGORIES ||--o{ SELLERS : classifies
-    SELLERS ||--o{ PRODUCTS : lists
-    PRODUCTS ||--o{ PRICE_HISTORY : tracks
-    PRODUCTS ||--|| PRODUCT_QR : "has code"
-    PRODUCTS ||--o{ TRANSACTIONS : "proof of sale"
-    USERS ||--o{ TRANSACTIONS : "buys (consumer)"
-    SELLERS ||--o{ CONVERSATIONS : chats
-    USERS ||--o{ CONVERSATIONS : chats
-    CONVERSATIONS ||--o{ MESSAGES : contains
-    USERS ||--o{ BLOCKS : "blocks users"
-    USERS ||--o{ DELIVERY_REQUESTS : requests
-    USERS ||--o{ ADMIN_ACTIONS : "admin performs"
+    users ||--o{ sessions : "signs in"
+    users ||--o{ providers : owns
+    providers ||--o{ provider_members : "has staff"
+    users ||--o{ provider_members : "works for"
+    providers ||--o{ listings : offers
+    listings ||--o{ claims : "is asked for"
+    users ||--o{ claims : makes
+    listings ||--o{ custody_events : "has one chain"
+    claims |o--o{ custody_events : "appears in"
+    users ||--o{ party_snapshots : "was at a moment"
+    claims ||--o| handover_presence : "shows now"
+    claims ||--o{ handover_events : "was finished by"
+    listings ||--o{ conversations : about
+    conversations ||--o{ messages : holds
+    users ||--o{ media : uploads
+    claims |o--o{ reports : about
 ```
 
-## Table Catalogue
+Ids are UUIDv7, so they grow with time. All times are `timestamptz` in UTC. Prices are
+`numeric` in new Syrian pounds.
 
-### users
-Identity for all roles.
+## People
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| email | VARCHAR(255) | UNIQUE, NULLABLE | Email address |
-| phone | VARCHAR(20) | NOT NULL | Phone number (mandatory) |
-| whatsapp | VARCHAR(20) | NULLABLE | WhatsApp number |
-| password_hash | VARCHAR(255) | NOT NULL | Hashed password |
-| role | ENUM | NOT NULL | consumer/seller/admin |
-| verification_method | ENUM | NOT NULL | email/whatsapp |
-| verification_status | ENUM | NOT NULL | pending/verified/failed |
-| device_id | VARCHAR(255) | NULLABLE | Device fingerprint |
-| ip_last | INET | NULLABLE | Last IP (weak signal) |
-| reputation_score | DECIMAL(3,2) | DEFAULT 1.00 | Trust score |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
-| updated_at | TIMESTAMP | NOT NULL | Last update timestamp |
+| Table | Holds | Worth knowing |
+|---|---|---|
+| `users` | accounts | phone and e-mail are unique among **verified** accounts only, so an unfinished sign-up blocks nobody. Leaving the app erases name, phone, e-mail and password and keeps the row |
+| `sessions` | one row per signed-in phone | stores the number of the valid refresh token, not the token |
+| `account_codes` | codes that were sent | the digits are derived from the id and a secret, never stored |
+| `devices` | push tokens | |
+| `notices` | the inbox in the app | deleted after 90 days |
+| `blocks` | who does not want to deal with whom | works in both directions |
+| `audit` | what administrators read and did | |
 
-### sellers
-Seller profile (1:1 with a seller user).
+## Giving
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| user_id | UUID | FK, UNIQUE | References users |
-| type | ENUM | NOT NULL | shop/factory |
-| category_id | UUID | FK | References categories |
-| shop_name | VARCHAR(100) | NOT NULL | Business name |
-| shop_photo_url | VARCHAR(500) | NULLABLE | Shop image |
-| personal_photo_url | VARCHAR(500) | NULLABLE | Owner photo |
-| geo_point | GEOMETRY(POINT, 4326) | NOT NULL | PostGIS location |
-| plus_code | VARCHAR(20) | NULLABLE | Google Plus Code |
-| location_description | TEXT | NULLABLE | Free-text location |
-| exterior_photos | JSONB | DEFAULT '[]' | Array of photo URLs |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
-| updated_at | TIMESTAMP | NOT NULL | Last update timestamp |
+| Table | Holds | Worth knowing |
+|---|---|---|
+| `providers` | businesses, and one `individual` provider per person who gives from home | a home has no name (a check constraint) |
+| `provider_members` | owner and staff of a business | |
+| `media` | pictures | three WebP sizes named after the id; no location data |
+| `listings` | offers | also the batch that every portion is traced through |
 
-### categories
-Taxonomy for shops and products.
+`listings` repeats name, kind, governorate and area of its provider, so the feed reads one
+table. Positions exist three times, on purpose:
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| name_ar | VARCHAR(100) | NOT NULL | Arabic name |
-| name_en | VARCHAR(100) | NOT NULL | English name |
-| slug | VARCHAR(100) | UNIQUE | URL-friendly slug |
-| active | BOOLEAN | DEFAULT true | Is category active |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
+| Column | Meaning |
+|---|---|
+| `lat`, `lng` | the exact pickup point. For a home it leaves the server only for an accepted claim, for the giver's own side and for administrators |
+| `public_lat`, `public_lng` | what everybody may see: the point itself for a business, the middle of a 500 m cell for a home |
+| `geo`, `tile_x`, `tile_y` | made from the public point, for the feed and the map |
 
-### products
-Product listings.
+`qty_total - qty_reserved - qty_handed` is what is left; a check constraint keeps the sum
+possible.
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| seller_id | UUID | FK | References sellers |
-| type | ENUM | NOT NULL | regular/market_discount/near_expiry |
-| title | VARCHAR(200) | NOT NULL | Product title |
-| description | TEXT | NULLABLE | Product description |
-| images | JSONB | DEFAULT '[]' | Array of image URLs |
-| original_price | DECIMAL(10,2) | NOT NULL | Original price |
-| discounted_price | DECIMAL(10,2) | NOT NULL | Discounted price |
-| currency | VARCHAR(3) | DEFAULT 'SYP' | Currency code |
-| expiry_date | DATE | NULLABLE | Expiry date |
-| expiry_class | ENUM | NULLABLE | best_before/use_by |
-| quantity | INTEGER | NOT NULL | Available quantity |
-| status | ENUM | NOT NULL | active/sold_out/expired/hidden |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
-| updated_at | TIMESTAMP | NOT NULL | Last update timestamp |
+## Taking
 
-### price_history
-Immutable log of price changes for fraud review.
+| Table | Holds | Worth knowing |
+|---|---|---|
+| `claims` | one person's right to units of an offer | states `awaiting_giver`, `reserved`, `completed`, `cancelled`, `expired` |
+| `handover_presence` | what the receiver's screen shows right now | unlogged: a crash empties it and the phones fill it again |
+| `handover_events` | the answer given to each handover attempt | a repeated attempt gets the same answer |
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| product_id | UUID | FK | References products |
-| original_price | DECIMAL(10,2) | NOT NULL | Original price at time |
-| discounted_price | DECIMAL(10,2) | NOT NULL | Discounted price at time |
-| changed_at | TIMESTAMP | NOT NULL | When price changed |
-| changed_by | UUID | FK | Who changed it |
+These indexes are the promise "one portion, one person":
 
-### product_qr
-Per-product code for QR resolution.
+| Index | Refuses |
+|---|---|
+| `uq_claims_unit` | two people on the same portion of a free offer |
+| `uq_claims_person_listing` | a second portion of the same free offer for one person |
+| `uq_claims_one_free` | two open free claims of one person |
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| product_id | UUID | FK, UNIQUE | References products |
-| code | VARCHAR(100) | UNIQUE | QR code value |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
+## The custody record
 
-### transactions
-Proof-of-sale records.
+`custody_events` is one chain per listing, append-only. Triggers refuse `UPDATE`, `DELETE`
+and `TRUNCATE`. Each row keeps the exact text of what happened in `body`, and
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| product_id | UUID | FK | References products |
-| seller_id | UUID | FK | References sellers |
-| consumer_id | UUID | FK | References users |
-| quantity | INTEGER | NOT NULL | Quantity sold |
-| status | ENUM | NOT NULL | pending/confirmed/expired |
-| scanned_at | TIMESTAMP | NOT NULL | When QR was scanned |
-| confirmed_at | TIMESTAMP | NULLABLE | When seller confirmed |
+```
+hash = sha256(hash of the row before + body)       the first one starts from 32 zero bytes
+```
 
-### reviews
-Bi-directional ratings (consumer↔seller).
+Names and phone numbers are not in the chain. It holds the id and a keyed digest of a row
+in `party_snapshots`, which is how the person was at that moment. The key of the digest is
+stored in that row. When contact data is erased later, the key goes with it: the chain
+stays complete and valid, and the digest cannot be used for guessing.
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| author_id | UUID | FK | References users |
-| target_id | UUID | FK | References users |
-| target_type | ENUM | NOT NULL | seller/consumer |
-| rating | INTEGER | NOT NULL | 1-5 stars |
-| text | TEXT | NULLABLE | Review text |
-| status | ENUM | NOT NULL | active/hidden/reported |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
+`custody.chain_is_valid` recomputes everything: links, columns beside the text, and the
+people. A trace in the admin web shows the result.
 
-### complaints
-Report queue (no auto-ban).
+What it does not protect against: somebody with full rights on the database can remove the
+triggers and rewrite a whole chain with new hashes. An anchor outside the database would
+show that; it is not built.
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| reporter_id | UUID | FK | References users |
-| target_id | UUID | FK | References users |
-| target_type | ENUM | NOT NULL | seller/listing/review |
-| listing_id | UUID | FK, NULLABLE | References products |
-| reason | TEXT | NOT NULL | Complaint reason |
-| status | ENUM | NOT NULL | pending/reviewed/resolved |
-| reviewed_by | UUID | FK, NULLABLE | Admin who reviewed |
-| admin_notes | TEXT | NULLABLE | Admin notes |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
+`reports` holds complaints, including the ones the system opens itself (a disputed
+handover, a late proof in conflict, a giver who is absent again).
 
-### conversations / messages
-Chat system.
+## Talking
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| participant1_id | UUID | FK | References users |
-| participant2_id | UUID | FK | References users |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
+`conversations` (one per listing and receiver), `messages`, `conversation_reads` (each
+member of a business has an own mark).
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| conversation_id | UUID | FK | References conversations |
-| sender_id | UUID | FK | References users |
-| content | TEXT | NOT NULL | Sanitized message |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
+## Machinery
 
-### blocks
-User blocking for chat/abuse.
+| Table | Holds |
+|---|---|
+| `jobs` | messages for the outside world, until they are sent; dead ones stay visible |
+| `worker_beat` | when the worker was last seen |
+| `rate_hits` | request counters, unlogged; keys are keyed hashes, not addresses or numbers |
+| `legacy_rows` | rows of the first version that have no place in this one |
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| blocker_id | UUID | FK | References users |
-| blocked_id | UUID | FK | References users |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
+## Migrations
 
-### delivery_requests
-Optional delivery (no payment).
+| Revision | Does |
+|---|---|
+| `0001_initial`, `0002_user_location` | the first version |
+| `0003_platform` | Arabic search functions, the Syrian date, request counters |
+| `0004_marketplace` | this data model; old rows are carried over, old transactions become `legacy` events |
+| `0005_lookup_indexes` | nearest offers within a governorate, finding people and shops by name |
+| `0006_map_index` | counting offers per map tile from the index alone |
+| `0007_category_index` | nearest offers of one category, however rare |
 
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| consumer_id | UUID | FK | References users |
-| seller_id | UUID | FK | References sellers |
-| product_id | UUID | FK, NULLABLE | References products |
-| geo_point | GEOMETRY(POINT, 4326) | NOT NULL | Delivery location |
-| location_description | TEXT | NULLABLE | Free-text description |
-| status | ENUM | NOT NULL | pending/accepted/completed/cancelled |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
-
-### device_registrations
-Push tokens for Notification Hubs.
-
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| user_id | UUID | FK | References users |
-| platform | ENUM | NOT NULL | apns/fcm |
-| token | VARCHAR(500) | NOT NULL | Push token |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
-
-### subscriptions
-Tier model only (no payment collection).
-
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| user_id | UUID | FK | References users |
-| tier | ENUM | NOT NULL | consumer/shop/factory |
-| active | BOOLEAN | DEFAULT true | Is subscription active |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
-
-### admin_actions
-Audit of manual moderation actions.
-
-| Column | Type | Constraints | Description |
-|--------|------|-------------|-------------|
-| id | UUID | PK | Primary key |
-| admin_id | UUID | FK | References users |
-| action_type | ENUM | NOT NULL | suspend/adjust_reputation/resolve_complaint |
-| target_id | UUID | NOT NULL | Target entity ID |
-| target_type | ENUM | NOT NULL | user/listing/complaint |
-| notes | TEXT | NULLABLE | Admin notes |
-| created_at | TIMESTAMP | NOT NULL | Creation timestamp |
-
----
-
-## Indexes
-
-### Spatial Indexes
-- `sellers.geo_point` — GiST index for "near me" queries
-
-### Performance Indexes
-- `users.email` — Unique index for login
-- `users.phone` — Index for phone lookup
-- `products.seller_id` — Index for seller's listings
-- `products.status` — Index for active listings
-- `products.expiry_date` — Index for expiry queries
-- `products.type` — Index for type filtering
-- `transactions.product_id` — Index for product transactions
-- `transactions.seller_id` — Index for seller transactions
-- `conversations.participant1_id, participant2_id` — Composite index
-
----
-
-*See backend/app/models/ for SQLAlchemy ORM definitions.*
+`alembic upgrade head` takes a lock, so several containers can start at the same time.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import logging
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +14,7 @@ from app.api.reference import active_counts
 from app.core.config import settings
 from app.main import app, create_app
 from tests.conftest import requires_db
-from tests.world import World
+from tests.world import World, refused, sakbeh
 
 API = "/api/v1"
 
@@ -67,6 +68,44 @@ def test_an_accident_reveals_nothing(monkeypatch) -> None:
     assert answer.status_code == 500
     assert answer.json()["error"]["code"] == "INTERNAL_ERROR"
     assert "hunter2" not in answer.text and "10.0.0.3" not in answer.text
+
+
+@requires_db
+def test_a_character_the_database_cannot_keep_is_refused(world: World) -> None:
+    samia = world.person()
+    titled = samia.post("/listings", sakbeh(title="رز\x00 بفول"))
+    assert refused(titled, "VALIDATION_ERROR")["field"] == "title"
+    renamed = samia.request("PATCH", "/users/me", json={"first_name": "a\x00b"})
+    assert refused(renamed, "VALIDATION_ERROR")["field"] == "first_name"
+    device = {"platform": "android", "token": "ExponentPushToken[\x00]"}
+    refused(samia.request("PUT", "/users/me/device", json=device), "VALIDATION_ERROR")
+    searched = world.admin().request("GET", "/admin/search", params={"q": "ab\x00"})
+    refused(searched, "VALIDATION_ERROR")
+    assert samia.get("/listings", lat=33.5, lng=36.3, q="ab\x00")["items"] == []
+
+
+@requires_db
+@pytest.mark.parametrize("name", ["سامية", None])  # a number that exists; an incomplete row
+def test_the_log_quotes_no_row(clean_tables, name: str | None) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    from app.core.logging import JsonFormatter
+    from app.db.session import engine
+
+    row = {"phone": "+963933111222\n\nشارع النصر", "name": name}
+    with engine.connect() as connection:
+        connection.execute(text("CREATE TEMP TABLE ledger (phone text UNIQUE, name text NOT NULL)"))
+        add = text("INSERT INTO ledger VALUES (:phone, :name)")
+        connection.execute(add, row | {"name": "ليلى"})
+        with pytest.raises(IntegrityError) as caught:
+            connection.execute(add, row)
+    assert "933111222" in str(caught.value)
+    error = (caught.type, caught.value, caught.tb)
+    record = logging.LogRecord("app", logging.ERROR, "", 0, "broken", None, error)
+    line = JsonFormatter().format(record)
+    assert "933111222" not in line and "النصر" not in line
+    assert "ledger" in line and "INSERT INTO" in line and "DETAIL: ***" in line
 
 
 def test_only_our_web_pages_may_call(client) -> None:

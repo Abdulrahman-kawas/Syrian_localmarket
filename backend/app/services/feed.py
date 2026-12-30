@@ -227,7 +227,11 @@ def _neighbours(
     query = select(*_columns(filters), distance.label("d")).where(Listing.status == "active")
     if after is not None:
         query = query.where(distance > after)
-    if filters.offer_type == "free":
+    # What an index can sort by distance is asked for here, so that rare food is not
+    # looked for among everything. The other filters follow on what this finds.
+    if filters.category and not filters.governorate:
+        query = query.where(Listing.category == filters.category)
+    elif filters.offer_type == "free":
         query = query.where(Listing.offer_type == literal("free", literal_execute=True))
     if filters.governorate:
         query = query.where(Listing.governorate == filters.governorate)

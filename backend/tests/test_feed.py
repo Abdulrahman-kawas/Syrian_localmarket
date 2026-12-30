@@ -11,6 +11,7 @@ from sqlalchemy import text
 from app.core import clock
 from app.db.session import engine
 from app.geo import distance_km
+from app.services import feed
 from tests.conftest import requires_db
 from tests.world import ALEPPO, DAMASCUS, World, in_minutes, ok, refused
 
@@ -117,6 +118,42 @@ def test_filters_with_a_position(client, crowd, params, keep, sort) -> None:
         assert set(found) == wanted
     else:
         assert len(found) == 1000
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"category": "fish"},
+        {"category": "fish", "offer_type": "free"},
+        {"category": "fish", "governorate": "SY-HL"},
+        {"provider_kind": "warehouse"},
+        {"q": "فروج"},
+    ],
+)
+def test_nothing_is_lost_when_a_walk_is_cut_short(client, crowd, monkeypatch, params) -> None:
+    """Rare offers lie beyond what one request looks at; the cursor goes on from there."""
+    monkeypatch.setattr(feed, "_LOOKS", (20, 60))
+    wanted = {
+        str(r.id)
+        for r in crowd
+        if all(getattr(r, name) == value for name, value in params.items() if name != "q")
+        and ("q" not in params or params["q"] in r.title)
+    }
+    assert wanted, "the data must contain a match"
+    found = [i["id"] for i in _pages(client, **HERE, **params)]
+    assert len(found) == len(set(found)) and set(found) == wanted
+
+
+def test_rare_food_is_on_the_first_page(world: World, monkeypatch) -> None:
+    monkeypatch.setattr(feed, "_LOOKS", (2, 4))
+    for step in range(6):
+        near = {"lat": 33.51 + step / 1000, "lng": 36.29}
+        world.person().share(title="بندورة", category="vegetables", cooked_at=None, **near)
+    lat, lng = ALEPPO
+    far = world.person().share(title="مجدرة", lat=lat, lng=lng)
+    page = world.person("ليلى").get("/listings", **HERE, category="cooked")
+    assert [i["id"] for i in page["items"]] == [far["id"]]
 
 
 @pytest.mark.parametrize(

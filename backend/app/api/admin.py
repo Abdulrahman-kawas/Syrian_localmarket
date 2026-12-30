@@ -31,11 +31,12 @@ from app.schemas.admin import (
     Trace,
 )
 from app.schemas.catalog import ListingOut, OwnerCard
+from app.schemas.common import NO_NUL
 from app.services import admin, reports, trace
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
-Query2 = Annotated[str, Query(min_length=2, max_length=100)]
+Query2 = Annotated[str, Query(min_length=2, max_length=100, pattern=NO_NUL)]
 AccountStatus = Literal["active", "suspended"]
 
 

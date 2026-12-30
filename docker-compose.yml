@@ -19,6 +19,7 @@ x-backend: &backend
     APP_ENV: development
     DATABASE_URL: postgresql+psycopg2://localmarket:localmarket@db:5432/localmarket
     MIGRATION_DATABASE_URL: ""
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:${ADMIN_PORT:-5173},http://localhost:8081}
     LOCAL_MEDIA_ROOT: /data/media
     # Secrets made on the first start, shared by api and worker.
     LOCAL_KEYS_FILE: /data/keys/local-keys

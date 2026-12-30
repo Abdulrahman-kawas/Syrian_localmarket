@@ -11,13 +11,19 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.core.types import Ts
 from app.reference import ProviderKind
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 Latitude = Annotated[float, Field(ge=-90, le=90)]
 Longitude = Annotated[float, Field(ge=-180, le=180)]
+# PostgreSQL cannot store the character NUL, and nobody types it.
+NO_NUL = r"^[^\x00]*$"
 
 
 def text(minimum: int, maximum: int) -> StringConstraints:
-    return StringConstraints(strip_whitespace=True, min_length=minimum, max_length=maximum)
+    return StringConstraints(
+        strip_whitespace=True, min_length=minimum, max_length=maximum, pattern=NO_NUL
+    )
+
+
+Name = Annotated[str, text(1, 50)]
 
 
 class Out(BaseModel):

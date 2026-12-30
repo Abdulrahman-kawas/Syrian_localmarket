@@ -9,7 +9,7 @@ from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
 from app.core.types import Digits, Ts
 from app.reference import Channel, GovernorateCode, Locale, MemberRole, NoticeType, UserRole
-from app.schemas.common import Name, Out
+from app.schemas.common import Name, Out, text
 
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 Identifier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=254)]
@@ -114,7 +114,7 @@ class DeleteMeIn(BaseModel):
 
 class DeviceIn(BaseModel):
     platform: Literal["android", "ios"]
-    token: str = Field(min_length=1, max_length=500)
+    token: Annotated[str, text(1, 500)]
 
 
 class NoticeOut(Out):
