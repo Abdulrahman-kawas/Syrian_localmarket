@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import type { MapPlace, Point, Uuid } from '@/api/types';
+import type { MapPlace, Point } from '@/api/types';
 import { Icon } from '@/components/Icon';
 import { Press } from '@/components/Press';
 import { Txt } from '@/components/Txt';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { border, radius, space } from '@/theme/tokens';
+import { offersIn } from './group';
 import { MapKeys } from './MapKeys';
-import { ringSteps, scatter } from './sketchPlan';
+import { labelSpot, ringSteps, scatter } from './sketchPlan';
 
 interface SketchProps {
   places: MapPlace[];
@@ -18,7 +19,7 @@ interface SketchProps {
   /** What stands in the middle, in words. */
   centerName: string | null;
   selected: string | null;
-  onPlace: (key: Uuid | string) => void;
+  onPlace: (keys: string[]) => void;
 }
 
 const PIN = 40;
@@ -33,8 +34,16 @@ export function Sketch({ places, center, centerName, selected, onPlace }: Sketch
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [step, setStep] = useState<number | null>(null);
   const room = Math.min(box.width, box.height) / 2 - PIN / 2 - 4;
-  const { pins, km, steps } = scatter(places, center, room, step);
+  const { pins, km, steps } = scatter(places, center, room, step, PIN + 2);
   const at = steps.indexOf(km);
+  const beside = labelSpot(pins);
+  // Another size or scale joins and parts pins: the open list always holds what its pin counts.
+  const held = pins.find((pin) => pin.places.some((place) => place.key === selected));
+  const keys = held?.places.map((place) => place.key).join('\n');
+  const follow = useEffectEvent((list: string) => onPlace(list.split('\n')));
+  useEffect(() => {
+    if (keys) follow(keys);
+  }, [keys]);
   const middle = { x: box.width / 2, y: box.height / 2 };
   return (
     <View
@@ -78,20 +87,25 @@ export function Sketch({ places, center, centerName, selected, onPlace }: Sketch
                 {distance(ring * 1000)}
               </Txt>
             ))}
-            {centerName ? (
-              <Txt variant="metaBold" style={[styles.free, { transform: [{ translateY: 20 }] }]}>
+            {centerName && beside ? (
+              <Txt
+                variant="metaBold"
+                style={[styles.free, { transform: [{ translateX: beside.x }, { translateY: beside.y }] }]}
+              >
                 {centerName}
               </Txt>
             ) : null}
-            {pins.map(({ place, x, y }) => {
-              const free = place.free_count === place.listing_count;
-              const name = place.name ?? t('map.homes');
-              const on = place.key === selected;
+            {pins.map(({ key, places: here, x, y }) => {
+              const offers = offersIn(here);
+              const free = offers.free === offers.all;
+              const name =
+                here.length > 1 ? count('map.places', here.length) : (here[0].name ?? t('map.homes'));
+              const on = here.some((place) => place.key === selected);
               return (
                 <Press
-                  key={place.key}
-                  aria-label={`${name}. ${count('map.offers', place.listing_count)}`}
-                  onPress={() => onPlace(place.key)}
+                  key={key}
+                  aria-label={`${name}. ${count('map.offers', offers.all)}`}
+                  onPress={() => onPlace(here.map((place) => place.key))}
                   style={[
                     styles.pin,
                     {
@@ -101,13 +115,13 @@ export function Sketch({ places, center, centerName, selected, onPlace }: Sketch
                     },
                   ]}
                 >
-                  {place.listing_count > 1 ? (
+                  {offers.all > 1 ? (
                     <Txt variant="bodyBold" color={free ? onSoft : onDeep} maxFontSizeMultiplier={1.1}>
-                      {number(place.listing_count)}
+                      {number(offers.all)}
                     </Txt>
                   ) : (
                     <Icon
-                      name={place.kind === 'provider' ? 'shop' : 'give'}
+                      name={here[0].kind === 'provider' ? 'shop' : 'give'}
                       size={20}
                       color={free ? onSoft : onDeep}
                     />

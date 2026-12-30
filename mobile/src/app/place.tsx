@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
 import { GovernorateRow } from '@/components/GovernorateRow';
+import { LocationProblem } from '@/components/LocationProblem';
 import { goBack, Screen } from '@/components/Screen';
 import { useI18n } from '@/i18n';
 import { usePosition } from '@/state/position';
@@ -36,8 +36,7 @@ export default function PlaceScreen() {
           busy={status === 'asking'}
           onPress={() => void nearMe()}
         />
-        {status === 'denied' ? <Banner kind="urgent" text={t('location.denied')} /> : null}
-        {status === 'failed' ? <Banner kind="urgent" text={t('location.failed')} /> : null}
+        {status === 'denied' || status === 'failed' ? <LocationProblem denied={status === 'denied'} /> : null}
       </View>
       <View role="radiogroup" aria-label={t('place.title')} style={{ gap: seam }}>
         {governorates.map((item) => (

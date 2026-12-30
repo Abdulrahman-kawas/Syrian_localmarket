@@ -6,7 +6,11 @@ import { GOVERNORATES } from '../governorates';
 import { useI18n } from '../i18n';
 
 /** Numbers and codes, kept left to right. */
-export const Code = ({ children }: { children: ReactNode }) => <bdi dir="ltr" className="ltr">{children}</bdi>;
+export const Code = ({ children }: { children: ReactNode }) => (
+  <bdi dir="ltr" className="ltr">
+    {children}
+  </bdi>
+);
 
 export function Governorate({ code }: { code: string | null }) {
   const { governorate } = useI18n();
@@ -72,7 +76,11 @@ export function Table<T>({ label, columns, rows, rowKey, here, empty }: TablePro
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className={here?.(row) ? 'here' : undefined} aria-current={here?.(row) || undefined}>
+            <tr
+              key={rowKey(row)}
+              className={here?.(row) ? 'here' : undefined}
+              aria-current={here?.(row) || undefined}
+            >
               {columns.map((column) => (
                 <td key={column.head} className={column.className}>
                   {column.cell(row)}
@@ -86,7 +94,11 @@ export function Table<T>({ label, columns, rows, rowKey, here, empty }: TablePro
   );
 }
 
-export function More({ query }: { query: Pick<UseInfiniteQueryResult, 'hasNextPage' | 'isFetchingNextPage' | 'fetchNextPage'> }) {
+export function More({
+  query,
+}: {
+  query: Pick<UseInfiniteQueryResult, 'hasNextPage' | 'isFetchingNextPage' | 'fetchNextPage'>;
+}) {
   const { t } = useI18n();
   if (!query.hasNextPage) return null;
   return (

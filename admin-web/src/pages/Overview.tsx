@@ -18,7 +18,9 @@ export function OverviewPage() {
       <div className="head">
         <h1>{t('nav.overview')}</h1>
         {query.data ? (
-          <span className="soft end">{t('common.now', { time: time(new Date(query.dataUpdatedAt).toISOString()) })}</span>
+          <span className="soft end">
+            {t('common.now', { time: time(new Date(query.dataUpdatedAt).toISOString()) })}
+          </span>
         ) : null}
       </div>
       <State query={query} />
@@ -82,7 +84,11 @@ function Numbers({ overview, seenAt }: { overview: Overview; seenAt: number }) {
           {METHODS.map((method) => (
             <Fragment key={method}>
               <span>{word('method', method)}</span>
-              <span className="bar" style={{ width: `${(overview.by_method[method] / most) * 100}%` }} aria-hidden />
+              <span
+                className="bar"
+                style={{ width: `${(overview.by_method[method] / most) * 100}%` }}
+                aria-hidden
+              />
               <b>{number(overview.by_method[method])}</b>
             </Fragment>
           ))}

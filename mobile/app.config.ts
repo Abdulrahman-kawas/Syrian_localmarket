@@ -4,6 +4,9 @@ import brand from './src/brand.json';
 
 const BASALT = '#253035';
 
+// Printed by `eas init`. Push needs it; everything else works without.
+const projectId = process.env.EAS_PROJECT_ID;
+
 const config: ExpoConfig = {
   name: brand.name,
   slug: 'localmarket',
@@ -37,6 +40,7 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-secure-store',
+    ['expo-notifications', { icon: './assets/images/android-icon-monochrome.png', color: BASALT }],
     'expo-sqlite',
     ['expo-localization', { supportsRTL: true, supportedLocales: ['ar', 'en'] }],
     [
@@ -44,6 +48,7 @@ const config: ExpoConfig = {
       { image: './assets/images/splash-icon.png', imageWidth: 168, backgroundColor: BASALT },
     ],
   ],
+  extra: projectId ? { eas: { projectId } } : undefined,
   experiments: { typedRoutes: true, reactCompiler: true },
 };
 

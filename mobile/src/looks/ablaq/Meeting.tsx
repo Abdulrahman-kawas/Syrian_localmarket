@@ -102,7 +102,7 @@ function Words({ label, name, ink, afterJoint }: WordsProps) {
       <Txt variant="bodyBold" color={ink} align="center">
         {label}
       </Txt>
-      <Txt variant="title" color={ink} align="center" numberOfLines={1} adjustsFontSizeToFit>
+      <Txt variant="title" color={ink} align="center" numberOfLines={2} adjustsFontSizeToFit>
         {name}
       </Txt>
     </View>

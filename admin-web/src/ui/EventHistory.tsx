@@ -6,7 +6,13 @@ import { More, State } from './parts';
 import { usePages } from './usePages';
 
 /** Every line of the record that names this person or this shop. Days are days in Damascus, UTC+3 all year. */
-export function EventHistory({ title, by }: { title: string; by: { user_id: string } | { provider_id: string } }) {
+export function EventHistory({
+  title,
+  by,
+}: {
+  title: string;
+  by: { user_id: string } | { provider_id: string };
+}) {
   const { t } = useI18n();
   const [from, setFrom] = useFilter('from');
   const [to, setTo] = useFilter('to');
@@ -21,11 +27,21 @@ export function EventHistory({ title, by }: { title: string; by: { user_id: stri
       <div className="filters">
         <label className="field">
           {t('events.from')}
-          <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
+          <input
+            type="date"
+            value={from}
+            max={to || undefined}
+            onChange={(event) => setFrom(event.target.value)}
+          />
         </label>
         <label className="field">
           {t('events.to')}
-          <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
+          <input
+            type="date"
+            value={to}
+            min={from || undefined}
+            onChange={(event) => setTo(event.target.value)}
+          />
         </label>
       </div>
       <State query={query} />

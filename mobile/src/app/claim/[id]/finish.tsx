@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -48,16 +49,20 @@ export default function FinishScreen() {
 
 type Way = 'tap' | 'scan' | 'type' | 'off';
 const WAYS: readonly Tab[] = [
-  { name: 'tap', label: 'finish.tap', icon: 'tiles' },
-  { name: 'scan', label: 'finish.scan', icon: 'scan' },
-  { name: 'type', label: 'finish.type', icon: 'keys' },
-  { name: 'off', label: 'finish.phoneOff', icon: 'offline' },
+  { name: 'tap', label: 'finish.tab.tap', full: 'finish.tap', icon: 'tiles' },
+  { name: 'scan', label: 'finish.tab.scan', full: 'finish.scan', icon: 'scan' },
+  { name: 'type', label: 'finish.tab.type', full: 'finish.type', icon: 'keys' },
+  { name: 'off', label: 'finish.tab.off', full: 'finish.phoneOff', icon: 'offline' },
 ];
 
 function Finishing({ claim }: { claim: Claim }) {
   const i18n = useI18n();
   const { t } = i18n;
-  const [chosen, setWay] = useState<Way>('tap');
+  // Pressing is the easiest way but needs the network, so without one the screen opens on typing. It stays on
+  // what was opened: a network that comes back must not take the keypad away.
+  const [chosen, setWay] = useState<Way | null>(() => (onlineManager.isOnline() ? null : 'type'));
+  /** Explains the change of page once; a page someone chose needs no explanation. */
+  const [cutOff, setCutOff] = useState(() => !onlineManager.isOnline());
   const handover = useHandover(claim);
   const receiver = otherSide(claim, i18n);
   const me = useUser()?.first_name ?? '';
@@ -73,14 +78,19 @@ function Finishing({ claim }: { claim: Claim }) {
   }, [failed]);
 
   const tapUsed = !claim.proof.tap_allowed || handover.tapSpent;
-  const way = chosen === 'tap' && tapUsed ? 'type' : chosen;
+  const wanted = chosen ?? 'tap';
+  const way = wanted === 'tap' && tapUsed ? 'type' : wanted;
+  const open = (next: Way) => {
+    handover.reset();
+    setCutOff(false);
+    setWay(next);
+  };
 
   if (handover.saved) {
     return (
       <Screen flush title={t('finish.title', { name: receiver })}>
-        {handover.saved.verified ? (
-          <Meeting giver={claim.provider.name ?? me} receiver={receiver} together />
-        ) : null}
+        {/* The halves join only when this phone could check the proof itself; the rest waits for the server. */}
+        <Meeting giver={claim.provider.name ?? me} receiver={receiver} together={handover.saved.verified} />
         <View style={styles.words}>
           <Txt variant="title" role="heading">
             {t('finish.saved')}
@@ -95,14 +105,25 @@ function Finishing({ claim }: { claim: Claim }) {
   return (
     <View style={styles.screen}>
       <Screen flush root={false} title={t('finish.title', { name: receiver })}>
-        {way === 'tap' ? <Tap claim={claim} handover={handover} receiver={receiver} /> : null}
+        {way === 'tap' ? (
+          <Tap
+            claim={claim}
+            handover={handover}
+            receiver={receiver}
+            onOffline={() => {
+              setCutOff(true);
+              setWay((now) => now ?? 'type');
+            }}
+            onOther={open}
+          />
+        ) : null}
         {way === 'scan' ? <Scan claim={claim} handover={handover} /> : null}
         {way === 'type' ? (
           <Type
             key="type"
             handover={handover}
             hint={t('finish.typeHint')}
-            notice={tapUsed ? t('finish.tapUsed') : undefined}
+            notice={tapUsed ? t('finish.tapUsed') : cutOff ? t('finish.tapOffline') : undefined}
           />
         ) : null}
         {way === 'off' ? (
@@ -115,10 +136,7 @@ function Finishing({ claim }: { claim: Claim }) {
       <TabBar
         tabs={tapUsed ? WAYS.filter((item) => item.name !== 'tap') : WAYS}
         current={way}
-        onPress={(name) => {
-          handover.reset();
-          setWay(name as Way);
-        }}
+        onPress={(name) => open(name as Way)}
       />
     </View>
   );
@@ -135,10 +153,18 @@ function Outcome({ error }: { error: unknown }) {
   return <Banner kind="error" text={left > 0 ? count('finish.wrong', left) : t('finish.wrongLast')} />;
 }
 
-function Tap({ claim, handover, receiver }: { claim: Claim; handover: Handover; receiver: string }) {
+interface TapProps {
+  claim: Claim;
+  handover: Handover;
+  receiver: string;
+  onOffline: () => void;
+  onOther: (way: Way) => void;
+}
+
+function Tap({ claim, handover, receiver, onOffline, onOther }: TapProps) {
   const { t } = useI18n();
   const expired = handover.error instanceof ApiError && handover.error.code === 'TILES_EXPIRED';
-  const { state, tiles } = useTiles(claim.id, true, expired ? handover.submittedAt : 0);
+  const { state, tiles } = useTiles(claim.id, expired ? handover.submittedAt : 0, onOffline);
   const usable = tiles && arrangeTiles(tiles);
 
   if (state === 'ready' && usable) {
@@ -156,7 +182,17 @@ function Tap({ claim, handover, receiver }: { claim: Claim; handover: Handover; 
       </>
     );
   }
-  if (state === 'offline') return <Banner kind="urgent" icon="offline" text={t('finish.tapOffline')} />;
+  if (state === 'offline') {
+    return (
+      <>
+        <Banner kind="urgent" icon="offline" text={t('finish.tapOffline')} />
+        <View style={styles.words}>
+          <Button icon="keys" label={t('finish.type')} onPress={() => onOther('type')} />
+          <Button icon="scan" label={t('finish.scan')} onPress={() => onOther('scan')} />
+        </View>
+      </>
+    );
+  }
   if (state === 'syncing') return <Loading text={t('finish.syncing')} />;
   return (
     <View style={styles.words}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { isOffline } from '@/api/client';
 import { api } from '@/api/endpoints';
 import type { Tiles, Uuid } from '@/api/types';
@@ -10,10 +10,10 @@ export interface TilesView {
 }
 
 /** Asks for the nine numbers until they are ready, and for new ones when their time is over. */
-export function useTiles(claimId: Uuid, active: boolean, round: number): TilesView {
+export function useTiles(claimId: Uuid, round: number, onOffline?: () => void): TilesView {
   const [view, setView] = useState<TilesView>({ state: 'asking', tiles: null });
+  const tellOffline = useEffectEvent(() => onOffline?.());
   useEffect(() => {
-    if (!active) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
@@ -29,7 +29,10 @@ export function useTiles(claimId: Uuid, active: boolean, round: number): TilesVi
         }
       } catch (error) {
         if (stopped) return;
-        if (isOffline(error)) setView({ state: 'offline', tiles: null });
+        if (isOffline(error)) {
+          setView({ state: 'offline', tiles: null });
+          tellOffline();
+        }
       }
       timer = setTimeout(() => void ask(), wait);
     };
@@ -38,6 +41,6 @@ export function useTiles(claimId: Uuid, active: boolean, round: number): TilesVi
       stopped = true;
       clearTimeout(timer);
     };
-  }, [claimId, active, round]);
+  }, [claimId, round]);
   return view;
 }

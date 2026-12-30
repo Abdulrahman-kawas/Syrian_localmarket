@@ -269,6 +269,7 @@ export const ar = {
   'audit.user_read': 'فتح صفحة شخص',
   'audit.user_suspend': 'توقيف شخص',
   'audit.user_restore': 'فك توقيف شخص',
+  'audit.provider_read': 'فتح صفحة محل',
   'audit.provider_suspend': 'توقيف محل',
   'audit.provider_restore': 'فك توقيف محل',
   'audit.listing_freeze': 'توقيف عرض للسلامة',

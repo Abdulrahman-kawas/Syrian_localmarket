@@ -35,7 +35,8 @@ export const api = {
   listings: (query: Query) => get<Page<OwnerCard>>('/admin/listings', query),
   actOnListing: (id: Uuid, action: ListingAction, reason: string) =>
     post<unknown>(`/admin/listings/${id}/${action}`, { reason }),
-  notifyTakers: (id: Uuid, notice: Notice) => post<{ notified: number }>(`/admin/listings/${id}/notify-takers`, notice),
+  notifyTakers: (id: Uuid, notice: Notice) =>
+    post<{ notified: number }>(`/admin/listings/${id}/notify-takers`, notice),
   providers: (query: Query) => get<Page<AdminProvider>>('/admin/providers', query),
   provider: (id: Uuid) => get<AdminProvider>(`/admin/providers/${id}`),
   users: (query: Query) => get<Page<AdminUser>>('/admin/users', query),

@@ -39,12 +39,17 @@ export function ListingsPage() {
               ),
             },
             { head: t('col.kind'), cell: (row) => word('offer', row.offer_type) },
-            { head: t('col.giver'), cell: (row) => <bdi>{row.provider.name ?? word('kind', row.provider.kind)}</bdi> },
+            {
+              head: t('col.giver'),
+              cell: (row) => <bdi>{row.provider.name ?? word('kind', row.provider.kind)}</bdi>,
+            },
             { head: t('col.governorate'), cell: (row) => <Governorate code={row.governorate} /> },
             { head: t('col.status'), cell: (row) => word('listingStatus', row.status) },
             {
               head: t('col.left'),
-              cell: (row) => <Code>{`${row.quantity_available} / ${row.quantity_reserved} / ${row.quantity_handed}`}</Code>,
+              cell: (row) => (
+                <Code>{`${row.quantity_available} / ${row.quantity_reserved} / ${row.quantity_handed}`}</Code>
+              ),
             },
             { head: t('col.until'), cell: (row) => time(row.pickup_end) },
           ]}

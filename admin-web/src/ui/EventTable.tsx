@@ -28,7 +28,10 @@ export function EventTable({ label, events, links = false }: EventTableProps) {
             </span>
           ),
         },
-        { head: t('col.by'), cell: (event) => (event.actor ? <PersonName person={event.actor} /> : t('reports.system')) },
+        {
+          head: t('col.by'),
+          cell: (event) => (event.actor ? <PersonName person={event.actor} /> : t('reports.system')),
+        },
         {
           head: t('trace.record'),
           cell: (event) =>

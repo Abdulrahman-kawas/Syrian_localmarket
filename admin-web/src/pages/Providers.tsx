@@ -22,7 +22,9 @@ export function ProvidersPage() {
         <SelectFilter
           name="status"
           label={t('col.status')}
-          options={(['active', 'suspended'] as const).map((value) => [value, word('account', value)] as const)}
+          options={(['active', 'suspended'] as const).map(
+            (value) => [value, word('account', value)] as const,
+          )}
         />
         <GovernorateFilter />
       </TextFilter>
@@ -58,7 +60,9 @@ export function ProvidersPage() {
 const Account = ({ provider }: { provider: AdminProvider }) => {
   const { word } = useI18n();
   return (
-    <span className={provider.status === 'suspended' ? 'danger' : undefined}>{word('account', provider.status)}</span>
+    <span className={provider.status === 'suspended' ? 'danger' : undefined}>
+      {word('account', provider.status)}
+    </span>
   );
 };
 
@@ -78,7 +82,6 @@ export function ProviderPage() {
         <Governorate code={provider.governorate} />
         <div className="row end">
           <Act
-            key={provider.status}
             label={suspended ? 'act.unsuspend' : 'act.suspend'}
             body={suspended ? 'act.unsuspend.body' : 'act.suspend.body'}
             danger={!suspended}

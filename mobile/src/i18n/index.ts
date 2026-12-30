@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { usePreferences, type Digits, type Language } from '@/state/preferences';
 import { ar } from './ar';
+import { isolate } from './bidi';
 import { en } from './en';
 import { damascusClock, groupNumber, pluralForm, roundDistance, withDigits } from './format';
 import type { PluralKey, StringKey, Strings } from './types';
@@ -17,6 +18,8 @@ export interface I18n {
   language: Language;
   direction: Direction;
   t: (key: StringKey, values?: Values) => string;
+  /** Short facts in one line, with the comma of the language. Empty ones are left out. */
+  list: (parts: readonly (string | null | undefined | false)[]) => string;
   /** Picks the right plural and fills {n}. */
   count: (key: PluralKey, n: number) => string;
   number: (value: number) => string;
@@ -37,12 +40,13 @@ export interface I18n {
 
 export function createI18n(language: Language, digits: Digits): I18n {
   const table = tables[language];
+  const direction = directionOf(language);
   const show = (text: string) => withDigits(text, digits);
   const fill = (template: string, values: Values = {}) =>
     template.replace(/\{(\w+)\}/g, (whole, name: string) => {
       const value = values[name];
       if (value === undefined) return whole;
-      return typeof value === 'number' ? show(groupNumber(value)) : value;
+      return typeof value === 'number' ? show(groupNumber(value)) : isolate(value, direction);
     });
 
   const t: I18n['t'] = (key, values) => fill(table[key], values);
@@ -67,8 +71,13 @@ export function createI18n(language: Language, digits: Digits): I18n {
 
   return {
     language,
-    direction: directionOf(language),
+    direction,
     t,
+    list: (parts) =>
+      parts
+        .filter((part): part is string => Boolean(part))
+        .map((part) => isolate(part, direction))
+        .join(language === 'ar' ? '، ' : ', '),
     count,
     number: (value) => show(groupNumber(value)),
     price: (value) => t('unit.price', { n: value }),

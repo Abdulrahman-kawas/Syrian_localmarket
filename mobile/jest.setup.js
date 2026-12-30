@@ -18,6 +18,15 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: async (key) => void data.delete(key),
   };
 });
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+// The phone is online in tests, and nothing changes that by itself.
+jest.mock('expo-network', () => ({
+  addNetworkStateListener: () => ({ remove: () => {} }),
+  getNetworkStateAsync: async () => ({ isConnected: true }),
+}));
 // Neither animation library runs without its native half. Under Jest every movement is already at its end.
 jest.mock('react-native-worklets', () => ({ scheduleOnRN: (run, ...values) => run(...values) }));
 jest.mock('react-native-reanimated', () => {

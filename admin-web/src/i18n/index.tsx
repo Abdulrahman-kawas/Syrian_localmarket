@@ -7,7 +7,9 @@ const STORED = 'admin.language';
 const Context = createContext<(I18n & { setLanguage: (language: Language) => void }) | null>(null);
 
 export function LanguageProvider({ children }: PropsWithChildren) {
-  const [language, setLanguage] = useState<Language>(() => (localStorage.getItem(STORED) === 'en' ? 'en' : 'ar'));
+  const [language, setLanguage] = useState<Language>(() =>
+    localStorage.getItem(STORED) === 'en' ? 'en' : 'ar',
+  );
   useEffect(() => {
     localStorage.setItem(STORED, language);
     document.documentElement.lang = language;

@@ -8,7 +8,8 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
   const { t, error, language } = useI18n();
   const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity }).data;
   const login = useMutation({
-    mutationFn: ({ identifier, password }: { identifier: string; password: string }) => signIn(identifier, password),
+    mutationFn: ({ identifier, password }: { identifier: string; password: string }) =>
+      signIn(identifier, password),
     onSuccess: onSignedIn,
   });
   return (

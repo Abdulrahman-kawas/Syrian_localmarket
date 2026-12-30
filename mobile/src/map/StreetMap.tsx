@@ -17,7 +17,7 @@ interface StreetMapProps {
   pins: Pins;
   me: Point | null;
   onMove: (view: Viewed) => void;
-  onPlace: (key: string | null) => void;
+  onPlace: (keys: string[] | null) => void;
   onFail: () => void;
 }
 
@@ -48,7 +48,7 @@ export function StreetMap({ look, pins, me, onMove, onPlace, onFail }: StreetMap
           label={t('map.title')}
           // Across the web view's border only promises travel.
           onMove={async (view) => onMove(view)}
-          onPlace={async (key) => onPlace(key)}
+          onPlace={async (keys) => onPlace(keys)}
           onFail={async () => onFail()}
         />
       </Suspense>

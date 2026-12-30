@@ -230,18 +230,16 @@ function Reserved({ claim }: { claim: Claim }) {
         facts={[
           pickup !== null && {
             label: t('claim.address'),
-            value: [
+            value: i18n.list([
               pickup.address_note,
               pickup.place === 'premises'
                 ? null
                 : t(pickup.place === 'door' ? 'claim.atDoor' : 'claim.atLandmark'),
-            ]
-              .filter(Boolean)
-              .join('، '),
+            ]),
           },
           claim.total_price !== null && {
             label: t('claim.total'),
-            value: `${i18n.price(Number(claim.total_price))}، ${t('claim.totalHint')}`,
+            value: i18n.list([i18n.price(Number(claim.total_price)), t('claim.totalHint')]),
           },
           { label: t('receipt.record'), value: claim.record_no },
         ]}
@@ -335,25 +333,18 @@ function Confirm({ claim }: { claim: Claim }) {
   return (
     <>
       <ErrorNote error={confirm.error} />
-      <View style={styles.pair}>
-        <View style={styles.half}>
-          <Button
-            icon="check"
-            label={t('confirm.yes')}
-            busy={confirm.isPending}
-            onPress={() => confirm.mutate(true)}
-          />
-        </View>
-        <View style={styles.half}>
-          <Button
-            tall
-            kind="danger"
-            label={t('confirm.no')}
-            disabled={confirm.isPending}
-            onPress={() => confirm.mutate(false)}
-          />
-        </View>
-      </View>
+      <Button
+        icon="check"
+        label={t('confirm.yes')}
+        busy={confirm.isPending}
+        onPress={() => confirm.mutate(true)}
+      />
+      <Button
+        kind="danger"
+        label={t('confirm.no')}
+        disabled={confirm.isPending}
+        onPress={() => confirm.mutate(false)}
+      />
     </>
   );
 }

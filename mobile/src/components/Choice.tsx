@@ -73,7 +73,7 @@ export function Segmented<T extends string>({
           >
             {option.icon ? <Icon name={option.icon} color={ink} size={22} /> : null}
             {iconOnly ? null : (
-              <Txt variant="bodyBold" color={ink} align="center" numberOfLines={1}>
+              <Txt variant="bodyBold" color={ink} align="center" numberOfLines={2} style={styles.words}>
                 {option.label}
               </Txt>
             )}
@@ -99,6 +99,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
+  words: { flexShrink: 1 },
   segmentIcon: { width: size.touch },
-  segmentWide: { flex: 1, paddingHorizontal: space.sm },
+  segmentWide: { flex: 1, paddingHorizontal: space.xs },
 });

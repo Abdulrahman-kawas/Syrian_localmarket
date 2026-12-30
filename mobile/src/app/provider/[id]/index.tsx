@@ -58,9 +58,9 @@ function Shop({ shop }: { shop: Provider }) {
             { label: t('shop.kind'), value: t(`kind.${shop.kind}`) },
             {
               label: t('listing.where'),
-              value: [areaName(shop.area, i18n), shop.address_note].filter(Boolean).join('، '),
+              value: i18n.list([areaName(shop.area, i18n), shop.address_note]),
             },
-            { label: t('me.handovers'), value: number(shop.handovers_count) },
+            { label: t('shop.handovers'), value: number(shop.handovers_count) },
             { label: t('shop.since'), value: date(shop.member_since.slice(0, 10)) },
             phone !== null && { label: t('shop.phone'), value: digits(phoneText(phone)) },
           ]}

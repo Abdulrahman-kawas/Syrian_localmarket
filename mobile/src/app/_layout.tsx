@@ -7,6 +7,7 @@ import { persistOptions, queryClient } from '@/api/cache';
 import { DEV_TOOLS } from '@/api/config';
 import { DirectionRoot } from '@/components/DirectionRoot';
 import { useI18n } from '@/i18n';
+import { usePush } from '@/lib/push';
 import { useBackgroundWork } from '@/lib/useBackgroundWork';
 import { tokens } from '@/looks';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -45,6 +46,7 @@ function Screens() {
   const { colors } = useTheme();
   const { direction } = useI18n();
   useBackgroundWork();
+  usePush();
   return (
     <LocaleProvider direction={direction}>
       <Stack

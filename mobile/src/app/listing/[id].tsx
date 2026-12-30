@@ -122,9 +122,12 @@ function Offer({
           facts={[
             {
               label: t('listing.where'),
-              value: [home || place.includes(kind) ? null : kind, place, home ? null : area, distance]
-                .filter(Boolean)
-                .join('، '),
+              value: i18n.list([
+                home || place.includes(kind) ? null : kind,
+                place,
+                home ? null : area,
+                distance,
+              ]),
             },
             {
               label: t('listing.pickup'),
@@ -132,20 +135,18 @@ function Offer({
             },
             {
               label: t('listing.quantity'),
-              value: [
+              value: i18n.list([
                 t('offers.left', { n: listing.quantity_available }),
                 listing.unit_label,
                 listing.feeds_people ? count('listing.feeds', listing.feeds_people) : null,
                 free ? t('listing.onePerPerson') : null,
                 listing.max_per_person ? t('listing.maxPerPerson', { n: listing.max_per_person }) : null,
-              ]
-                .filter(Boolean)
-                .join('، '),
+              ]),
             },
             {
               label: t('listing.contains'),
               value: listing.contains.length
-                ? listing.contains.map((item) => t(`contains.${item}`)).join('، ')
+                ? i18n.list(listing.contains.map((item) => t(`contains.${item}`)))
                 : t('listing.containsUnknown'),
             },
             listing.cooked_at !== null && {

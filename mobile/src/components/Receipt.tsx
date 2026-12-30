@@ -55,12 +55,10 @@ export function Receipt({ claim, fresh }: { claim: Claim; fresh?: boolean }) {
           { label: t('receipt.when'), value: i18n.moment(new Date(handover.occurred_at), now) },
           {
             label: t('receipt.how'),
-            value: [
+            value: i18n.list([
               t('receipt.strength', { method: t(`proof.${handover.method}`), n: handover.strength }),
               handover.by_delegate && t('receipt.delegate'),
-            ]
-              .filter(Boolean)
-              .join('، '),
+            ]),
           },
           handover.handed_by_name !== null && {
             label: t('receipt.handedBy'),

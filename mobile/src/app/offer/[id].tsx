@@ -87,10 +87,10 @@ function Manage({ listing, just, refresh }: { listing: Listing; just: boolean; r
           {listing.title}
         </Txt>
         <Txt color={colors.inkSoft}>
-          {[
+          {i18n.list([
             listing.price === null ? t('offers.sakbeh') : price(Number(listing.price)),
             t('offers.left', { n: listing.quantity_available }),
-          ].join('، ')}
+          ])}
         </Txt>
         {live ? (
           <parts.TimeLeft wide {...course} text={until(end, now)} />

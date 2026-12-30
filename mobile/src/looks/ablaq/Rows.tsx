@@ -39,15 +39,15 @@ export function Offer(props: OfferViewProps) {
         <FoodPhoto image={props.image} category={props.category} style={{ width: width < 380 ? 108 : 116 }} />
       }
     >
-      <Txt variant="heading" numberOfLines={1}>
+      <Txt variant="heading" numberOfLines={2}>
         {props.title}
       </Txt>
       <View style={styles.line}>
-        <Txt variant="meta" color={colors.inkSoft} numberOfLines={1} style={styles.shrink}>
+        <Txt variant="meta" color={colors.inkSoft} numberOfLines={2} style={styles.shrink}>
           {props.where}
         </Txt>
         {props.expiry ? (
-          <Txt variant="metaBold" color={colors.urgent} numberOfLines={1}>
+          <Txt variant="metaBold" color={colors.urgent} style={styles.whole}>
             {props.expiry}
           </Txt>
         ) : null}
@@ -55,7 +55,7 @@ export function Offer(props: OfferViewProps) {
       <View style={styles.price}>
         {price ? (
           <>
-            <Txt variant="price" color={accent} numberOfLines={1}>
+            <Txt variant="price" color={accent}>
               {price.now}
             </Txt>
             <Txt variant="meta" color={colors.inkSoft} strike numberOfLines={1} style={styles.shrink}>
@@ -95,7 +95,7 @@ export function TimeLeft({ left, total, text, urgent, wide, ink }: TimeLeftProps
           />
         ))}
       </View>
-      <Txt variant="metaBold" color={color} numberOfLines={1} style={wide ? undefined : styles.shrink}>
+      <Txt variant="metaBold" color={color} numberOfLines={2} style={wide ? undefined : styles.shrink}>
         {text}
       </Txt>
     </View>
@@ -137,8 +137,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, marginTop: -4 },
-  price: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
+  price: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.sm,
+    minHeight: 32,
+  },
   shrink: { flexShrink: 1 },
+  // The expiry date is never cut; the place gives way.
+  whole: { flexShrink: 0 },
   course: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   stones: { flexDirection: 'row', gap: 2 },
   wide: { flex: 1 },

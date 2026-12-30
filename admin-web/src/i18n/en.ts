@@ -51,7 +51,8 @@ export const en: Record<keyof typeof ar, string> = {
   'overview.frozen': 'Offers stopped for safety',
   'overview.jobs': 'Failed jobs',
   'overview.unconfirmed': 'Handovers the other side has not confirmed',
-  'overview.worker.dead': 'The background worker has been silent since {time}. Expiries and notices have stopped.',
+  'overview.worker.dead':
+    'The background worker has been silent since {time}. Expiries and notices have stopped.',
   'overview.worker.never': 'The background worker has never run.',
   'overview.numbers': 'Numbers',
   'overview.active': 'Open offers',
@@ -89,12 +90,14 @@ export const en: Record<keyof typeof ar, string> = {
   'trace.eventsAll': 'Whole offer',
   'trace.eventsClaim': 'This reservation only',
   'trace.chain.ok': 'The chain is intact: no line was removed or changed.',
-  'trace.chain.broken': 'The chain is broken: a line was changed or removed. This needs a technical review now.',
+  'trace.chain.broken':
+    'The chain is broken: a line was changed or removed. This needs a technical review now.',
   'trace.pickup': 'Pickup place',
   'trace.reports': 'Reports about this offer',
   'trace.exportJson': 'Download JSON',
   'trace.exportCsv': 'Download CSV',
-  'trace.private': 'This holds names and phone numbers. Every opening of this page is written to the admin log.',
+  'trace.private':
+    'This holds names and phone numbers. Every opening of this page is written to the admin log.',
 
   'col.person': 'Person',
   'col.phone': 'Mobile',
@@ -130,8 +133,10 @@ export const en: Record<keyof typeof ar, string> = {
   'act.unfreeze.body': 'The offer opens again if its time is not over.',
   'act.hide.body': 'The offer disappears from the list and the map.',
   'act.unhide.body': 'The offer is shown again.',
-  'act.warn.body': 'A message to everyone who collected from this offer: do not eat it. Your note goes with it.',
-  'act.clear.body': 'A message to everyone who collected: the food is fine. The stop on the offer is lifted too.',
+  'act.warn.body':
+    'A message to everyone who collected from this offer: do not eat it. Your note goes with it.',
+  'act.clear.body':
+    'A message to everyone who collected: the food is fine. The stop on the offer is lifted too.',
   'act.suspend.body': 'All sessions are closed, and open reservations are cancelled.',
   'act.unsuspend.body': 'The account works again. Cancelled reservations do not come back.',
   'act.reason': 'Reason, written to the admin log',
@@ -271,6 +276,7 @@ export const en: Record<keyof typeof ar, string> = {
   'audit.user_read': 'Opened a person',
   'audit.user_suspend': 'Suspended a person',
   'audit.user_restore': 'Lifted a suspension',
+  'audit.provider_read': 'Opened a provider',
   'audit.provider_suspend': 'Suspended a shop',
   'audit.provider_restore': 'Lifted a shop suspension',
   'audit.listing_freeze': 'Stopped an offer for safety',

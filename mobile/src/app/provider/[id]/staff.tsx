@@ -23,7 +23,8 @@ import { border, space } from '@/theme/tokens';
 /** Everyone hands over from their own account, so the record always names a person. */
 export default function StaffScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, date } = useI18n();
+  const i18n = useI18n();
+  const { t, date } = i18n;
   const { colors } = useTheme();
   const owner = useProvider(id).data?.my_role === 'owner';
   const key = ['members', id];
@@ -58,7 +59,10 @@ export default function StaffScreen() {
           <View style={styles.name}>
             <Txt variant="heading">{`${member.first_name} ${member.last_name}`}</Txt>
             <Txt variant="meta" color={colors.inkSoft}>
-              {`${t(`shop.role.${member.role}`)}، ${t('shop.memberSince', { date: date(member.added_at.slice(0, 10)) })}`}
+              {i18n.list([
+                t(`shop.role.${member.role}`),
+                t('shop.memberSince', { date: date(member.added_at.slice(0, 10)) }),
+              ])}
             </Txt>
           </View>
           {owner && member.role !== 'owner' ? (

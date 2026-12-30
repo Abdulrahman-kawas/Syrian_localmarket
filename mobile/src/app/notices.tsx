@@ -10,7 +10,7 @@ import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { Txt } from '@/components/Txt';
 import { useI18n } from '@/i18n';
-import { noticeTarget } from '@/lib/noticeTarget';
+import { noticeTarget, oncePerChat } from '@/lib/noticeTarget';
 import { useNow } from '@/lib/useNow';
 import { parts } from '@/looks/parts';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -41,7 +41,7 @@ export default function NoticesScreen() {
       onRefresh={() => void list.refetch()}
       refreshing={list.isRefetching && !list.isFetchingNextPage}
     >
-      {list.items.map((notice, index) => (
+      {oncePerChat(list.items).map((notice, index) => (
         <parts.Row
           key={notice.id}
           index={index}

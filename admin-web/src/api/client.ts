@@ -67,8 +67,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
 async function read<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T;
   const body = (await response.json().catch(() => null)) as
-    | (T & { error?: { code?: string; message?: string; details?: Record<string, unknown> } })
-    | null;
+    (T & { error?: { code?: string; message?: string; details?: Record<string, unknown> } }) | null;
   if (response.ok && body !== null) return body;
   throw new ApiError(
     response.status,

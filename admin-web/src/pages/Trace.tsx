@@ -59,7 +59,10 @@ function Record({ trace, claimId }: { trace: Trace; claimId: string | null }) {
           </button>
         </div>
       </div>
-      <p className={`note ${trace.chain_valid ? 'ok' : 'danger'}`} role={trace.chain_valid ? undefined : 'alert'}>
+      <p
+        className={`note ${trace.chain_valid ? 'ok' : 'danger'}`}
+        role={trace.chain_valid ? undefined : 'alert'}
+      >
         {t(trace.chain_valid ? 'trace.chain.ok' : 'trace.chain.broken')}
       </p>
 
@@ -87,7 +90,10 @@ function Record({ trace, claimId }: { trace: Trace; claimId: string | null }) {
             { head: t('trace.quantity'), className: 'number', cell: (taker) => number(taker.quantity) },
             { head: t('col.status'), cell: (taker) => word('claimState', taker.state) },
             { head: t('trace.when'), cell: (taker) => time(taker.completed_at) },
-            { head: t('trace.method'), cell: (taker) => (taker.method ? word('method', taker.method) : t('common.none')) },
+            {
+              head: t('trace.method'),
+              cell: (taker) => (taker.method ? word('method', taker.method) : t('common.none')),
+            },
           ]}
         />
       </section>
@@ -124,7 +130,9 @@ function Record({ trace, claimId }: { trace: Trace; claimId: string | null }) {
             [
               t('trace.pickup'),
               <>
-                <bdi>{pickup.address_note ?? (language === 'ar' ? listing.area.name_ar : listing.area.name_en)}</bdi>{' '}
+                <bdi>
+                  {pickup.address_note ?? (language === 'ar' ? listing.area.name_ar : listing.area.name_en)}
+                </bdi>{' '}
                 <span className="soft">
                   <Code>{`${pickup.lat}, ${pickup.lng}`}</Code>
                 </span>

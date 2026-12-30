@@ -5,6 +5,8 @@ import type { IconName } from './icons';
 export interface Tab {
   name: string;
   label: StringKey;
+  /** Read aloud instead, where the label is only one word. */
+  full?: StringKey;
   icon: IconName;
   badge?: number;
 }
@@ -20,11 +22,11 @@ export function TabBar({ tabs, current, onPress }: TabBarProps) {
     <parts.TabBar
       current={current}
       onPress={onPress}
-      tabs={tabs.map(({ name, label, icon, badge }) => ({
+      tabs={tabs.map(({ name, label, full = label, icon, badge }) => ({
         name,
         icon,
         label: t(label),
-        spoken: badge ? `${t(label)}, ${number(badge)}` : t(label),
+        spoken: badge ? `${t(full)}, ${number(badge)}` : t(full),
         badge: badge ? number(Math.min(badge, 99)) : null,
       }))}
     />

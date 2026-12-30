@@ -8,6 +8,7 @@ import { readPosition } from '@/state/position';
 import { space } from '@/theme/tokens';
 import { Banner } from './Banner';
 import { Button } from './Button';
+import { LocationProblem } from './LocationProblem';
 import { Txt } from './Txt';
 
 /** Where the food will be handed over: here and now, or a point on the map. */
@@ -26,10 +27,7 @@ export function PlaceField({ hint, error }: { hint?: string; error?: string }) {
       <Txt variant="bodyBold">{t('post.location')}</Txt>
       {at ? <Banner kind="ok" icon="pin" text={t('post.location.set')} /> : null}
       {here.error ? (
-        <Banner
-          kind="error"
-          text={t(here.error.message === 'denied' ? 'location.denied' : 'location.failed')}
-        />
+        <LocationProblem kind="error" denied={here.error.message === 'denied'} />
       ) : error && !at ? (
         <Banner kind="error" text={error} />
       ) : null}

@@ -52,7 +52,16 @@ const LOOK_ONLY = [
 ];
 
 module.exports = defineConfig([
-  { ignores: ['dist/**', '.expo/**', 'node_modules/**', 'expo-env.d.ts', 'design/**', 'src/map/worker.gen.ts'] },
+  {
+    ignores: [
+      'dist/**',
+      '.expo/**',
+      'node_modules/**',
+      'expo-env.d.ts',
+      'design/**',
+      'src/map/worker.gen.ts',
+    ],
+  },
   ...expo,
   prettier,
   {

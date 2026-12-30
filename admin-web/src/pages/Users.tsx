@@ -25,7 +25,9 @@ export function UsersPage() {
         <SelectFilter
           name="status"
           label={t('col.status')}
-          options={(['active', 'suspended'] as const).map((value) => [value, word('account', value)] as const)}
+          options={(['active', 'suspended'] as const).map(
+            (value) => [value, word('account', value)] as const,
+          )}
         />
         <GovernorateFilter />
       </TextFilter>
@@ -73,7 +75,6 @@ export function UserPage() {
         {user.role === 'admin' ? null : (
           <div className="row end">
             <Act
-              key={account(user)}
               label={user.suspended ? 'act.unsuspend' : 'act.suspend'}
               body={user.suspended ? 'act.unsuspend.body' : 'act.suspend.body'}
               danger={!user.suspended}

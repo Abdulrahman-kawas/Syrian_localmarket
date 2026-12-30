@@ -2,6 +2,7 @@ import type { FeatureCollection, Point as GeoPoint } from 'geojson';
 import type { Map as Engine } from 'maplibre-gl';
 import type { MapCluster, MapPlace } from '@/api/types';
 import { icons, type IconName } from '@/components/icons';
+import { groupPins, offersIn, worldPoint } from './group';
 
 export interface PinColors {
   /** Sale: the governorate's deep colour. Free: its light one. */
@@ -18,11 +19,10 @@ export interface PinColors {
   halo: string;
 }
 export interface Pins {
-  places: Pick<
-    MapPlace,
-    'key' | 'kind' | 'lat' | 'lng' | 'name' | 'listing_count' | 'free_count' | 'exact'
-  >[];
+  places: MapPlace[];
+  /** What the server sends instead when there are too many places to list. */
   clusters: MapCluster[];
+  /** Key of a place: the pin that holds it is marked. */
   selected: string | null;
 }
 
@@ -30,6 +30,7 @@ export const PIN_LAYERS = ['pins', 'clusters'];
 const SIZE = 36;
 const TAIL = 8;
 const CLUSTER = 46;
+const PIN_BOX = { width: SIZE + 2, height: SIZE + TAIL };
 
 type Look = 'sale' | 'free' | 'both';
 const lookOf = (count: number, free: number): Look =>
@@ -46,23 +47,26 @@ const imageId = (who: 'shop' | 'home' | 'cluster', look: Look, on: boolean, coun
 export function pinFeatures(
   { places, clusters, selected }: Pins,
   me: { lat: number; lng: number } | null,
+  zoom: number,
 ): FeatureCollection<GeoPoint> {
   const at = (lng: number, lat: number): GeoPoint => ({ type: 'Point', coordinates: [lng, lat] });
   return {
     type: 'FeatureCollection',
     features: [
-      ...places.map((place) => {
-        const look = lookOf(place.listing_count, place.free_count);
-        const who = place.kind === 'provider' ? 'shop' : 'home';
+      ...groupPins(places, (place) => worldPoint(place, zoom), PIN_BOX).map((group) => {
+        const [first, ...others] = group.places;
+        const { all, free } = offersIn(group.places);
+        const on = group.places.some((place) => place.key === selected);
         return {
           type: 'Feature' as const,
-          geometry: at(place.lng, place.lat),
+          geometry: at(first.lng, first.lat),
           properties: {
             kind: 'place',
-            key: place.key,
-            image: imageId(who, look, place.key === selected, place.listing_count),
-            name: place.name ?? '',
-            order: place.key === selected ? 0 : 1,
+            keys: JSON.stringify(group.places.map((place) => place.key)),
+            image: imageId(first.kind === 'provider' ? 'shop' : 'home', lookOf(all, free), on, all),
+            on,
+            name: others.length === 0 ? (first.name ?? '') : '',
+            order: on ? 0 : 1,
           },
         };
       }),
@@ -226,7 +230,6 @@ export function addPins(map: Engine, c: PinColors): void {
     layout: {
       'icon-image': ['get', 'image'],
       'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
     },
   });
   map.addLayer({
@@ -254,8 +257,8 @@ export function addPins(map: Engine, c: PinColors): void {
     layout: {
       'icon-image': ['get', 'image'],
       'icon-anchor': 'bottom',
+      // Pins are always drawn, and names of streets and towns step aside for them.
       'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
       'symbol-sort-key': ['*', -1, ['get', 'order']],
     },
   });

@@ -12,14 +12,18 @@ import { Empty } from '@/components/Empty';
 import { HomeHeader } from '@/components/HomeHeader';
 import { Loading } from '@/components/Loading';
 import { OfferRow } from '@/components/OfferRow';
+import { SectionTitle } from '@/components/SectionTitle';
 import { useI18n } from '@/i18n';
 import { useNow } from '@/lib/useNow';
 import { usePosition } from '@/state/position';
 import { usePreferences } from '@/state/preferences';
 import { useTheme } from '@/theme/ThemeProvider';
-import { border, filters as filterRow, home, space } from '@/theme/tokens';
+import { useHomeSize } from '@/theme/homeSize';
+import { border, space } from '@/theme/tokens';
 
 type Kind = 'all' | 'free' | 'sale';
+/** What "around you" means. Farther offers follow under their own heading, so the list never ends early. */
+const AROUND_KM = 10;
 const openListing = (id: string) => router.push({ pathname: '/listing/[id]', params: { id } });
 
 export default function NearScreen() {
@@ -27,6 +31,7 @@ export default function NearScreen() {
   const i18n = useI18n();
   const { t, count } = i18n;
   const { top } = useSafeAreaInsets();
+  const head = useHomeSize();
   const now = useNow();
   const governorate = usePreferences((s) => s.governorate);
   const { at, coverage } = usePosition();
@@ -37,13 +42,14 @@ export default function NearScreen() {
   // Distances only make sense in the governorate the user stands in.
   const near = at && coverage?.governorate === governorate ? at : null;
   const filters: FeedFilters = {
-    ...(near ?? { governorate }),
+    ...(near ? { ...near, radius_km: AROUND_KM } : { governorate }),
     offer_type: kind === 'all' ? undefined : kind,
   };
   const feed = useFeed(filters);
   const total = useGovernorates()?.find((item) => item.code === governorate)?.active_count;
 
   const { summary } = feed;
+  const farther = feed.cards.findIndex((card) => card.within_radius === false);
   const around = summary
     ? summary.capped
       ? t('offers.aroundMany', { n: 99 })
@@ -74,7 +80,12 @@ export default function NearScreen() {
           },
         ]}
       >
-        <View style={[styles.filters, { backgroundColor: colors.ground, borderColor: colors.line }]}>
+        <View
+          style={[
+            styles.filters,
+            { height: head.filters, backgroundColor: colors.ground, borderColor: colors.line },
+          ]}
+        >
           <Chips
             label={t('offers.filter')}
             value={kind}
@@ -91,12 +102,17 @@ export default function NearScreen() {
         data={feed.cards}
         keyExtractor={(card) => card.id}
         renderItem={({ item, index }) => (
-          <OfferRow card={item} index={index} now={now} onPress={openListing} />
+          <>
+            {index === farther ? (
+              <SectionTitle text={t('feed.farther', { distance: i18n.distance(AROUND_KM * 1000) })} />
+            ) : null}
+            <OfferRow card={item} index={index} now={now} onPress={openListing} />
+          </>
         )}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingTop: top + home.open + filterRow, paddingBottom: space.xl }}
-        scrollIndicatorInsets={{ top: home.open + filterRow }}
+        contentContainerStyle={{ paddingTop: top + head.open + head.filters, paddingBottom: space.xl }}
+        scrollIndicatorInsets={{ top: head.open + head.filters }}
         initialNumToRender={6}
         windowSize={7}
         onEndReachedThreshold={1}
@@ -107,7 +123,7 @@ export default function NearScreen() {
           <RefreshControl
             refreshing={feed.isRefetching && !feed.isFetchingNextPage && !feed.isPlaceholderData}
             onRefresh={() => void feed.refetch()}
-            progressViewOffset={top + home.open + filterRow}
+            progressViewOffset={top + head.open + head.filters}
             tintColor={accent}
             colors={[accent]}
           />
@@ -140,5 +156,5 @@ export default function NearScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  filters: { height: filterRow, paddingHorizontal: space.gutter, borderBottomWidth: border.hairline },
+  filters: { paddingHorizontal: space.gutter, borderBottomWidth: border.hairline },
 });

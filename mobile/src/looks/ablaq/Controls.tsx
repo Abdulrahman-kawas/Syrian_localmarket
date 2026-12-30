@@ -87,11 +87,11 @@ export function MainButton({ label, note, icon, spoken, off, busy, reserves, onP
         </>
       ) : null}
       <View style={styles.label}>
-        <Txt variant="button" color={ink} align="center" numberOfLines={1} adjustsFontSizeToFit>
+        <Txt variant="button" color={ink} align="center" numberOfLines={2} adjustsFontSizeToFit>
           {label}
         </Txt>
         {note ? (
-          <Txt variant="meta" color={ink} align="center" numberOfLines={1} style={styles.note}>
+          <Txt variant="meta" color={ink} align="center" numberOfLines={2} style={styles.note}>
             {note}
           </Txt>
         ) : null}
@@ -136,16 +136,18 @@ export function GovernorateView({ item, name, craft, spoken, selected, onPress }
       focusStyle={{ outlineWidth: 3, outlineColor: onDeep, outlineOffset: -5, outlineStyle: 'solid' }}
     >
       <View style={styles.name}>
-        <Txt variant="title" color={onDeep} numberOfLines={1}>
+        <Txt variant="title" color={onDeep} numberOfLines={2} adjustsFontSizeToFit>
           {name}
         </Txt>
-        <Txt variant="meta" color={onDeep} numberOfLines={1} style={styles.craft}>
+        <Txt variant="meta" color={onDeep} numberOfLines={2} style={styles.craft}>
           {craft}
         </Txt>
       </View>
       {selected ? <Icon name="check" color={onDeep} size={28} /> : null}
       <View style={styles.motif}>
-        <Motif columns={2} rows={2} />
+        <View style={styles.pattern}>
+          <Motif columns={2} rows={2} />
+        </View>
       </View>
       <View style={[styles.dish, { backgroundColor: soft }]}>
         <Image source={item.dishImage} style={styles.dishImage} contentFit="cover" />
@@ -157,7 +159,7 @@ export function GovernorateView({ item, name, craft, spoken, selected, onPress }
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderTopWidth: border.hairline },
   tab: { flex: 1, height: size.tab, alignItems: 'center', justifyContent: 'center', borderTopWidth: 4 },
-  badge: { position: 'absolute', top: -8, start: 14, minWidth: 23, borderWidth: 2, paddingHorizontal: 3 },
+  badge: { position: 'absolute', top: -8, start: 19, minWidth: 23, borderWidth: 2, paddingHorizontal: 3 },
   main: {
     minHeight: size.button,
     flexDirection: 'row',
@@ -170,10 +172,24 @@ const styles = StyleSheet.create({
   label: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.xs },
   note: { marginTop: -6 },
   chip: { minHeight: size.touch, justifyContent: 'center', borderBottomWidth: 4, paddingTop: 4 },
-  governorate: { height: ROW, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
-  name: { flex: 1, minWidth: 0, paddingStart: space.gutter },
+  governorate: { minHeight: ROW, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  // The name takes what it needs; the pattern gives way.
+  name: {
+    flexGrow: 1,
+    flexShrink: 0,
+    maxWidth: '64%',
+    paddingStart: space.gutter,
+    paddingVertical: space.xs,
+  },
   craft: { marginTop: -4 },
-  motif: { width: MOTIF_TILE * 1.5, height: ROW, overflow: 'hidden', marginStart: space.sm },
-  dish: { width: ROW, height: ROW, padding: 6 },
-  dishImage: { width: '100%', height: '100%' },
+  motif: {
+    width: MOTIF_TILE * 1.5,
+    flexShrink: 1,
+    alignSelf: 'stretch',
+    overflow: 'hidden',
+    marginStart: space.sm,
+  },
+  pattern: { position: 'absolute', top: 0, start: 0 },
+  dish: { width: ROW, minHeight: ROW, alignSelf: 'stretch', padding: 6, justifyContent: 'center' },
+  dishImage: { width: '100%', aspectRatio: 1 },
 });

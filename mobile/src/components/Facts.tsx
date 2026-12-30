@@ -37,6 +37,6 @@ export function Facts({ facts }: { facts: (Fact | null | false)[] }) {
 
 const styles = StyleSheet.create({
   fact: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm, borderTopWidth: border.hairline },
-  label: { width: 84 },
-  value: { flex: 1 },
+  label: { width: '31%' },
+  value: { flex: 1, minWidth: 0 },
 });

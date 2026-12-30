@@ -74,6 +74,12 @@ export function mapStyle({ tiles, colors: c, language, fonts }: StyleInput): Sty
     'text-font': [bold ? fonts.bold : fonts.regular],
     'text-size': size,
   });
+  // A name that a pin would cover is written beside its place instead.
+  const beside = {
+    'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
+    'text-radial-offset': 0.8,
+    'text-justify': 'auto',
+  } satisfies SymbolLayerSpecification['layout'];
   const ink = (color: string) => ({
     'text-color': color,
     'text-halo-color': c.land,
@@ -110,7 +116,11 @@ export function mapStyle({ tiles, colors: c, language, fonts }: StyleInput): Sty
       ...from('place'),
       minzoom: 11.5,
       filter: inClass('suburb', 'quarter', 'neighbourhood', 'hamlet'),
-      layout: { ...words(['interpolate', ['linear'], ['zoom'], 11, 12, 16, 15]), 'text-max-width': 7 },
+      layout: {
+        ...words(['interpolate', ['linear'], ['zoom'], 11, 12, 16, 15]),
+        ...beside,
+        'text-max-width': 7,
+      },
       paint: ink(c.labelSoft),
     },
     {
@@ -120,7 +130,7 @@ export function mapStyle({ tiles, colors: c, language, fonts }: StyleInput): Sty
       minzoom: 8,
       maxzoom: 15,
       filter: inClass('town', 'village'),
-      layout: words(['interpolate', ['linear'], ['zoom'], 8, 12, 14, 16]),
+      layout: { ...words(['interpolate', ['linear'], ['zoom'], 8, 12, 14, 16]), ...beside },
       paint: ink(c.label),
     },
     {
@@ -129,7 +139,7 @@ export function mapStyle({ tiles, colors: c, language, fonts }: StyleInput): Sty
       ...from('place'),
       maxzoom: 14,
       filter: inClass('city'),
-      layout: words(['interpolate', ['linear'], ['zoom'], 5, 13, 12, 22], true),
+      layout: { ...words(['interpolate', ['linear'], ['zoom'], 5, 13, 12, 22], true), ...beside },
       paint: ink(c.label),
     },
   ];

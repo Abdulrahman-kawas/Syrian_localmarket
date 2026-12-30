@@ -42,7 +42,8 @@ interface MapCanvasProps {
   note: { ground: string; ink: string; font: string; corner: 'bottom-left' | 'bottom-right' };
   label: string;
   onMove: (view: Viewed) => Promise<void>;
-  onPlace: (key: string | null) => Promise<void>;
+  /** Keys of the places under the pressed pin. */
+  onPlace: (keys: string[] | null) => Promise<void>;
   /** Neither the engine nor its tiles arrived: show the sketch instead. */
   onFail: () => Promise<void>;
 }
@@ -72,6 +73,8 @@ export default function MapCanvas(props: MapCanvasProps) {
   const { drawing, fonts, attribution, look, pins, pinColors, me, note, label } = props;
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Engine | null>(null);
+  // Rounded down, so that pins are never closer together than they were counted.
+  const [zoom, setZoom] = useState(0);
   const [fontsLoaded, fontError] = useFonts(fonts);
   const ready = fontsLoaded || fontError !== null;
   const moved = useEffectEvent(() => {
@@ -81,7 +84,7 @@ export default function MapCanvas(props: MapCanvasProps) {
     void props.onMove({ box: [w, s, e, n], zoom: map.getZoom(), lat, lng });
   });
   const failed = useEffectEvent(() => void props.onFail());
-  const pressed = useEffectEvent((key: string | null) => void props.onPlace(key));
+  const pressed = useEffectEvent((keys: string[] | null) => void props.onPlace(keys));
   const start = useEffectEvent((node: HTMLDivElement): Engine | null => {
     try {
       prepareWorker();
@@ -135,8 +138,11 @@ export default function MapCanvas(props: MapCanvasProps) {
   useEffect(() => {
     if (!map) return;
     const onEnd = () => moved();
+    const onZoom = () => setZoom(Math.floor(map.getZoom() * 4) / 4);
     moved();
+    onZoom();
     map.on('moveend', onEnd);
+    map.on('zoom', onZoom);
     map.on('click', (event) => {
       const [hit] = map.queryRenderedFeatures(
         [
@@ -148,9 +154,12 @@ export default function MapCanvas(props: MapCanvasProps) {
       if (!hit) return pressed(null);
       if (typeof hit.properties.box === 'string') {
         moveTo(map, { id: '', box: JSON.parse(hit.properties.box) as Box }, true);
-      } else pressed(String(hit.properties.key));
+      } else pressed(JSON.parse(String(hit.properties.keys)) as string[]);
     });
-    return () => void map.off('moveend', onEnd);
+    return () => {
+      map.off('moveend', onEnd);
+      map.off('zoom', onZoom);
+    };
   }, [map]);
 
   const lookedAt = useRef(look.id);
@@ -160,11 +169,18 @@ export default function MapCanvas(props: MapCanvasProps) {
     moveTo(map, look, true);
   }, [map, look]);
 
+  const held = useRef<string>(undefined);
   useEffect(() => {
     if (!map) return;
     addPins(map, pinColors);
-    void map.getSource<GeoJSONSource>('pins')?.setData(pinFeatures(pins, me));
-  }, [map, pins, pinColors, me]);
+    const drawn = pinFeatures(pins, me, zoom);
+    void map.getSource<GeoJSONSource>('pins')?.setData(drawn);
+    // Another zoom joins and parts pins: the open list always holds what its pin counts.
+    const marked = drawn.features.find(({ properties }) => properties?.on)?.properties?.keys as
+      string | undefined;
+    if (marked && marked !== held.current) pressed(JSON.parse(marked) as string[]);
+    held.current = marked;
+  }, [map, pins, pinColors, me, zoom]);
 
   const inks = { '--note-ground': note.ground, '--note-ink': note.ink, '--note-font': note.font };
   return (

@@ -309,6 +309,8 @@ th {
 td {
   padding: 0.55rem 0.9rem;
   vertical-align: top;
+  /* A record number broken over three lines cannot be read out on the phone: the table scrolls instead. */
+  white-space: nowrap;
 }
 tbody tr:nth-child(odd) {
   background: var(--stone2);
@@ -328,6 +330,7 @@ td.number {
 td.long {
   min-width: 14rem;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .numbers {

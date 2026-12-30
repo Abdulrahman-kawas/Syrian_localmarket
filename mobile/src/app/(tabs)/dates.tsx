@@ -13,6 +13,7 @@ import { Screen } from '@/components/Screen';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SignInFirst } from '@/components/SignInFirst';
 import { useI18n } from '@/i18n';
+import { usePushQuestion } from '@/lib/push';
 import { useNow } from '@/lib/useNow';
 import { useOutbox } from '@/state/outbox';
 import { useUser } from '@/state/session';
@@ -28,6 +29,7 @@ export default function DatesScreen() {
   const giving = useClaims('giver', when);
   const taking = useClaims('receiver', when);
   const queue = useOutbox((s) => s.queue);
+  const askForPush = usePushQuestion();
   const saved = new Set(queue.map((event) => event.claim_id));
 
   if (!user) {
@@ -94,6 +96,8 @@ export default function DatesScreen() {
           icon="offline"
           text={t('common.savedAt', { time: moment(new Date(failed.dataUpdatedAt), now) })}
         />
+      ) : askForPush ? (
+        <Banner text={t('push.ask')} action={{ label: t('push.yes'), onPress: () => void askForPush() }} />
       ) : null}
       {loading || (failed && nothing) ? <Loading error={failed?.error} onRetry={refresh} /> : null}
       {nothing && !failed ? (

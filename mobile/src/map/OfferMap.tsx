@@ -6,6 +6,7 @@ import type { MapFilters, MapPlace } from '@/api/types';
 import { Banner } from '@/components/Banner';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
+import { LocationProblem } from '@/components/LocationProblem';
 import { OfferRow } from '@/components/OfferRow';
 import { Press } from '@/components/Press';
 import { Txt } from '@/components/Txt';
@@ -16,6 +17,7 @@ import { usePosition } from '@/state/position';
 import { useTheme } from '@/theme/ThemeProvider';
 import { elevation, radius, size, space } from '@/theme/tokens';
 import { boxAround, roundBox, type Box } from './geo';
+import { offersIn } from './group';
 import type { Look, Viewed } from './MapCanvas';
 import { MapKeys } from './MapKeys';
 import { Sketch } from './Sketch';
@@ -27,6 +29,8 @@ const NOTHING: MapPlace[] = [];
 const REST_MS = 300;
 const START_KM = 2;
 const SKETCH_KM = 25;
+/** Offers the API lists by number in one request. */
+const MOST = 50;
 
 /** Offers where they are. Streets when tiles arrive, a true-to-scale sketch when they do not. */
 export function OfferMap({ filters }: { filters: MapFilters }) {
@@ -35,7 +39,7 @@ export function OfferMap({ filters }: { filters: MapFilters }) {
   const me = usePosition((s) => s.at);
   const locate = usePosition((s) => s.locate);
   const locating = usePosition((s) => s.status === 'asking');
-  const denied = usePosition((s) => s.status === 'denied' || s.status === 'failed');
+  const problem = usePosition((s) => (s.status === 'denied' || s.status === 'failed' ? s.status : null));
   const here = useGovernorates()?.find((item) => item.code === gov.code);
   const middle = me ?? here?.center ?? DAMASCUS;
   const { tiles } = useMapLook();
@@ -68,9 +72,12 @@ export function OfferMap({ filters }: { filters: MapFilters }) {
   );
   const places = data.data?.places ?? NOTHING;
   const clusters = data.data?.clusters ?? [];
-  const [selected, setSelected] = useState<string | null>(null);
-  const place = places.find((item) => item.key === selected) ?? null;
-  const total = places.reduce((sum, item) => sum + item.listing_count, 0);
+  // Kept as it is while the map moves on to other places.
+  const [open, setOpen] = useState<MapPlace[]>(NOTHING);
+  const selected = open[0]?.key ?? null;
+  const openPin = (keys: string[] | null) =>
+    setOpen(keys ? places.filter(({ key }) => keys.includes(key)) : NOTHING);
+  const total = offersIn(places).all;
 
   const goToMe = async () => {
     const end = await locate();
@@ -90,7 +97,7 @@ export function OfferMap({ filters }: { filters: MapFilters }) {
           action={{ label: t('map.retry'), onPress: () => setFailed(false) }}
         />
       ) : null}
-      {denied ? <Banner kind="urgent" text={t('location.denied')} /> : null}
+      {problem ? <LocationProblem denied={problem === 'denied'} /> : null}
       <View style={styles.fill}>
         {tiles === undefined ? (
           <Loading text={t('map.loading')} />
@@ -100,7 +107,7 @@ export function OfferMap({ filters }: { filters: MapFilters }) {
             center={middle}
             centerName={me ? t('map.me') : gov.name[language]}
             selected={selected}
-            onPlace={setSelected}
+            onPlace={openPin}
           />
         ) : (
           <>
@@ -109,7 +116,7 @@ export function OfferMap({ filters }: { filters: MapFilters }) {
               pins={{ places, clusters, selected }}
               me={me}
               onMove={setView}
-              onPlace={setSelected}
+              onPlace={openPin}
               onFail={() => setFailed(true)}
             />
             <MapKeys
@@ -125,7 +132,7 @@ export function OfferMap({ filters }: { filters: MapFilters }) {
           <View style={[styles.note, { backgroundColor: colors.raised }]}>
             <Loading error={data.error} onRetry={() => void data.refetch()} />
           </View>
-        ) : data.isSuccess && !place && !data.isPlaceholderData && clusters.length === 0 ? (
+        ) : data.isSuccess && open.length === 0 && !data.isPlaceholderData && clusters.length === 0 ? (
           <View
             style={[
               styles.count,
@@ -138,28 +145,30 @@ export function OfferMap({ filters }: { filters: MapFilters }) {
           </View>
         ) : null}
       </View>
-      {place ? <PlacePanel place={place} onClose={() => setSelected(null)} /> : null}
+      {open.length > 0 ? <PinPanel places={open} onClose={() => setOpen(NOTHING)} /> : null}
     </View>
   );
 }
 
 /** What one pin holds. Under the map, not over it, so the pin stays in sight. */
-function PlacePanel({ place, onClose }: { place: MapPlace; onClose: () => void }) {
+function PinPanel({ places, onClose }: { places: MapPlace[]; onClose: () => void }) {
   const { t, count } = useI18n();
   const { colors } = useTheme();
   const now = useNow();
-  const offers = useOffersOf(place.listing_ids);
+  const ids = places.flatMap((place) => place.listing_ids).slice(0, MOST);
+  const offers = useOffersOf(ids);
   const cards = offers.data?.items ?? [];
+  const { all } = offersIn(places);
   return (
     <View style={[styles.panel, elevation.sheet, { backgroundColor: colors.ground }]}>
       <parts.Edge />
       <View style={styles.panelHead}>
         <View style={styles.panelTitle}>
           <Txt variant="heading" role="heading" numberOfLines={1}>
-            {place.name ?? t('map.homes')}
+            {places.length > 1 ? count('map.places', places.length) : (places[0].name ?? t('map.homes'))}
           </Txt>
           <Txt variant="meta" color={colors.inkSoft}>
-            {count('map.offers', place.listing_count)}
+            {count('map.offers', all)}
           </Txt>
         </View>
         <Press
@@ -181,6 +190,11 @@ function PlacePanel({ place, onClose }: { place: MapPlace; onClose: () => void }
             onPress={(id) => router.push({ pathname: '/listing/[id]', params: { id } })}
           />
         ))}
+        {all > ids.length ? (
+          <Txt variant="meta" color={colors.inkSoft} align="center" style={styles.more}>
+            {t('map.moreInList')}
+          </Txt>
+        ) : null}
         {offers.data ? null : <Loading error={offers.error} onRetry={() => void offers.refetch()} />}
       </ScrollView>
     </View>
@@ -207,6 +221,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   panelHead: { flexDirection: 'row', alignItems: 'center', paddingStart: space.gutter },
+  more: { padding: space.md },
   panelTitle: { flex: 1, paddingVertical: space.sm },
   close: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
 });

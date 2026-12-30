@@ -74,7 +74,7 @@ export default function GiveScreen() {
 }
 
 function MineRow({ card, index, now }: { card: OwnerCard; index: number; now: Date }) {
-  const { t, until, price, number } = useI18n();
+  const { t, until, price, number, list } = useI18n();
   const { colors } = useTheme();
   const end = new Date(card.pickup_end);
   const course = courseState(new Date(card.pickup_start), end, now);
@@ -85,17 +85,15 @@ function MineRow({ card, index, now }: { card: OwnerCard; index: number; now: Da
       onPress={() => router.push({ pathname: '/offer/[id]', params: { id: card.id } })}
       photo={<FoodPhoto image={card.image} category={card.category} style={styles.photo} />}
     >
-      <Txt variant="heading" numberOfLines={1}>
+      <Txt variant="heading" numberOfLines={2}>
         {card.title}
       </Txt>
       <Txt variant="metaBold" color={colors.inkSoft} numberOfLines={1}>
-        {[
+        {list([
           card.price === null ? t('offers.sakbeh') : price(Number(card.price)),
           card.provider.name,
           t('offers.left', { n: card.quantity_available }),
-        ]
-          .filter(Boolean)
-          .join('، ')}
+        ])}
       </Txt>
       <Txt variant="meta" color={colors.inkSoft} numberOfLines={1}>
         {t('mine.counts', { reserved: number(card.quantity_reserved), handed: number(card.quantity_handed) })}

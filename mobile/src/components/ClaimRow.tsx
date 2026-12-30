@@ -48,7 +48,10 @@ function Row({ claim, index, now, saved, onPress }: ClaimRowProps) {
     ? t('finish.saved')
     : claim.state === 'completed'
       ? agreed
-        ? `${outcome(claim, i18n)}، ${moment(new Date(claim.handover?.occurred_at ?? claim.created_at), now)}`
+        ? i18n.list([
+            outcome(claim, i18n),
+            moment(new Date(claim.handover?.occurred_at ?? claim.created_at), now),
+          ])
         : outcome(claim, i18n)
       : claim.end_reason
         ? t(`end.${claim.end_reason}`)
@@ -59,7 +62,7 @@ function Row({ claim, index, now, saved, onPress }: ClaimRowProps) {
       onPress={() => onPress(claim.id)}
       photo={<FoodPhoto image={claim.listing.image} category={claim.listing.category} style={styles.photo} />}
     >
-      <Txt variant="heading" numberOfLines={1}>
+      <Txt variant="heading" numberOfLines={2}>
         {claim.quantity > 1 ? `${i18n.number(claim.quantity)} × ${claim.listing.title}` : claim.listing.title}
       </Txt>
       <Txt
