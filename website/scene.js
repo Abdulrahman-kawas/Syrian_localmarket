@@ -40,7 +40,7 @@ uniform mat4 model, view, light; out vec3 P, Q, N, L, C, M;
 void main(){ Q=pos*2.; vec4 w=model*vec4(Q,1.); P=w.xyz; N=mat3(model)*nor; C=col; M=mat; vec4 l=light*w; L=l.xyz*.5+.5; O; }`;
 const LIT = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
-in vec3 P, Q, N, L, C, M; out vec4 frag; uniform vec3 eye, key, bounce, tint, inlay, lamp; uniform float kind, texel, fold, art; uniform sampler2DShadow map; uniform sampler2D motif;
+in vec3 P, Q, N, L, C, M; out vec4 frag; uniform vec3 eye, key, bounce, tint, inlay; uniform float kind, texel, fold, art; uniform sampler2DShadow map; uniform sampler2D motif;
 float lit(){ if(L.x<0.||L.x>1.||L.y<0.||L.y>1.) return 1.; float s=0.; for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s+=texture(map,vec3(L.xy+vec2(i,j)*texel*2.1,L.z-.0035)); return s/25.; }
 vec3 studio(vec3 r,float a){ float soft=mix(.04,.7,a); vec3 c=mix(bounce*.55,vec3(.95,.97,1.),smoothstep(-.6,.9,r.y))*.55;
   c+=vec3(1.,.97,.9)*2.6*smoothstep(.80-soft,.80+soft*.6,dot(r,key)); c+=vec3(.85,.92,1.)*1.1*smoothstep(.82-soft,.82+soft*.6,dot(r,normalize(vec3(.9,.35,-.25)))); return c; }
@@ -65,7 +65,6 @@ void main(){
   vec3 glow=base*vec3(1.,.55,.28)*.16*pow(1.-nv,2.)*ao;
   vec3 f0=mix(vec3(.04),base,metal), F=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*(amb+diff*vec3(1.2,1.12,1.))*mix(1.,ao,.35)+glow+studio(r,rough)*F*mix(ao,1.,.3)*mix(.55,1.,s)*(1.-.55*rough);
-  if(lamp.z>0.){ float d=length(P.xz-lamp.xy); c+=(base*.9+.05)*lamp.z*exp(-d*d*5.); }
   c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); frag=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);
 }`;
 const DARK = `#version 300 es
@@ -83,7 +82,7 @@ window.Scene = function (canvas, keep = false) {
       gl.attachShader(p, h);
     }
     gl.linkProgram(p); const u = {};
-    for (const k of ['model', 'view', 'light', 'eye', 'key', 'bounce', 'tint', 'kind', 'texel', 'map', 'inlay', 'fold', 'motif', 'art', 'lamp']) u[k] = gl.getUniformLocation(p, k);
+    for (const k of ['model', 'view', 'light', 'eye', 'key', 'bounce', 'tint', 'kind', 'texel', 'map', 'inlay', 'fold', 'motif', 'art']) u[k] = gl.getUniformLocation(p, k);
     return { p, u };
   };
   const lit = program(VS.replace('O;', 'gl_Position=view*w;'), LIT), dark = program(VS.replace('O;', 'gl_Position=l;'), DARK);
@@ -107,9 +106,9 @@ window.Scene = function (canvas, keep = false) {
     im.onload = () => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, a.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); a.ready = true; canvas.dispatchEvent(new Event('picture')); };
     im.src = src; return a;
   })();
-  // items: [{mesh, at: matrix, kind?, tint?, inlay?, fold?, art?, ink?}]. lamp: [x, z, strength], a light over the ground. The camera circles `look`; `fit` works out its distance.
+  // items: [{mesh, at: matrix, kind?, tint?, inlay?, fold?, art?, ink?}]. The camera circles `look`; `fit` works out its distance.
   return {
-    draw({ items, yaw = 0, pitch = .8, distance = 5, look = [0, 0, 0], floor = 0, reach = 1.7, bounce = [.8, .75, .7], zoom = 2.6, shift = [0, 0], fit, lamp = [0, 0, 0] }) {
+    draw({ items, yaw = 0, pitch = .8, distance = 5, look = [0, 0, 0], floor = 0, reach = 1.7, bounce = [.8, .75, .7], zoom = 2.6, shift = [0, 0], fit }) {
       const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       if (fit) distance = zoom * Math.max(fit[0] * h / w, fit[1]);  // fit: half the width and height that must stay in view
@@ -121,7 +120,7 @@ window.Scene = function (canvas, keep = false) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, N, N); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(dark.p); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
       gl.uniformMatrix4fv(dark.u.light, false, L); each(dark.u, items); gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(lit.p);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(lit.u.map, 0); gl.uniform1i(lit.u.motif, 1); gl.uniform3fv(lit.u.lamp, lamp); gl.uniform1f(lit.u.texel, 1 / N);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(lit.u.map, 0); gl.uniform1i(lit.u.motif, 1); gl.uniform1f(lit.u.texel, 1 / N);
       gl.uniformMatrix4fv(lit.u.view, false, V); gl.uniformMatrix4fv(lit.u.light, false, L); gl.uniform3fv(lit.u.eye, eye); gl.uniform3fv(lit.u.key, KEY); gl.uniform3fv(lit.u.bounce, bounce);
       each(lit.u, items);
       if (floor !== null) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); each(lit.u, [{ mesh: 'ground', at: chain(move(0, floor, 0), size(2)), kind: 0 }]); }

@@ -1,5 +1,5 @@
-/* Two looks. Day: pearl and white, light green, gold lines. Night: deep green, and the glass glows.
-   --a solid green, --b light green, --tone green for text, --gold, --red for "less"; --on/--veil for things on the ornament wall. */
+/* Two looks. Day: pearl and white, light green, gold lines. Night: deep green.
+   --a solid green, --b light green, --tone green for text, --gold, --red for "less"; --on/--veil for things on the ornament. */
 @font-face { font-family: Lalezar; src: url(fonts/lalezar-arabic-400.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; font-display: swap; }
 @font-face { font-family: Lalezar; src: url(fonts/lalezar-latin-400.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; font-display: swap; }
 @font-face { font-family: Plex; font-weight: 400; src: url(fonts/ibm-plex-sans-arabic-arabic-400.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; font-display: swap; }
@@ -7,9 +7,9 @@
 @font-face { font-family: Plex; font-weight: 600; src: url(fonts/ibm-plex-sans-arabic-arabic-600.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; font-display: swap; }
 @font-face { font-family: Plex; font-weight: 600; src: url(fonts/ibm-plex-sans-arabic-latin-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; font-display: swap; }
 
-:root { --paper: #F8FCF8; --card: #FFFFFF; --ink: #0B2A23; --soft: #48625B; --line: #CDE0D5; --a: #0B5A47; --b: #9BE3B6; --tone: #0B6B53; --gold: #8A6817; --red: #A92B33; --wall: #EAF5ED; --field: #DDF2E4; --on: #0B2A23; --onsoft: rgb(11 42 35 / .82); --veil: rgb(11 90 71 / .1); --veil2: rgb(11 90 71 / .18); --btn: #0B5A47; --onbtn: #FFFFFF; --deep: #07372C; --stone1: #CBE9D6; --stone2: #FFFFFF; --pane: #E9F4E6; --glow: #F6E7BD; --orn: url(img/ornament.svg); color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; --stone1: #1B6B55; --stone2: #0C4337; --pane: #0D4639; --glow: #3E8F68; color-scheme: dark; } }
-:root[data-theme=dark] { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; --stone1: #1B6B55; --stone2: #0C4337; --pane: #0D4639; --glow: #3E8F68; color-scheme: dark; }
+:root { --paper: #F8FCF8; --card: #FFFFFF; --ink: #0B2A23; --soft: #48625B; --line: #CDE0D5; --a: #0B5A47; --b: #9BE3B6; --tone: #0B6B53; --gold: #8A6817; --red: #A92B33; --wall: #EAF5ED; --field: #DDF2E4; --on: #0B2A23; --onsoft: rgb(11 42 35 / .82); --veil: rgb(11 90 71 / .1); --veil2: rgb(11 90 71 / .18); --btn: #0B5A47; --onbtn: #FFFFFF; --deep: #07372C; --stone1: #CBE9D6; --stone2: #FFFFFF; --pane: #E9F4E6; --orn: url(img/ornament.svg); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; --stone1: #1B6B55; --stone2: #0C4337; --pane: #0D4639; color-scheme: dark; } }
+:root[data-theme=dark] { --paper: #06241E; --card: #0D3A30; --ink: #EDF8F0; --soft: #A9C9BC; --line: #22574A; --a: #17805F; --b: #9BE3B6; --tone: #9BE3B6; --gold: #E0C074; --red: #C0404A; --wall: #07352B; --field: #0A4437; --on: #FFFFFF; --onsoft: rgb(255 255 255 / .86); --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; --deep: #04211B; --stone1: #1B6B55; --stone2: #0C4337; --pane: #0D4639; color-scheme: dark; }
 /* Always deep, by day as well */
 .second, footer { --paper: #07372C; --card: #0F4A3D; --ink: #F2FBF4; --soft: #B5D5C7; --line: #2A6555; --tone: #9BE3B6; --gold: #E0C074; --on: #FFFFFF; --veil: rgb(255 255 255 / .13); --veil2: rgb(255 255 255 / .24); --btn: #9BE3B6; --onbtn: #0B2A23; color: var(--ink); background: var(--deep); }
 
@@ -44,7 +44,7 @@ button, select { min-height: 44px; cursor: pointer; }
 .top nav a:hover::after, .top nav a:focus-visible::after { transform: none; }
 /* The offers page has a select up here as well */
 .top select, .top button { background: var(--veil); border: 0; border-radius: 12px; padding: 0 12px; }
-.top select:hover, .top button:hover { background: var(--veil2); }
+.top select:hover, .top button:hover { background: color-mix(in oklab, var(--veil) 70%, var(--veil2)); }
 .top option { color: #0B2A23; background: #fff; }
 .top button { font-weight: 600; }
 #mode { width: 44px; padding: 0; display: grid; place-items: center; }
@@ -54,11 +54,10 @@ button, select { min-height: 44px; cursor: pointer; }
 .btn.ghost { background: var(--veil); color: var(--on); box-shadow: inset 0 0 0 2px var(--tone); }
 .btn.small { min-height: 44px; padding: 0 16px; }
 
-/* Hero: a food and its last days in front of a lit window (glass.js). The sun in the window goes down with the days. */
+/* Hero: a food and its days, in front of a plain arch of light and dark stone. */
 .hero { position: relative; isolation: isolate; color: var(--on); background: var(--wall); display: grid; margin-top: -60px; grid-template: "words tray" auto "deal tray" 1fr "clock clock" auto / minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 32px; padding: calc(60px + clamp(20px, 4vh, 48px)) max(20px, 50vw - 590px) 46px; min-height: min(100svh, 920px); }
 .hero::after, footer::before { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, transparent, #C9A24B 20% 80%, transparent); opacity: .6; }
-.motif { position: absolute; inset: 0; z-index: -2; background: var(--gold); opacity: .07; -webkit-mask: var(--orn) top/236px; mask: var(--orn) top/236px; }
-.glass { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; pointer-events: none; } .glass.on { opacity: 1; }
+.motif { position: absolute; inset: 0; z-index: -2; background: var(--gold); opacity: .045; -webkit-mask: var(--orn) top/236px; mask: var(--orn) top/236px; }
 .hero .words { grid-area: words; }
 .lead { font-size: 1.2rem; max-width: 36ch; margin-top: 14px; color: var(--onsoft); }
 .view { position: relative; min-width: 0; }
@@ -70,6 +69,8 @@ button, select { min-height: 44px; cursor: pointer; }
 .view .note { display: none; }
 .view.still .note { display: block; position: absolute; bottom: 0; inset-inline: 0; text-align: center; font-size: .9rem; }
 .tray { grid-area: tray; min-height: 340px; margin: -10px -20px; }
+.niche { position: absolute; bottom: 5%; left: 50%; translate: -50% 0; height: 95%; aspect-ratio: 1; max-width: 84%; } .niche .arch { width: 100%; height: 100%; aspect-ratio: auto; }
+.niche::after { content: ""; position: absolute; inset: 100% -4% auto; height: 16px; border-radius: 3px; background: linear-gradient(var(--stone2) 60%, var(--stone1) 60%); }
 .deal { grid-area: deal; align-self: end; padding-block: 20px 14px; }
 .deal .what { font-weight: 600; color: var(--onsoft); }
 .deal .cost { display: flex; align-items: baseline; gap: 18px; min-height: 1.15em; font-size: clamp(3rem, 6.6vw, 5.4rem); line-height: 1.15; }
@@ -99,14 +100,14 @@ button, select { min-height: 44px; cursor: pointer; }
 
 #foods { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 #foods button { padding: 0 18px; border: 0; border-radius: 12px; background: var(--veil2); color: var(--on); }
-#foods button:hover { box-shadow: inset 0 0 0 2px var(--tone); }
+#foods button:hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 35%, transparent); }
 #foods button[aria-pressed=true] { background: var(--btn); color: var(--onbtn); font-weight: 600; }
 
 section.paper, section.second, section.deep, section.field { padding: clamp(56px, 9vw, 110px) 0; }
 #products { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 30px 0 22px; }
 #products button { display: grid; justify-items: center; gap: 2px; padding: 4px 6px 12px; border: 2px solid transparent; border-radius: 18px; background: transparent; line-height: 1.35; font-size: .95rem; }
 #products img { width: min(100%, 130px); height: auto; aspect-ratio: 1; }
-#products button:hover { background: var(--card); }
+#products button:hover { background: color-mix(in oklab, var(--card) 45%, transparent); }
 #products button[aria-pressed=true] { border-color: var(--tone); background: var(--card); font-weight: 600; }
 .split { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 40px; align-items: start; }
 figure { text-align: center; }
@@ -139,7 +140,7 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 #tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #tiles button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px; min-height: 60px; border: 0; border-radius: 14px; background: #fff; color: #0B2A23; font-weight: 600; font-size: 1.12rem; }
 #tiles img { width: 38px; height: 38px; }
-#tiles button:hover { box-shadow: 0 0 0 4px var(--b); }
+#tiles button:hover { box-shadow: 0 0 0 2px color-mix(in oklab, var(--b) 45%, transparent); }
 #tiles .no { animation: no .35s; }
 @keyframes no { 25% { transform: translateX(-6px); } 60% { transform: translateX(5px); } }
 #record { background: #fff; color: #0B2A23; border-radius: 18px; padding: 18px 20px; }
@@ -155,7 +156,7 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 .fac { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; }
 #cases { display: grid; gap: 8px; margin-top: 24px; }
 #cases button { text-align: start; border: 0; border-radius: 14px; padding: 12px 20px; background: var(--card); font-size: 1.1rem; min-height: 54px; }
-#cases button:hover { box-shadow: inset 0 0 0 2px var(--tone); }
+#cases button:hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 35%, transparent); }
 #cases button[aria-pressed=true] { background: var(--a); color: #fff; font-weight: 600; }
 .goods { height: 340px; }
 #route { border-radius: 18px; padding: 20px 24px; background: var(--card); min-height: 138px; }
@@ -170,7 +171,7 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 .pics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .pics button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px 10px; border: 2px solid transparent; border-radius: 16px; background: transparent; font-size: .9rem; line-height: 1.3; }
 .pics img { width: min(100%, 88px); height: auto; aspect-ratio: 1; }
-.pics button:hover { background: var(--card); }
+.pics button:hover { background: color-mix(in oklab, var(--card) 45%, transparent); }
 .pics button[aria-pressed=true] { border-color: var(--tone); background: var(--card); font-weight: 600; }
 #days { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
 #days button { min-height: 58px; padding: 0 2px; border: 1.5px solid var(--line); border-inline-start-width: 0; background: var(--card); font-size: .95rem; }
@@ -215,14 +216,14 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 .trip .btn:disabled { opacity: .6; }
 
 /* the idea: four arches side by side, a dish in each */
-#sides { --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 112' preserveAspectRatio='none'%3E%3Cpath d='M0 112V64C0 36 22 14 50 0c28 14 50 36 50 64v48z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); margin-top: 44px; }
+#sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); margin-top: 44px; }
 #sides li { position: relative; }
-.arch { aspect-ratio: 100 / 112; padding: 9% 9% 0; background: repeating-linear-gradient(var(--stone1) 0 9%, var(--stone2) 9% 18%); -webkit-mask: var(--cut); mask: var(--cut); }
-.arch i { display: block; height: 100%; background: radial-gradient(circle at 50% 78%, var(--glow), transparent 68%), var(--pane); -webkit-mask: var(--cut); mask: var(--cut); position: relative; }
+.arch { --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 112' preserveAspectRatio='none'%3E%3Cpath d='M0 112V64C0 36 22 14 50 0c28 14 50 36 50 64v48z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; aspect-ratio: 100 / 112; padding: 9% 9% 0; background: repeating-linear-gradient(var(--stone1) 0 9%, var(--stone2) 9% 18%); -webkit-mask: var(--cut); mask: var(--cut); }
+.arch i { display: block; height: 100%; background: var(--pane); -webkit-mask: var(--cut); mask: var(--cut); position: relative; }
 .arch i::before { content: ''; position: absolute; inset: 0; background: var(--orn) center top / 118px; opacity: .07; transition: opacity .5s; }
-#sides li:hover .arch i::before { opacity: .24; }
+#sides li:hover .arch i::before { opacity: .11; }
 #sides img { position: absolute; inset-inline: 9%; top: 0; width: 82%; height: auto; aspect-ratio: 82 / 98; object-fit: contain; object-position: 50% 78%; transition: transform .5s cubic-bezier(.2, .8, .3, 1); }
-#sides li:hover img { transform: translateY(-6px) scale(1.04); }
+#sides li:hover img { transform: translateY(-3px) scale(1.012); }
 #sides h3 { margin-top: 18px; font-size: 1.35rem; }
 #sides p { margin-top: 6px; color: var(--soft); }
 #shoplist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; margin-top: 34px; }
@@ -236,19 +237,14 @@ figcaption small { display: block; font-weight: 400; color: var(--soft); }
 #govs a:nth-child(odd) { background: #0A4437; color: #fff; --m: var(--gl); box-shadow: none; }
 :root[data-theme=dark] #govs a { --m: var(--gl); } @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) #govs a { --m: var(--gl); } }
 #govs a::before { content: ""; position: absolute; inset: 0 0 58px; z-index: -1; -webkit-mask: var(--motif) center/88px; mask: var(--motif) center/88px;
-  background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / .95) 49%, var(--b) 53%, transparent 62%) var(--gleam, 130%) 0/260% 100% no-repeat, radial-gradient(150px circle at var(--mx, 50%) var(--my, 50%), var(--shine, transparent), transparent 75%), var(--m); opacity: .85; }
+  background: var(--m); opacity: .85; transition: opacity .3s; }
 #govs b { font-weight: 600; font-size: 1.08rem; }
 #govs span { font-size: .85rem; }
-#govs a:hover { --shine: #6FE39C; } #govs a:nth-child(odd):hover { --shine: #D8FFE5; }
-@property --gleam { syntax: "<percentage>"; inherits: false; initial-value: 130%; }
-#govs.seen button::before { animation: gleam 9s calc(var(--i) * 140ms) ease-in-out infinite; }
-@keyframes gleam { 0%, 62% { --gleam: 130%; } 92%, 100% { --gleam: -30%; } }
+#govs a:hover::before { opacity: 1; }
 footer { position: relative; isolation: isolate; overflow: hidden; padding: 64px max(20px, 50vw - 590px); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; }
 footer .brand { font-size: 3.6rem; line-height: 1; color: var(--ink); --star: var(--gold); } footer::before { inset: 0 0 auto; }
 
 /* Answers to the mouse and to a press (react.js). */
-.lit::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgb(134 221 166 / .34), transparent 70%); }
-.lit:hover::after { opacity: 1; }
 .pull { transform: translate(var(--px, 0), var(--py, 0)); transition: transform .2s ease-out, background .2s; }
 /* A press spreads the craft pattern of the governorate from the spot that was pressed. */
 .wave { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: currentColor; -webkit-mask: var(--orn) center/64px; mask: var(--orn) center/64px; animation: wave .75s ease-out both; }
@@ -261,7 +257,7 @@ footer .brand { font-size: 3.6rem; line-height: 1; color: var(--ink); --star: va
   .hero { grid-template: "words" auto "tray" minmax(230px, 1fr) "deal" auto "clock" auto / minmax(0, 1fr); padding-top: 70px; min-height: 100svh; }
   h1 { font-size: clamp(2.1rem, 9.4vw, 3.4rem); }
   .lead { font-size: 1.02rem; margin-top: 6px; max-width: none; }
-  .tray { min-height: 230px; margin: -6px -20px; }
+  .tray { min-height: 230px; margin: -6px -20px; } .niche { height: 80%; bottom: 12%; } .niche::after { height: 12px; }
   .deal { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: end; padding-block: 0 4px; }
   .deal .what { grid-column: 1 / -1; line-height: 1.4; }
   .deal .cost { font-size: 2.7rem; gap: 12px; }

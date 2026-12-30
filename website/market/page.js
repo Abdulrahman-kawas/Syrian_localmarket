@@ -70,7 +70,7 @@ async function load(more = false) {
 }
 function card(o, i) {
   const at = CODES.indexOf(o.governorate), u = user(), away = u && far(o.distance_m), giver = o.provider && (o.provider.name ?? t('house'));
-  const e = h(`a.card.lit.lean${o.offer_type === 'free' ? '.gift' : ''}`, { href: `#offer=${o.id}`, 'data-id': o.id }, h('span.pic', null, h('img', { src: face(o), alt: '', width: 320, height: 320, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async', className: drawn(o) ? 'drawn' : 'photo' }), o.offer_type === 'free' ? h('b.tag.free', null, t('free')) : o.discount_percent ? h('b.tag', { dir: 'ltr' }, `-${o.discount_percent}%`) : null),
+  const e = h(`a.card.lean${o.offer_type === 'free' ? '.gift' : ''}`, { href: `#offer=${o.id}`, 'data-id': o.id }, h('span.pic', null, h('img', { src: face(o), alt: '', width: 320, height: 320, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async', className: drawn(o) ? 'drawn' : 'photo' }), o.offer_type === 'free' ? h('b.tag.free', null, t('free')) : o.discount_percent ? h('b.tag', { dir: 'ltr' }, `-${o.discount_percent}%`) : null),
     h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [area(o.area), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join('، '))),
       u ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.original_price && o.price ? h('s', null, money(o.original_price)) : null) : h('span.ask', null, t('see')), h('span.till', null, t('till', { t: when(o.pickup_end) }))));
   return h('li', { style: `--i:${i % 20}` }, at < 0 ? e : coloured(e, at));
@@ -252,7 +252,7 @@ $('#filters').addEventListener('submit', (e) => { e.preventDefault(); S.q = $('#
 $('#cat').addEventListener('change', (e) => { S.cat = e.target.value; again(); }); $('#sort').addEventListener('change', (e) => { S.sort = e.target.value; load(); });
 let typed = 0; $('#q').addEventListener('input', (e) => { clearTimeout(typed); typed = setTimeout(() => { S.q = e.target.value.trim(); load(); refresh(); }, 350); });
 $('#everywhere').addEventListener('click', () => { S.type = S.cat = S.q = ''; $('#q').value = ''; S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(null); }); $('#more').addEventListener('click', () => load(true));
-addEventListener('theme', () => S.street?.look(sight())); Glass($('#wall')); onSession(() => frame());
+addEventListener('theme', () => S.street?.look(sight())); onSession(() => frame());
 // The picture of the pressed card grows into the offer.
 document.addEventListener('click', (e) => { const c = e.target.closest('a.card'); if (!c || e.metaKey || e.ctrlKey || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return; e.preventDefault(); const img = $('img', c); img.style.viewTransitionName = 'food'; const t0 = document.startViewTransition(async () => { img.style.viewTransitionName = ''; history.pushState(null, '', c.getAttribute('href')); await offer(c.dataset.id); }); t0.finished.catch(() => {}); });
 

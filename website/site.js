@@ -14,7 +14,7 @@ const clock = (h) => { const m = Math.round(h * 60 / 15) * 15, H = Math.floor(m 
 const files = {}, need = (src) => files[src] ??= load(src).then(() => { files[src].ok = true; });
 const load = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 const linear = (hex) => [1, 3, 5].map((i) => .25 + .7 * (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
-const ground = () => linear(isNight() ? '#1E6B56' : '#CFEBD8');  // the wall throws its colour back on the food
+const ground = () => linear(isNight() ? '#1E6B56' : '#CFEBD8');  // the ground throws its colour back on the food
 function stage(canvas, file, view) {
   let scene, yaw = 0, want = 0, asked = false, seen = false, spin = 0;
   const box = canvas.parentElement;
@@ -60,26 +60,24 @@ const SIDES = ['mujaddara', 'sweets', 'bread', 'tomatoes']; // the picture in ea
 const say = (group, how, n) => TEXT[lang][group][how].replace('{n}', n);
 const cut = (now, old) => Math.round((1 - now / old) * 100);
 let hops = 0;
-const wall = Glass($('#wall'), { arch: () => $('.tray'), quiet: () => [$('.hero .words'), $('.deal'), $('.clock')] }), sunTo = slide(1100, (x) => wall?.evening(x));
-Glass($('#wall2'), { always: 'deep', quiet: () => [$('#hand .words'), $('.desk')] }); Glass($('#wall3'), { always: 'deep' });
-function evening() {
+function showDay() {
   const f = FOODS[food], [, , how, price] = at(), n = f.stops.length;
   $('#fname').textContent = f[lang]; $('#now').textContent = at()[lang === 'ar' ? 0 : 1];
   $('#price').textContent = how === 'animals' ? say('how', 'animals') : priceOf(at()); $('#price').classList.toggle('word', how === 'animals');
   $('#old').textContent = price < f.old ? money(f.old) : ''; $('#old').hidden = price >= f.old || how === 'animals';
   $('#stage').textContent = how === 'animals' || how === 'free' ? '' : say('how', how, cut(price, f.old)); $('#then').textContent = say('then', how);
   range.max = n - 1; range.value = day; range.setAttribute('aria-valuetext', `${$('#now').textContent}: ${$('#price').textContent}`);
-  range.style.setProperty('--k', day / (n - 1)); sunTo(how === 'animals' ? 0 : how === 'free' ? 1 : day / (n - 1));
+  range.style.setProperty('--k', day / (n - 1));
   $('#marks').replaceChildren(...f.stops.map((x, i) => { const li = el('li', i === day ? 'on' : ''); li.dataset.i = i; li.style.setProperty('--at', i / (n - 1)); li.append(el('b', '', x[lang === 'ar' ? 0 : 1]), el('span', '', x[2] === 'animals' ? say('how', 'animals') : priceOf(x))); return li; }));
   $$('#foods button').forEach((b, i) => b.setAttribute('aria-pressed', i === food)); $('#still').src = `img/food_${last() ? 'sheep' : f.img}.webp`;
 }
 const range = $('#hour');
 async function goTo(i) {
-  day = clamp(i, 0, FOODS[food].stops.length - 1); evening();
+  day = clamp(i, 0, FOODS[food].stops.length - 1); showDay();
   if (last()) { await need(SHEEP).catch(() => {}); if (last()) { leave(1); graze(1); } } else { leave(0); graze(0); jump(++hops); }
 }
 async function serve(i) {
-  food = i; day = 0; evening(); const f = FOODS[i]; await need(`models/${f.model}.js`).catch(() => {}); if (food !== i) return;
+  food = i; day = 0; showDay(); const f = FOODS[i]; await need(`models/${f.model}.js`).catch(() => {}); if (food !== i) return;
   shown = f.img; leave(0); graze(0); jump(++hops);
 }
 const hands = () => { touched = true; clearTimeout(playing); };
@@ -183,12 +181,11 @@ function speak() {
   $('#sides').replaceChildren(...TEXT[lang].why.map((s, i) => { const li = el('li', 'lit'), arch = el('div', 'arch'), pic = el('img'); arch.append(el('i')); Object.assign(pic, { src: `img/food_${SIDES[i]}.webp`, alt: '', width: 480, height: 480, loading: 'lazy' }); li.append(arch, pic, el('h3', '', s.h), el('p', '', s.p)); return li; }));
   $('#shoplist').replaceChildren(...TEXT[lang].keep.map((s) => { const li = el('li'); li.append(el('h3', '', s.h), el('p', '', s.p)); return li; }));
   $('#trust').textContent = t('deals', { d: 48, p: 31 });
-  showMode(); evening(); maker(); drawMap(); offers(); hand(); factory();
+  showMode(); showDay(); maker(); drawMap(); offers(); hand(); factory();
 }
 $('#lang').onclick = () => { const y = scrollY, at = $$('main > section').find((s) => s.getBoundingClientRect().bottom > 80), top = at?.getBoundingClientRect().top; lang = lang === 'ar' ? 'en' : 'ar'; keep('lang', lang); speak(); if (y > 4 && at) scrollBy({ top: at.getBoundingClientRect().top - top, behavior: 'instant' }); };
 if (APP) { $('#open').href = APP; $('#open').hidden = false; }
 speak(); lidTo(1); play();
-new IntersectionObserver(([e]) => $('#govs').classList.toggle('seen', e.isIntersecting)).observe($('#govs'));
 addEventListener('theme', () => { for (const x of [tray, bread, goods, flock]) x.ask(); });
 addEventListener('load', () => setTimeout(() => need(SHEEP).catch(() => {}), 1500));
 }
