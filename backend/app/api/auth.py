@@ -1,4 +1,4 @@
-"""Section 5: getting in."""
+"""Sections 5 and 18.1: getting in."""
 
 from __future__ import annotations
 
@@ -7,12 +7,17 @@ from typing import Any
 from fastapi import APIRouter, Request, status
 
 from app.api.deps import Db
-from app.core.rate_limit import account_attempt
+from app.core.email import email_key
+from app.core.rate_limit import account_attempt, network
 from app.core.text import normalize_phone
 from app.schemas.accounts import (
     CodeSent,
+    EmailCodeSent,
+    EmailStartIn,
+    EmailVerifyIn,
     ForgotIn,
     ForgotOut,
+    GoogleIn,
     LoginIn,
     RefreshIn,
     ResendIn,
@@ -21,14 +26,39 @@ from app.schemas.accounts import (
     Tokens,
     VerifyIn,
 )
-from app.services import accounts
+from app.services import accounts, sign_in
 
 router = APIRouter(prefix="/auth", tags=["accounts"])
 
 
 def _same_account(identifier: str) -> str:
-    """One budget however the number is written."""
-    return normalize_phone(identifier) or identifier.strip().lower()
+    """One budget however the number or address is written."""
+    return email_key(identifier) if "@" in identifier else normalize_phone(identifier) or identifier
+
+
+def _email_attempt(request: Request, address: str) -> str:
+    """The budget is per network too, so that nobody can use up somebody else's."""
+    here = network(request)
+    account_attempt(request, f"{email_key(address)}|{here}")
+    return here
+
+
+@router.post("/google", response_model=Tokens)
+def google(data: GoogleIn, request: Request, db: Db) -> Any:
+    account_attempt(request)
+    return sign_in.with_google(db, data)
+
+
+@router.post("/email/start", status_code=status.HTTP_202_ACCEPTED, response_model=EmailCodeSent)
+def email_start(data: EmailStartIn, request: Request, db: Db) -> Any:
+    here = _email_attempt(request, data.email)
+    return sign_in.start(db, data.email, data.locale, here)
+
+
+@router.post("/email/verify", response_model=Tokens)
+def email_verify(data: EmailVerifyIn, request: Request, db: Db) -> Any:
+    here = _email_attempt(request, data.email)
+    return sign_in.with_code(db, data, here)
 
 
 @router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=CodeSent)

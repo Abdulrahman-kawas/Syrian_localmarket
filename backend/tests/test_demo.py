@@ -2,13 +2,33 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+from typing import Any
+
 import pytest
 from sqlalchemy import func, select
 
+from app.core import clock
 from app.core.config import settings
 from app.db import demo
 from app.db.demo_data import FACTORY
-from app.models import Claim, CustodyEvent, Listing, Provider, ProviderMember, User
+from app.models import (
+    Claim,
+    CustodyEvent,
+    Listing,
+    MarketFact,
+    MarketGroup,
+    MarketMonth,
+    Media,
+    Product,
+    ProductName,
+    Provider,
+    ProviderMember,
+    SearchFact,
+    User,
+    Verification,
+)
+from app.services import insights, trust, verification
 from tests.conftest import requires_db
 
 pytestmark = requires_db
@@ -37,7 +57,7 @@ def test_every_governorate_has_offers_and_the_stories_are_there(db, client, monk
     me = client.get(
         "/api/v1/users/me", headers={"Authorization": f"Bearer {tokens['access_token']}"}
     )
-    assert (me.json()["role"], me.json()["email"]) == ("admin", "admin@localmarket.dev")
+    assert (me.json()["role"], me.json()["email"]) == ("admin", "admin@example.com")
     for number in range(1, 6):
         assert _login(client, f"+96390000000{number}").status_code == 200
 
@@ -70,11 +90,55 @@ def test_every_governorate_has_offers_and_the_stories_are_there(db, client, monk
     assert (recorded["handed_over"], recorded["attested"], recorded["confirmed"]) == (4, 2, 1)
 
 
+def test_there_is_something_to_see_of_section_14(db):
+    demo.fill(db)
+    providers = {p.name: p for p in db.scalars(select(Provider).where(Provider.name.is_not(None)))}
+    owner = db.get_one(User, providers["فرن الشهباء"].owner_id)
+    assert trust.of_provider(providers["فرن الشهباء"], owner)["badge"] == "trusted"
+    marks = {name: p.checked_at is not None for name, p in providers.items()}
+    assert set(marks.values()) == {True, False}
+    late = [
+        p
+        for p in providers.values()
+        if (by := verification.verify_by(p)) and by < clock.utcnow() + timedelta(days=4)
+    ]
+    assert len(late) == 1
+    waiting = db.scalars(select(Verification).where(Verification.state == "pending")).all()
+    assert len(waiting) == 1 and waiting[0].media_ids
+    aliases = db.scalars(select(User.alias).where(User.alias.is_not(None))).all()
+    assert set(aliases) == {"جارة الياسمين", "أم الخير"}
+
+    assert _count(db, Product) == 15
+    raw = db.scalar(select(func.count()).where(ProductName.state == "new"))
+    assert raw is not None and raw > 10
+    linked = select(func.count()).where(Listing.product_id.is_not(None))
+    assert (db.scalar(linked) or 0) > 20
+
+    today = clock.today()
+    shown = insights.overview(db, today - timedelta(days=45), today, None, None)
+    assert shown["rows"] > 300
+    assert len(shown["unmet_searches"]) == 50 and len(shown["by_day"]) >= 45
+    last = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+    admin = db.scalars(select(User).where(User.role == "admin")).one()
+    lines = insights.export(db, admin, last, today, "category").splitlines()
+    assert len(lines) > 3
+
+
 def test_a_second_run_adds_nothing(db):
     demo.fill(db)
-    before = [_count(db, model) for model in (User, Provider, Listing, Claim, CustodyEvent)]
+    models: tuple[type[Any], ...] = (
+        User,
+        Provider,
+        Listing,
+        Claim,
+        CustodyEvent,
+        Verification,
+        Media,
+    )
+    models += (Product, ProductName, MarketFact, MarketGroup, MarketMonth, SearchFact)
+    before = [_count(db, model) for model in models]
     demo.fill(db)
-    assert [_count(db, m) for m in (User, Provider, Listing, Claim, CustodyEvent)] == before
+    assert [_count(db, model) for model in models] == before
 
 
 @pytest.mark.parametrize("days", [1, 9])

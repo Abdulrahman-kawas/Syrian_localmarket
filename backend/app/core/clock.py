@@ -30,7 +30,11 @@ def today() -> date:
     return local_date(utcnow())
 
 
+def start_of_day(day: date) -> datetime:
+    """Midnight in Syria, as an aware UTC datetime."""
+    return datetime.combine(day, time.min, tzinfo=LOCAL_TZ).astimezone(UTC)
+
+
 def end_of_day(day: date) -> datetime:
     """The last moment of a Syrian calendar day, as an aware UTC datetime."""
-    midnight_after = datetime.combine(day + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
-    return midnight_after.astimezone(UTC)
+    return start_of_day(day + timedelta(days=1))

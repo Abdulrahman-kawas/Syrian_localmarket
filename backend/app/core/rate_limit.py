@@ -235,10 +235,16 @@ def spend(scope: str, identity: object) -> None:
         _refuse(wait)
 
 
-def account_attempt(request: Request, identifier: object) -> None:
+def network(request: Request) -> str:
+    """Where a call comes from, as a keyed hash that may be stored."""
+    return hashed_key("network", limiter_identity(request))
+
+
+def account_attempt(request: Request, identifier: object = None) -> None:
     """Sign-up, login, codes: a budget per address and a tighter one per account."""
     spend("account_ip", limiter_identity(request))
-    spend("account", identifier)
+    if identifier is not None:
+        spend("account", identifier)
 
 
 async def flood_limit(request: Request) -> None:

@@ -205,9 +205,9 @@ def test_distance_to_a_home_is_measured_from_the_cell_and_coarse(world: World) -
     listing = world.person("ليلى").share()
     for offset in (0.0, 0.001, 0.004, 0.02):
         params = {"lat": 33.5138 + offset, "lng": 36.2765}
-        card = ok(world.client.get("/api/v1/listings", params=params))["items"][0]
+        card = ok(world.look("/listings", params=params))["items"][0]
         public = home_public_point(33.513807, 36.276528)
         metres = distance_km(params["lat"], params["lng"], *public) * 1000
         assert card["distance_m"] == max(500, round(metres / 500) * 500)
         assert card["location_exact"] is False and card["provider"]["name"] is None
-    assert ok(world.client.get(f"/api/v1/listings/{listing['id']}"))["distance_m"] is None
+    assert ok(world.look(f"/listings/{listing['id']}"))["distance_m"] is None

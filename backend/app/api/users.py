@@ -5,10 +5,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 
 from app.api.deps import Caller, Db
 from app.core.pages import Cursor, Limit, Page
+from app.core.rate_limit import account_attempt, network
 from app.schemas.accounts import (
     BlockIn,
     BlockOut,
@@ -20,7 +21,7 @@ from app.schemas.accounts import (
     NoticesReadIn,
 )
 from app.schemas.common import Created
-from app.services import accounts, blocks, notices
+from app.services import accounts, blocks, notices, sign_in
 
 router = APIRouter(tags=["accounts"])
 
@@ -36,8 +37,13 @@ def patch_me(patch: MePatch, user: Caller, db: Db) -> Any:
 
 
 @router.delete("/users/me", status_code=status.HTTP_204_NO_CONTENT)
-def delete_me(data: DeleteMeIn, user: Caller, db: Db) -> None:
-    accounts.delete_me(db, user, data.password)
+def delete_me(data: DeleteMeIn, user: Caller, request: Request, db: Db) -> None:
+    account_attempt(request, user.id)
+    if data.code is not None:
+        sign_in.confirm_it_is_me(db, user, data.code, network(request))
+    else:
+        accounts.confirm_password(user, data.password or "")
+    accounts.delete_me(db, user)
 
 
 @router.put("/users/me/device", status_code=status.HTTP_204_NO_CONTENT)

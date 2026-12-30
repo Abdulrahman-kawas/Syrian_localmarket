@@ -11,7 +11,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
-from sqlalchemy import select
+from sqlalchemy import bindparam, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -22,31 +22,26 @@ from app.models import AuthSession, User
 Db = Annotated[Session, Depends(get_db)]
 
 
-def optional_user(request: Request, db: Db) -> User | None:
-    """The signed-in person, or None for a visitor. A bad token is always an error."""
-    header = request.headers.get("authorization")
-    if not header:
-        return None
-    scheme, _, token = header.partition(" ")
+# Asked with every request, so it is put together only once.
+_WHO = (
+    select(User, AuthSession.revoked_at)
+    .join(AuthSession, AuthSession.user_id == User.id)
+    .where(User.id == bindparam("person"), AuthSession.id == bindparam("session"))
+)
+
+
+def current_user(request: Request, db: Db) -> User:
+    """The signed-in person. Without one, or with a bad token, UNAUTHORIZED."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
     claims = read_access_token(token.strip()) if scheme.lower() == "bearer" else None
     if claims is None:
         raise AppError("UNAUTHORIZED")
-    row = db.execute(
-        select(User, AuthSession.revoked_at)
-        .join(AuthSession, AuthSession.user_id == User.id)
-        .where(User.id == claims.user_id, AuthSession.id == claims.session_id)
-    ).first()
+    row = db.execute(_WHO, {"person": claims.user_id, "session": claims.session_id}).first()
     if row is None or row.revoked_at or row.User.deleted_at:
         raise AppError("UNAUTHORIZED")
     user: User = row.User
     if user.suspended_at:
         raise AppError("ACCOUNT_SUSPENDED")
-    return user
-
-
-async def current_user(user: Annotated[User | None, Depends(optional_user)]) -> User:
-    if user is None:
-        raise AppError("UNAUTHORIZED")
     return user
 
 
@@ -56,7 +51,6 @@ async def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
     return user
 
 
-Viewer = Annotated[User | None, Depends(optional_user)]
 Caller = Annotated[User, Depends(current_user)]
 Admin = Annotated[User, Depends(admin_user)]
 

@@ -64,7 +64,7 @@ def of_listing(db: Session, listing_id: uuid.UUID) -> dict[str, Any]:
 
 def _person_now(user: User) -> dict[str, Any]:
     name = f"{user.first_name} {user.last_name}".strip()
-    return {"user_id": user.id, "name": name, "phone": user.phone}
+    return {"user_id": user.id, "name": name, "alias": user.alias, "phone": user.phone}
 
 
 def of_claim(db: Session, claim_id: uuid.UUID) -> dict[str, Any]:
@@ -121,6 +121,7 @@ def describe(db: Session, rows: Iterable[CustodyEvent]) -> list[dict[str, Any]]:
         str(person.id): {
             "user_id": person.user_id,
             "name": f"{person.first_name} {person.last_name}".strip(),
+            "alias": person.alias,
             "phone": person.phone,
         }
         for person in db.scalars(select(PartySnapshot).where(PartySnapshot.id.in_(parties)))
@@ -129,7 +130,7 @@ def describe(db: Session, rows: Iterable[CustodyEvent]) -> list[dict[str, Any]]:
     def person(ref: dict[str, str] | None) -> dict[str, Any] | None:
         if ref is None:
             return None
-        gone = {"user_id": uuid.UUID(ref["user_id"]), "name": "", "phone": None}
+        gone = {"user_id": uuid.UUID(ref["user_id"]), "name": "", "alias": None, "phone": None}
         return people.get(ref["party_id"], gone)
 
     return [

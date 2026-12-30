@@ -20,7 +20,17 @@ from app.geo import home_public_point, search_point, tile_of
 from app.models import Claim, Listing, Provider, User
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.catalog import ListingFields, ListingInput
-from app.services import cards, claims, custody, lifecycle, media, providers
+from app.services import (
+    cards,
+    claims,
+    custody,
+    lifecycle,
+    media,
+    products,
+    providers,
+    trust,
+    verification,
+)
 
 MIN_DISCOUNT_PERCENT = 10
 MAX_IMAGES = 5
@@ -164,13 +174,15 @@ def create(db: Session, user: User, data: ListingInput, key: uuid.UUID) -> dict[
         )
     if provider.suspended_at:
         raise AppError("FORBIDDEN", "This business is suspended")
+    verification.require_time_left(db, provider)
     _check_room(db, provider, now)
     listing = Listing(
         provider_id=provider.id,
         created_by=user.id,
         idempotency_key=key,
-        provider_name=provider.name,
+        provider_name=user.alias if home else provider.name,
         provider_kind=provider.kind,
+        provider_checked=provider.checked_at is not None,
         offer_type=data.offer_type,
         status="active",
         qty_reserved=0,
@@ -183,6 +195,8 @@ def create(db: Session, user: User, data: ListingInput, key: uuid.UUID) -> dict[
     )
     listing.id = uuid7()
     media.check_usable(db, user, data.media_ids)
+    products.check_choice(db, data.product_id)
+    listing.product_chosen = data.product_id is not None
     _apply(listing, data, home=home)
     _place(listing, provider, home=home)
     if not home:
@@ -225,6 +239,7 @@ def _apply(listing: Listing, data: ListingFields, *, home: bool) -> None:
     for field in (
         "title",
         "category",
+        "product_id",
         "cooked_at",
         "price",
         "original_price",
@@ -268,14 +283,14 @@ def _place(listing: Listing, provider: Provider, *, home: bool) -> None:
 
 
 # --- Reading ------------------------------------------------------------------
-def visible(db: Session, listing_id: uuid.UUID, viewer: User | None) -> Listing:
+def visible(db: Session, listing_id: uuid.UUID, viewer: User) -> Listing:
     """The listing, or NOT_FOUND when it was taken away and is none of their business."""
     listing = db.get(Listing, listing_id)
     if listing is None:
         raise AppError("NOT_FOUND")
     if listing.status not in ("hidden", "withdrawn"):
         return listing
-    involved = viewer is not None and (
+    involved = (
         viewer.role == "admin"
         or providers.role_in(db, listing.provider_id, viewer) is not None
         or db.scalar(
@@ -293,25 +308,22 @@ def visible(db: Session, listing_id: uuid.UUID, viewer: User | None) -> Listing:
 def detail(
     db: Session,
     listing: Listing,
-    viewer: User | None,
+    viewer: User,
     viewpoint: cards.Viewpoint | None = None,
 ) -> dict[str, Any]:
     images = media.by_id(db, listing.media_ids)
     home = listing.provider_kind == INDIVIDUAL
     provider = db.get_one(Provider, listing.provider_id)
     mine = providers.role_in(db, listing.provider_id, viewer) is not None
-    newest = None
-    block = None
-    if viewer:
-        newest = db.execute(
-            select(Claim.id, Claim.state)
-            .where(Claim.listing_id == listing.id, Claim.claimant_id == viewer.id)
-            .order_by(Claim.id.desc())
-            .limit(1)
-        ).first()
-        block = claims.obstacle(db, viewer, listing, quantity=1)
+    newest = db.execute(
+        select(Claim.id, Claim.state)
+        .where(Claim.listing_id == listing.id, Claim.claimant_id == viewer.id)
+        .order_by(Claim.id.desc())
+        .limit(1)
+    ).first()
+    block = claims.obstacle(db, viewer, listing, quantity=1)
     return {
-        **cards.card(listing, images, viewpoint),
+        **cards.card(listing, images, provider, viewpoint),
         "description": listing.description,
         "storage_note": listing.storage_note,
         "contains": listing.contains,
@@ -324,6 +336,7 @@ def detail(
         "hold_minutes": listing.hold_minutes,
         "max_per_person": listing.max_per_person,
         "created_at": listing.created_at,
+        "trust": trust.of_provider(provider, db.get_one(User, provider.owner_id)),
         "is_mine": mine,
         "auto_accept": listing.auto_accept,
         "my_claim": {"id": newest.id, "state": newest.state} if newest else None,
@@ -389,6 +402,8 @@ def _editable(db: Session, listing_id: uuid.UUID, user: User) -> Listing:
     providers.require_member(db, listing.provider_id, user)
     if listing.status == "withdrawn":
         raise AppError("NOT_FOUND")
+    if listing.fact_written:  # it ended and is part of the market's figures
+        raise AppError("LISTING_CLOSED", status="expired")
     lifecycle.expire_overdue(db, listing)
     return listing
 
@@ -428,10 +443,21 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
     _check(data, listing.offer_type, home=home, changed=changed, now=clock.utcnow())
     if data.quantity < listing.qty_reserved + listing.qty_handed:
         raise invalid("quantity", "less than what is already promised or handed over")
+    if (
+        data.quantity > before["quantity"]
+        or data.pickup_end > before["pickup_end"]
+        or patch.status == "active"
+    ):
+        verification.require_time_left(db, db.get_one(Provider, listing.provider_id))
+    if "product_id" in changed:
+        products.check_choice(db, data.product_id)
+        listing.product_chosen = data.product_id is not None
     if "media_ids" in changed:
         media.check_usable(db, user, data.media_ids, already=listing.media_ids)
     if changed:
         _apply(listing, data, home=home)
+    if changed & {"title", "category"}:
+        products.renamed(db, listing)
     if changed & {"lat", "lng"}:
         assert data.lat is not None and data.lng is not None
         _place(listing, providers.household(db, user, data.lat, data.lng), home=True)
@@ -467,6 +493,8 @@ def _switch(listing: Listing, status: str | None) -> None:
 def set_stock(db: Session, listing_id: uuid.UUID, user: User, available: int) -> dict[str, Any]:
     listing = _editable(db, listing_id, user)
     total = available + listing.qty_reserved + listing.qty_handed
+    if total > listing.qty_total:
+        verification.require_time_left(db, db.get_one(Provider, listing.provider_id))
     home = listing.provider_kind == INDIVIDUAL
     limit = _MAX_QUANTITY[(listing.offer_type, home)]
     if total > max(limit, listing.qty_total):
@@ -489,6 +517,8 @@ def report(
 ) -> dict[str, Any]:
     visible(db, listing_id, user)
     listing = lifecycle.locked(db, listing_id)
+    if kind == "fake_business" and listing.provider_kind == INDIVIDUAL:
+        raise invalid("kind", "this is a home, not a business")
     owner_id = db.get_one(Provider, listing.provider_id).owner_id
     made = lifecycle.open_report(
         db, kind, listing=listing, reporter=user, against_id=owner_id, note=note

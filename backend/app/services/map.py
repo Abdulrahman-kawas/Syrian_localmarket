@@ -7,10 +7,7 @@ who opens the map of a city asks for the same few tiles.
 
 from __future__ import annotations
 
-import threading
-import time
 import uuid
-from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -19,6 +16,7 @@ from sqlalchemy import Double, case, func, literal_column, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
+from app.core.kept import Kept
 from app.geo import TILE_ZOOM, home_cell, tile_corner, tile_of
 from app.models import Listing, User
 from app.reference import INDIVIDUAL
@@ -56,7 +54,7 @@ class Tile:
 
 
 # --- Entry --------------------------------------------------------------------
-def view(db: Session, viewer: User | None, box: Box, zoom: int, filters: Filters) -> dict[str, Any]:
+def view(db: Session, viewer: User, box: Box, zoom: int, filters: Filters) -> dict[str, Any]:
     tiles = _tiles(box, zoom)
     clusters = _clusters(db, tiles, filters)
     if sum(cluster["count"] for cluster in clusters) <= _MAX_ROWS:
@@ -82,6 +80,7 @@ def _places(
             owner.label("owner"),
             func.min(Listing.provider_kind).label("kind"),
             func.min(Listing.provider_name).label("name"),
+            func.bool_and(Listing.provider_checked).label("verified"),
             Listing.public_lat,
             Listing.public_lng,
             func.count().label("listing_count"),
@@ -105,7 +104,9 @@ def _place(row: Any) -> dict[str, Any]:
         "lat": row.public_lat,
         "lng": row.public_lng,
         "exact": not home,
-        "name": row.name,
+        # Many homes share a cell, so it is nobody's name and nobody's mark.
+        "name": None if home else row.name,
+        "verified": not home and row.verified,
         "provider_kind": row.kind,
         "listing_count": row.listing_count,
         "free_count": row.free_count,
@@ -124,33 +125,8 @@ def _in_view(box: Box) -> list[Any]:
 
 
 # --- Clusters -----------------------------------------------------------------
-class _TileCache:
-    """Clusters per tile and filter, for half a minute, for a bounded number of tiles."""
-
-    def __init__(self) -> None:
-        self._kept: OrderedDict[Any, tuple[float, list[dict[str, Any]]]] = OrderedDict()
-        self._lock = threading.Lock()
-        # Many phones ask for an expired tile at once; one of them asks the database.
-        self.loading = [threading.Lock() for _ in range(32)]
-
-    def get(self, key: Any) -> list[dict[str, Any]] | None:
-        with self._lock:
-            kept = self._kept.get(key)
-            return kept[1] if kept and kept[0] > time.monotonic() else None
-
-    def put(self, key: Any, clusters: list[dict[str, Any]]) -> None:
-        with self._lock:
-            self._kept[key] = (time.monotonic() + _KEEP_SECONDS, clusters)
-            self._kept.move_to_end(key)
-            while len(self._kept) > _KEEP_TILES:
-                self._kept.popitem(last=False)
-
-    def clear(self) -> None:
-        with self._lock:
-            self._kept.clear()
-
-
-cache = _TileCache()
+# Clusters per tile and filter.
+cache: Kept[list[dict[str, Any]]] = Kept(_KEEP_SECONDS, _KEEP_TILES)
 
 
 def _tiles(box: Box, zoom: int) -> list[Tile]:
@@ -169,10 +145,10 @@ def _tiles(box: Box, zoom: int) -> list[Tile]:
 def _clusters(db: Session, tiles: list[Tile], filters: Filters) -> list[dict[str, Any]]:
     if filters.q is not None:  # rarely the same twice, and never many rows
         return [c for part in _count(db, tiles, filters).values() for c in part]
-    wanted = (filters.offer_type, filters.category)
+    wanted = (filters.offer_type, filters.category, filters.verified)
     found = {tile: cache.get((tile, wanted)) for tile in tiles}
     if any(part is None for part in found.values()):
-        with cache.loading[hash((tiles[0].zoom, wanted)) % len(cache.loading)]:
+        with cache.loading((tiles[0].zoom, wanted)):
             missing = []
             for tile in tiles:
                 found[tile] = cache.get((tile, wanted))

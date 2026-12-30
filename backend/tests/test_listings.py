@@ -303,8 +303,7 @@ def test_withdrawn_offers_are_gone_for_strangers_only(world: World, shop) -> Non
     claim = customer.claim(listing)
     ok(owner.request("DELETE", f"/listings/{listing['id']}?cancel_claims=true"), 204)
     path = f"/listings/{listing['id']}"
-    refused(world.client.get(f"/api/v1{path}"), "NOT_FOUND")
-    refused(world.person().request("GET", path), "NOT_FOUND")
+    refused(world.look(path), "NOT_FOUND")
     for person in (owner, customer, world.admin()):
         assert person.get(path)["status"] == "withdrawn"
     seen = customer.get(path)["my_claim"]

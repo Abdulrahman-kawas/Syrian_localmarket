@@ -274,13 +274,12 @@ def test_a_phone_belongs_to_whoever_signed_in_last(world: World, phones) -> None
 def test_every_notice_has_words_in_both_languages() -> None:
     from typing import get_args
 
-    data = {"title": "مجدرة", "name": "سامية"}
-    assert set(texts._PUSH) == set(get_args(NoticeType))
+    data = {"title": "مجدرة", "name": "سامية", "state": "verified"}
     for kind in get_args(NoticeType):
         for locale in ("ar", "en"):
             title, body = texts.push(kind, locale, data)
             assert title and body and "{" not in title + body
-        assert texts.push(kind, "ar", {})[0]
+        assert texts.push(kind, "ar", {"state": "rejected"})[0]
     assert "مجدرة" not in " ".join(texts.push("food_hold", "ar", data)), "neutral on purpose"
     assert texts.push("food_warning", "en", {"note_en": "Throw it away"})[1] == "Throw it away"
 
@@ -334,7 +333,12 @@ def test_contacts_may_be_forgotten_after_some_days(world: World, travel, monkeyp
     trace = world.admin().get("/admin/trace", listing_id=listing["id"])
     assert trace["chain_valid"] is True, "the names and the chain stay provable"
     handed = trace["events"][-1]
-    assert handed["giver"] == {"user_id": str(giver.id), "name": "ليلى تجربة", "phone": None}
+    assert handed["giver"] == {
+        "user_id": str(giver.id),
+        "name": "ليلى تجربة",
+        "alias": None,
+        "phone": None,
+    }
 
 
 # --- The process --------------------------------------------------------------

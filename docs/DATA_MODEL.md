@@ -31,9 +31,10 @@ Ids are UUIDv7, so they grow with time. All times are `timestamptz` in UTC. Pric
 
 | Table | Holds | Worth knowing |
 |---|---|---|
-| `users` | accounts | phone and e-mail are unique among **verified** accounts only, so an unfinished sign-up blocks nobody. Leaving the app erases name, phone, e-mail and password and keeps the row |
+| `users` | accounts | a phone number or address belongs to the one account that **proved** it; others may have typed the same, which blocks nobody. `email` is what was typed, `email_key` the form that is the same for every way to write one mailbox. Leaving the app erases name, alias, phone, e-mail, password and the link to Google and keeps the row |
 | `sessions` | one row per signed-in phone | stores the number of the valid refresh token, not the token |
-| `account_codes` | codes that were sent | the digits are derived from the id and a secret, never stored |
+| `sign_in_codes` | codes to get in with an address, whether or not an account has it | the digits are derived from the id and a secret, never stored. Wrong tries are counted per network, under a keyed hash; deleted after 8 days |
+| `account_codes` | codes of sign-ups with a password | the same |
 | `devices` | push tokens | |
 | `notices` | the inbox in the app | deleted after 90 days |
 | `blocks` | who does not want to deal with whom | works in both directions |
@@ -43,9 +44,12 @@ Ids are UUIDv7, so they grow with time. All times are `timestamptz` in UTC. Pric
 
 | Table | Holds | Worth knowing |
 |---|---|---|
-| `providers` | businesses, and one `individual` provider per person who gives from home | a home has no name (a check constraint) |
+| `providers` | businesses, and one `individual` provider per person who gives from home | a home has no name (a check constraint). Also the numbers of the badge: `deals_count`, `people_count`, `last_deal_at`, `last_upheld_at`; and since when the business has to be verified (`verify_from`) |
+| `verifications` | requests to be checked, about a person or a business | one open request each (a unique index) |
+| `deal_pairs` | how often a provider gave to a person | makes "how many different people" cheap; never shown |
 | `provider_members` | owner and staff of a business | |
 | `media` | pictures | three WebP sizes named after the id; no location data |
+| `media_files` | the pictures themselves, only with `STORAGE_PROVIDER=database` | for trials and very small installs |
 | `listings` | offers | also the batch that every portion is traced through |
 
 `listings` repeats name, kind, governorate and area of its provider, so the feed reads one
@@ -59,6 +63,10 @@ table. Positions exist three times, on purpose:
 
 `qty_total - qty_reserved - qty_handed` is what is left; a check constraint keeps the sum
 possible.
+
+`provider_checked` and the shown name are copied onto the offers as well, so that a card
+needs no join. A change of the mark or of an alias rewrites the live offers of that
+provider in the same transaction.
 
 ## Taking
 
@@ -100,6 +108,21 @@ show that; it is not built.
 `reports` holds complaints, including the ones the system opens itself (a disputed
 handover, a late proof in conflict, a giver who is absent again).
 
+## Products and the market
+
+| Table | Holds | Worth knowing |
+|---|---|---|
+| `products` | the fixed list to choose from | entries are stopped, not deleted |
+| `product_names` | what people type, once per spelling and category | an administrator links a name to a product; the offers follow |
+| `market_facts` | one row per offer that ended | **no id of a person, a business or an offer**: day, hour, governorate, area, kind of business, category, product, prices, quantities |
+| `search_facts` | how often a word was looked for, and found | per day and governorate, without who |
+| `market_groups` | the figures of a closed month, per group | written once; with the number of different givers and the largest share of one giver, which decide what may be exported |
+| `market_months` | months that are closed | |
+
+Administrators see `market_facts` added up. What leaves the house is
+`GET /admin/insights/export` alone: closed months, and only groups that nobody can be read
+out of (contract 14.5).
+
 ## Talking
 
 `conversations` (one per listing and receiver), `messages`, `conversation_reads` (each
@@ -124,5 +147,10 @@ member of a business has an own mark).
 | `0005_lookup_indexes` | nearest offers within a governorate, finding people and shops by name |
 | `0006_map_index` | counting offers per map tile from the index alone |
 | `0007_category_index` | nearest offers of one category, however rare |
+| `0008_trust` | badge, alias, verification; counts every handover that already happened |
+| `0009_products` | the list of products and the names people type |
+| `0010_market` | facts, searches, closed months |
+| `0011_sign_in` | codes and Google; one proven owner per mailbox: of two accounts that proved the same Gmail mailbox in two spellings, the older one keeps the address |
+| `0012_media_files` | a table for pictures, empty unless `STORAGE_PROVIDER=database` |
 
 `alembic upgrade head` takes a lock, so several containers can start at the same time.

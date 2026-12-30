@@ -107,6 +107,20 @@ def test_development_makes_its_own_secrets_once(tmp_path) -> None:
     assert "PROOF_PEPPER" in file.read_text()
 
 
+def test_given_secrets_need_no_file(tmp_path) -> None:
+    """A trial host wipes its disk at every restart, so nothing may live only there."""
+    file = tmp_path / "keys" / "local"
+    given = Settings(
+        app_env="development",
+        local_keys_file=str(file),
+        jwt_secret_key=FRESH["JWT_SECRET_KEY"],
+        proof_pepper=FRESH["PROOF_PEPPER"],
+        qr_signing_key=FRESH["QR_SIGNING_KEY"],
+    )
+    assert check_settings(given).proof_pepper == FRESH["PROOF_PEPPER"]
+    assert not file.parent.exists()
+
+
 # --- .env.example -------------------------------------------------------------
 def _example() -> tuple[dict[str, str], set[str]]:
     """The keys that work, and those with only a place (commented out)."""

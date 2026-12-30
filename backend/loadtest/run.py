@@ -4,8 +4,10 @@ clients stand for far more real people.
     python -m loadtest.run --url http://127.0.0.1:8000 --clients 32 --seconds 60
 
 Four of five requests ask for the list of offers, one of five for the map, from places
-all over Syria in proportion to the size of the towns. Start the server with
-RATE_LIMIT_ENABLED=false, because everything comes from one address.
+all over Syria in proportion to the size of the towns. Every client is signed in, with a
+code that only a development server without a mail service shows. Start the server with
+APP_ENV=development, EMAIL_PROVIDER=none and RATE_LIMIT_ENABLED=false, because everything
+comes from one address.
 """
 
 from __future__ import annotations
@@ -54,6 +56,25 @@ class _Person:
             address.hostname or "127.0.0.1", address.port, timeout=30
         )
         self._cursor: tuple[dict[str, Any], str] | None = None
+        self._headers = {"Accept-Encoding": "gzip"}
+        self._headers["Authorization"] = f"Bearer {self._sign_in(seed)}"
+        self._connection.close()  # the server would, while everybody waits for the start
+
+    def _sign_in(self, seed: int) -> str:
+        # Somebody new each time: an address gets five codes a day.
+        who = {"email": f"loadtest.{seed}.{time.time_ns()}@example.com", "locale": "ar"}
+        code = self._post("/auth/email/start", who)["dev_code"]
+        answer = {**who, "code": code, "first_name": "زائر", "last_name": "تجربة"}
+        return str(self._post("/auth/email/verify", answer)["access_token"])
+
+    def _post(self, path: str, body: dict[str, Any]) -> Any:
+        headers = {"Content-Type": "application/json"}
+        self._connection.request("POST", API + path, json.dumps(body), headers)
+        answer = self._connection.getresponse()
+        text = answer.read().decode()
+        if answer.status >= 300:
+            raise SystemExit(f"Cannot sign in: {answer.status} {text}")
+        return json.loads(text)
 
     def request(self) -> tuple[str, str]:
         lat, lng, _ = _near(self._rng, self._rng.choice(self._towns))
@@ -91,7 +112,7 @@ class _Person:
         kind, path = self.request()
         began = time.perf_counter()
         try:
-            self._connection.request("GET", path, headers={"Accept-Encoding": "gzip"})
+            self._connection.request("GET", path, headers=self._headers)
             answer = self._connection.getresponse()
             raw = answer.read()
             status = answer.status
@@ -145,7 +166,7 @@ def main() -> int:
     chosen = parser.parse_args()
 
     results: Any = multiprocessing.Queue()
-    begin = time.time() + 4  # everybody is ready by then
+    begin = time.time() + 6  # everybody is ready by then
     end = begin + chosen.seconds
     groups = [
         list(range(chosen.clients))[number :: chosen.processes]

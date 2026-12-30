@@ -1,7 +1,7 @@
 """The background process: ``python -m app.worker``.
 
-It ends claims and offers whose time is over, sends codes and push notifications, and
-sweeps away what nobody needs. The API checks every deadline itself, so a worker that is
+It ends claims and offers whose time is over, sends codes and push notifications, counts
+what the market shows, and sweeps away what nobody needs. The API checks every deadline itself, so a worker that is
 down delays messages but never lets a rule slip. Run as many as you like.
 """
 
@@ -34,11 +34,12 @@ from app.models import (
     Notice,
     PartySnapshot,
     RateHits,
+    SignInCode,
     User,
     WorkerBeat,
 )
 from app.reference import LIVE_STATES
-from app.services import jobs, lifecycle
+from app.services import jobs, lifecycle, market, products, verification
 
 logger = get_logger("app.worker")
 
@@ -134,6 +135,7 @@ def sweep(db: Session) -> dict[str, int]:
         "rate_hits": delete(RateHits).where(RateHits.expires_at < now),
         "notices": delete(Notice).where(Notice.created_at < now - KEEP_NOTICES),
         "codes": delete(AccountCode).where(AccountCode.created_at < now - KEEP_CODES),
+        "sign_in_codes": delete(SignInCode).where(SignInCode.created_at < now - KEEP_CODES),
         "sessions": delete(AuthSession).where(
             or_(
                 AuthSession.expires_at < now,
@@ -188,7 +190,12 @@ class Worker:
             (5, end_overdue_claims),
             (10, end_old_listings),
             (10, beat),
+            (5, products.count_titles),
+            (30, products.carry_over),
+            (60, market.write_facts),
+            (600, verification.remind),
             (600, sweep),
+            (3600, market.close_months),
         ]
         self._next = [0.0] * len(self._duties)
 

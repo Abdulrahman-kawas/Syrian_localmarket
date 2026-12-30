@@ -7,7 +7,7 @@ flowchart LR
     M["Mobile app<br/>Expo, Arabic and English"] --> API
     W["Admin web<br/>React"] --> API
     API["API<br/>FastAPI, any number of copies"] --> PG[("PostgreSQL 16 + PostGIS")]
-    API --> ST["Pictures<br/>disk, S3 or Azure Blob"]
+    API --> ST["Pictures<br/>disk, S3, Azure Blob or, for trials, the database"]
     WK["Worker<br/>python -m app.worker"] --> PG
     WK --> N["E-mail, WhatsApp, push"]
     M --> T["Map tiles<br/>OpenFreeMap"]
@@ -90,6 +90,25 @@ instead.
 the table, and keeps each tile's counts for 30 seconds in memory. Close up it returns
 places: a business is one place, and all homes of a 500 m cell are one place.
 
+### Before signing in
+
+`app/services/teasers.py` answers visitors. The answers are the same for everybody and may
+be kept by a CDN; the server keeps them for a minute as well (`app/core/kept.py`).
+
+### Trust and names
+
+A card shows the badge of its giver: one read of `providers` by primary key per page, never
+one per card. The numbers behind it change with every handover, under the lock of the
+provider (`app/services/trust.py`). An alias is the shown name everywhere, and the custody
+record keeps both (`app/services/alias.py`).
+
+### The market
+
+`app/services/market.py` turns every offer that has ended into one row without anybody's
+name, and closes months. `app/services/insights.py` decides what may leave the house: a row
+that stands for too few givers is added to "others", and so is a second one when the first
+could be found by subtraction.
+
 ### Search in Arabic
 
 Titles are indexed by an SQL function that removes vowel marks, unites spelling variants
@@ -115,7 +134,10 @@ it). They name areas; they are not addresses.
 ### Worker
 
 `app/worker.py` runs duties at their own pace: send due messages (1 s), end overdue claims
-(5 s), end old offers (10 s), sign of life (10 s), sweep (10 min). Work for the outside
+(5 s), give new titles their product name (5 s), end old offers (10 s), sign of life
+(10 s), carry a new link between a name and a product to the offers (30 s), write market
+facts (1 min), remind businesses of their verification (10 min), sweep (10 min), close
+months (1 h). Work for the outside
 world is a row in `jobs`, written in the same transaction as the event that caused it. A
 job is leased for 90 seconds and tried 8 times; then it is marked dead and shows up in the
 admin web. Several workers can run at the same time.

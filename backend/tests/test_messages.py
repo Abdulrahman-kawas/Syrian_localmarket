@@ -36,7 +36,7 @@ def shop_talk(world: World):
     """A customer asks a bakery with one employee."""
     owner, helper, customer = world.person("عبد الرحمن"), world.person("يوسف"), world.person()
     shop = owner.open_shop()
-    ok(owner.post(f"/providers/{shop['id']}/members", {"phone": helper.phone}), 201)
+    ok(owner.post(f"/providers/{shop['id']}/members", {"email": helper.email}), 201)
     listing = owner.sell(shop["id"])
     talk = ok(_open(customer, listing_id=listing["id"]), 201)
     return owner, helper, customer, listing, talk

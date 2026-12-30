@@ -5,13 +5,18 @@ from __future__ import annotations
 import io
 import struct
 import zlib
+from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.core.config import settings
+from app.main import create_app
+from app.providers.storage import IMMUTABLE, storage
 from tests.conftest import requires_db
 from tests.world import World, ok, refused
 
@@ -157,3 +162,48 @@ def test_only_my_own_pictures(world: World) -> None:
     assert refused(answer, "VALIDATION_ERROR")["field"] == "photo_media_id"
     shop = giver.open_shop(photo_media_id=first["id"])
     assert shop["photo"]["w240"].endswith("_240.webp")
+
+
+# --- STORAGE_PROVIDER=database ------------------------------------------------
+@pytest.fixture
+def in_database(world: World, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """The same app as it starts with this setting, without any folder to write to."""
+    monkeypatch.setattr(settings, "storage_provider", "database")
+    monkeypatch.setattr(settings, "local_media_root", "/proc/no/such/folder")
+    storage.cache_clear()
+    with TestClient(create_app()) as client:
+        yield client
+    storage.cache_clear()
+
+
+def test_pictures_can_live_in_the_database(world: World, in_database: TestClient) -> None:
+    image = ok(_upload(replace(world.person(), client=in_database), _photo()), 201)
+    for name, width in (("w1280", 1280), ("w640", 640), ("w240", 240)):
+        assert image[name].startswith("http://testserver/media/")
+        answer = in_database.get(image[name])
+        assert answer.status_code == 200 and answer.headers["content-type"] == "image/webp"
+        assert answer.headers["cache-control"] == IMMUTABLE
+        assert answer.headers["x-content-type-options"] == "nosniff"
+        assert Image.open(io.BytesIO(answer.content)).width == width
+
+    url = image["w240"]
+    again = in_database.get(url, headers={"If-None-Match": in_database.get(url).headers["etag"]})
+    assert again.status_code == 304 and not again.content
+    assert in_database.head(url).status_code == 200
+    refused(in_database.get("/media/" + "0" * 32 + "_240.webp"), "NOT_FOUND")
+
+
+def test_the_database_takes_no_larger_picture_than_the_disk(
+    world: World, in_database: TestClient
+) -> None:
+    raw = b"\xff" * (settings.max_upload_size_bytes + 1)
+    refused(_upload(replace(world.person(), client=in_database), raw), "FILE_TOO_LARGE")
+
+
+def test_a_database_that_fails_is_told_plainly(
+    world: World, in_database: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A name longer than the column: PostgreSQL itself refuses to store it.
+    monkeypatch.setattr("app.media.upload.file_name", lambda *_: "a" * 100)
+    sent = _upload(replace(world.person(), client=in_database), _photo((300, 300)))
+    refused(sent, "SERVICE_UNAVAILABLE")

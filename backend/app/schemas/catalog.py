@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, create_model
 
 from app.core.pages import Page
 from app.core.types import Money, MoneyIn, Ts, TsIn
@@ -15,6 +15,7 @@ from app.reference import (
     ClaimState,
     Contains,
     ExpiryClass,
+    GovernorateCode,
     ListingStatus,
     MemberRole,
     OfferType,
@@ -30,6 +31,7 @@ from app.schemas.common import (
     Point,
     ProviderRef,
     PublicPoint,
+    Trust,
     text,
 )
 
@@ -86,6 +88,10 @@ class ProviderOut(Out):
     member_since: Ts
     location: PublicPoint
     my_role: MemberRole | None
+    trust: Trust
+    # For its members and administrators; null for everybody else.
+    verify_by: Ts | None
+    verify_pending: bool | None
 
 
 BusinessKind = Literal[
@@ -132,7 +138,10 @@ class ProviderPatch(BaseModel):
 
 
 class MemberIn(BaseModel):
-    phone: PhoneText
+    """One of the two, proven by the person it belongs to."""
+
+    phone: PhoneText | None = None
+    email: EmailStr | None = None
 
 
 class MemberOut(Out):
@@ -144,14 +153,51 @@ class MemberOut(Out):
 
 
 # --- Listings -----------------------------------------------------------------
+class CardProvider(ProviderRef):
+    verified: bool
+    deals: int
+
+
+class Teaser(Out):
+    """What a visitor sees of an offer (contract 18.2). No price, no giver, no place."""
+
+    id: uuid.UUID
+    offer_type: OfferType
+    title: str
+    category: CategorySlug
+    image: Image | None
+    governorate: GovernorateCode
+    area: Area
+    discount_percent: int | None
+    pickup_end: Ts
+
+
+class Teasers(Out):
+    items: list[Teaser]
+    total: int
+    capped: bool
+
+
+class GovernorateTotals(Out):
+    governorate: GovernorateCode
+    offers: int
+    free: int
+
+
+class TeaserMap(Out):
+    items: list[GovernorateTotals]
+    total: int
+
+
 class Card(Out):
     id: uuid.UUID
     offer_type: OfferType
     status: ListingStatus
     title: str
     category: CategorySlug
+    product_id: uuid.UUID | None
     image: Image | None
-    provider: ProviderRef
+    provider: CardProvider
     area: Area
     governorate: str
     price: Money | None
@@ -200,6 +246,7 @@ class ListingOut(Card):
     hold_minutes: int | None
     max_per_person: int | None
     created_at: Ts
+    trust: Trust
     is_mine: bool
     auto_accept: bool
     my_claim: MyClaim | None
@@ -213,6 +260,7 @@ class ListingFields(BaseModel):
 
     title: Annotated[str, text(2, 80)]
     category: CategorySlug
+    product_id: uuid.UUID | None = None
     description: Annotated[str, text(0, 1000)] | None = None
     storage_note: Annotated[str, text(0, 300)] | None = None
     contains: list[Contains] = Field(default_factory=list, max_length=10)
@@ -259,7 +307,7 @@ class StockIn(BaseModel):
 
 
 class ListingReportIn(BaseModel):
-    kind: Literal["not_food", "not_as_described", "behaviour", "other"]
+    kind: Literal["not_food", "not_as_described", "behaviour", "fake_business", "other"]
     note: Annotated[str, text(0, 1000)] | None = None
 
 
@@ -281,6 +329,7 @@ class MapPlace(Out):
     lng: float
     exact: bool
     name: str | None
+    verified: bool
     provider_kind: ProviderKind
     listing_count: int
     free_count: int

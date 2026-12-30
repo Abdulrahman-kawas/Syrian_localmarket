@@ -17,13 +17,16 @@ from app.reference import (
     TilesState,
 )
 from app.schemas.catalog import Card
-from app.schemas.common import DeviceLocation, Out, ProviderRef, text
+from app.schemas.common import DeviceLocation, Out, ProviderRef, Trust, text
 
 
 class Counterparty(Out):
     first_name: str | None
     completed_count: int
     phone: str | None
+    trust: Trust
+    # For the giver, while they decide.
+    no_shows_90d: int | None
 
 
 class Pickup(Out):

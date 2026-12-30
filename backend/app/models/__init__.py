@@ -8,9 +8,19 @@ from app.models.accounts import (
     Block,
     Device,
     Notice,
+    SignInCode,
     User,
 )
-from app.models.catalog import LegacyRow, Listing, Media, Provider, ProviderMember
+from app.models.catalog import (
+    DealPair,
+    LegacyRow,
+    Listing,
+    Media,
+    MediaFile,
+    Provider,
+    ProviderMember,
+    Verification,
+)
 from app.models.claims import (
     Claim,
     CustodyEvent,
@@ -18,6 +28,14 @@ from app.models.claims import (
     HandoverPresence,
     PartySnapshot,
     Report,
+)
+from app.models.market import (
+    MarketFact,
+    MarketGroup,
+    MarketMonth,
+    Product,
+    ProductName,
+    SearchFact,
 )
 from app.models.messages import Conversation, ConversationRead, Message
 from app.models.platform import Job, RateHits, WorkerBeat
@@ -32,20 +50,30 @@ __all__ = [
     "Conversation",
     "ConversationRead",
     "CustodyEvent",
+    "DealPair",
     "Device",
     "HandoverEventRow",
     "HandoverPresence",
     "Job",
     "LegacyRow",
     "Listing",
+    "MarketFact",
+    "MarketGroup",
+    "MarketMonth",
     "Media",
+    "MediaFile",
     "Message",
     "Notice",
     "PartySnapshot",
+    "Product",
+    "ProductName",
     "Provider",
     "ProviderMember",
     "RateHits",
     "Report",
+    "SearchFact",
+    "SignInCode",
     "User",
+    "Verification",
     "WorkerBeat",
 ]

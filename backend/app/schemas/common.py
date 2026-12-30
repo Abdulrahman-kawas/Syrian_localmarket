@@ -4,12 +4,12 @@ that forgets one fails its tests instead of sending an incomplete answer."""
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.types import Ts
-from app.reference import ProviderKind
+from app.reference import Badge, ProviderKind
 
 Latitude = Annotated[float, Field(ge=-90, le=90)]
 Longitude = Annotated[float, Field(ge=-180, le=180)]
@@ -60,6 +60,19 @@ class ProviderRef(Out):
     kind: ProviderKind
 
 
+class Trust(Out):
+    """Section 14.1. Of a giver it says only what they gave."""
+
+    verified: bool
+    phone_confirmed: bool
+    alias: bool
+    deals: int
+    people: int
+    last_deal: Literal["week", "month", "older"] | None
+    since: Ts
+    badge: Badge
+
+
 class Created(Out):
     id: uuid.UUID
 
@@ -82,6 +95,7 @@ __all__ = [
     "Point",
     "ProviderRef",
     "PublicPoint",
+    "Trust",
     "Ts",
     "text",
 ]

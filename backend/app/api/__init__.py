@@ -4,13 +4,28 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from app.api import admin, auth, claims, listings, media, messages, providers, reference, users
+from app.api import (
+    admin,
+    admin_market,
+    auth,
+    claims,
+    listings,
+    media,
+    messages,
+    products,
+    providers,
+    public,
+    reference,
+    users,
+    verifications,
+)
 from app.api import map as map_api
 from app.core.rate_limit import flood_limit
 
 api_router = APIRouter(dependencies=[Depends(flood_limit)])
 for module in (
     reference,
+    public,
     auth,
     users,
     providers,
@@ -19,6 +34,9 @@ for module in (
     map_api,
     claims,
     messages,
+    products,
+    verifications,
     admin,
+    admin_market,
 ):
     api_router.include_router(module.router)

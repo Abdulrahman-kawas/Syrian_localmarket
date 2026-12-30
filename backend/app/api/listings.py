@@ -8,11 +8,12 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, Query, status
 
-from app.api.deps import Caller, Db, IdempotencyKey, Viewer
+from app.api.deps import Caller, Db, IdempotencyKey
 from app.core.errors import invalid
 from app.core.pages import Cursor, Limit, Page
 from app.core.rate_limit import spend
 from app.core.types import MoneyIn
+from app.geo import governorate_at
 from app.reference import CategorySlug, GovernorateCode, OfferType, ProviderKind
 from app.schemas.catalog import (
     Feed,
@@ -24,7 +25,7 @@ from app.schemas.catalog import (
     StockIn,
 )
 from app.schemas.common import Created, Latitude, Longitude
-from app.services import feed, listings
+from app.services import feed, listings, searches
 from app.services.blocks import hidden_from
 from app.services.cards import Viewpoint
 
@@ -60,7 +61,7 @@ async def _ids(ids: Annotated[str | None, Query(max_length=2000)] = None) -> lis
 
 @router.get("", response_model=Feed)
 def get_listings(
-    viewer: Viewer,
+    viewer: Caller,
     db: Db,
     here: Annotated[Viewpoint | None, Depends(viewpoint)],
     ids: Annotated[list[uuid.UUID] | None, Depends(_ids)],
@@ -72,6 +73,7 @@ def get_listings(
     provider_kind: ProviderKind | None = None,
     provider_id: uuid.UUID | None = None,
     max_price: Annotated[MoneyIn | None, Query()] = None,
+    verified: bool = False,
     sort: Literal["nearest", "ending_soon", "newest", "discount"] | None = None,
     limit: Limit = 20,
     cursor: Cursor = None,
@@ -88,9 +90,15 @@ def get_listings(
         provider_id=provider_id,
         governorate=governorate,
         max_price=max_price,
+        verified=verified,
         hidden=hidden_from(db, viewer),
     )
-    return feed.search(db, filters, sort, here, limit, cursor)
+    result = feed.search(db, filters, sort, here, limit, cursor)
+    if q and not cursor:
+        near = result["summary"]
+        place = governorate or (governorate_at(here.lat, here.lng) if here else None)
+        searches.note(q, place, found=bool(near["count"] if near else result["items"]))
+    return result
 
 
 @router.get("/mine", response_model=Page[OwnerCard])
@@ -108,7 +116,7 @@ def get_mine(
 @router.get("/{listing_id}", response_model=ListingOut)
 def get_listing(
     listing_id: uuid.UUID,
-    viewer: Viewer,
+    viewer: Caller,
     db: Db,
     here: Annotated[Viewpoint | None, Depends(viewpoint)],
 ) -> Any:

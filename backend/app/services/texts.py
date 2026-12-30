@@ -63,6 +63,21 @@ _PUSH: dict[str, dict[str, tuple[str, str]]] = {
         "ar": ("تجمّد عرضك", "{title}: في بلاغ عم نتأكد منه."),
         "en": ("Your offer is frozen", "{title}: we are checking a report."),
     },
+    "verification_verified": {
+        "ar": ("صار عندك علامة موثّق", "تأكدنا وصارت العلامة ظاهرة للكل."),
+        "en": ("You are verified", "We checked, and everybody can see the mark now."),
+    },
+    "verification_rejected": {
+        "ar": ("بخصوص التوثيق", "{reason}"),
+        "en": ("About your verification", "{reason}"),
+    },
+    "verify_reminder": {
+        "ar": ("وثّق محلك", "{name}: لتضل تنشر عروض. الأيام الباقية: {days_left}."),
+        "en": (
+            "Get your business verified",
+            "{name}: to go on posting offers. Days left: {days_left}.",
+        ),
+    },
     # Neutral on purpose: no name of a business and no cause (contract section 7).
     "food_hold": {
         "ar": ("استنى شوي", "في بلاغ عم نتأكد منه على غرض أخدته. لا تاكل منه لحد ما نخبرك."),
@@ -97,23 +112,33 @@ class _Blank(dict[str, Any]):
 
 
 def push(kind: str, locale: str, data: dict[str, Any]) -> tuple[str, str]:
+    if kind == "verification_result":
+        kind = f"verification_{data['state']}"
     title, body = _PUSH[kind]["en" if locale == "en" else "ar"]
     if note := data.get(f"note_{locale}"):
         body = str(note)
     return title, body.format_map(_Blank(data))
 
 
+_WHY_EN = {
+    "sign_in": "Your code to sign in",
+    "verify": "Your sign-up code",
+    "reset": "Your code for a new password",
+}
+_WHY_AR = {"sign_in": "رمز الدخول", "verify": "رمز التسجيل", "reset": "رمز كلمة السر الجديدة"}
+
+
 def code_email(locale: str, purpose: str, code: str) -> tuple[str, str]:
     """Subject and text. The code is on a line of its own, easy to copy in both scripts."""
     if locale == "en":
-        why = "Your sign-up code" if purpose == "verify" else "Your code for a new password"
+        why = _WHY_EN[purpose]
         return (
             f"{why}: {code}",
             f"{why} for {settings.app_name_en}:\n\n{code}\n\n"
             "It works for 10 minutes. We never ask for it by phone or message.\n"
             "If this was not you, ignore this e-mail.\n",
         )
-    why = "رمز التسجيل" if purpose == "verify" else "رمز كلمة السر الجديدة"
+    why = _WHY_AR[purpose]
     return (
         f"{why}: {code}",
         f"{why} بتطبيق {settings.app_name_ar}:\n\n{code}\n\n"

@@ -129,6 +129,8 @@ class Claim(Base):
     confirm_by: Mapped[At | None]
     confirmed_at: Mapped[At | None]
     disputed_at: Mapped[At | None]
+    # Part of the giver's and the receiver's trust numbers (contract 14.1).
+    counted: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class HandoverPresence(Base):
@@ -175,6 +177,7 @@ class PartySnapshot(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     first_name: Mapped[str] = mapped_column(String(50))
     last_name: Mapped[str] = mapped_column(String(50))
+    alias: Mapped[str | None] = mapped_column(String(30))
     phone: Mapped[str | None] = mapped_column(String(16))
     email: Mapped[str | None] = mapped_column(String(254))
     salt: Mapped[bytes | None] = mapped_column(LargeBinary)

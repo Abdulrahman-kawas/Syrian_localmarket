@@ -131,6 +131,8 @@ def rows(count: int, now: datetime, seed: int = 1) -> Iterator[tuple[str, dict[s
                 "created_at": now,
             }
         provider = uuid7()
+        trust = _trust(rng, now, home)
+        checked = trust["checked_at"] is not None
         common = {
             "governorate": governorate,
             "area_ar": area.name_ar,
@@ -144,15 +146,30 @@ def rows(count: int, now: datetime, seed: int = 1) -> Iterator[tuple[str, dict[s
             "kind": kind,
             "name": name,
             "phone_public": not home,
-            "handovers_count": 0,
             "created_at": now,
+            **trust,
             **common,
         }
         for _ in range(rng.randint(1, 2) if home else rng.randint(1, 40 if big else 12)):
             if made >= count:
                 return
             made += 1
-            yield "listings", _listing(rng, now, person, provider, kind, name, seen, common)
+            listing = _listing(rng, now, person, provider, kind, name, seen, common)
+            yield "listings", listing | {"provider_checked": checked, "title_counted": True}
+
+
+def _trust(rng: random.Random, now: datetime, home: bool) -> dict[str, Any]:
+    """Half of the shops are checked; most givers have handed something over before."""
+    checked = not home and rng.random() < 0.5
+    deals = int(rng.expovariate(1 / (4 if home else 60)))
+    return {
+        "handovers_count": deals,
+        "deals_count": deals,
+        "people_count": min(deals, int(deals * rng.uniform(0.4, 1)) + 1),
+        "last_deal_at": now - timedelta(hours=rng.randrange(1, 2000)) if deals else None,
+        "checked_at": now - timedelta(days=rng.randrange(1, 60)) if checked else None,
+        "verify_from": None if home else now,
+    }
 
 
 def _listing(

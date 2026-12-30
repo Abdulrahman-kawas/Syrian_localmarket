@@ -13,7 +13,7 @@ from app.core import clock
 from app.core.errors import AppError
 from app.core.pages import decode_cursor, encode_cursor, page
 from app.models import Claim, Listing, Report, User
-from app.services import media
+from app.services import lifecycle, media, trust
 
 
 def admin_user(user: User) -> dict[str, Any]:
@@ -21,6 +21,8 @@ def admin_user(user: User) -> dict[str, Any]:
         "id": user.id,
         "first_name": user.first_name,
         "last_name": user.last_name,
+        "alias": user.alias,
+        "verified": user.checked_at is not None,
         "phone": user.phone,
         "phone_verified": user.phone_verified_at is not None,
         "email": user.email,
@@ -95,8 +97,17 @@ def settle(db: Session, report_id: uuid.UUID, status: str, admin_note: str | Non
     report = db.get(Report, report_id)
     if report is None:
         raise AppError("NOT_FOUND")
+    claim = None
+    if report.kind == "disputed_handover" and report.claim_id:
+        _, claim = lifecycle.locked_claim(db, report.claim_id)
+    db.refresh(report, with_for_update=True)
     report.status = status
     if admin_note is not None:
         report.admin_note = admin_note or None
     report.updated_at = clock.utcnow()
+    if claim and status == "dismissed":  # the handover did happen
+        trust.count(db, claim)
+    elif claim:
+        trust.discount(db, claim)
+    trust.review(db, report)
     return report

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import AsyncGenerator
 from typing import Any
 
+from anyio import CancelScope, CapacityLimiter, to_thread
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -42,10 +43,19 @@ engine = _build_engine()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
-def get_db() -> Generator[Session, None, None]:
-    """FastAPI dependency that yields a scoped session and always closes it."""
+async def get_db() -> AsyncGenerator[Session]:
+    """FastAPI dependency that yields a scoped session and always closes it.
+
+    Making a session asks nobody anything, so that needs no thread. Closing one that is
+    still in use does: a thread beside the usual ones, because those may all be waiting for
+    the connection that is given back here, and also when the caller has gone away.
+    """
     db = SessionLocal()
     try:
         yield db
     finally:
-        db.close()
+        if db.in_transaction():
+            with CancelScope(shield=True):
+                await to_thread.run_sync(db.close, limiter=CapacityLimiter(1))
+        else:
+            db.close()

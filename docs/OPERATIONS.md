@@ -7,7 +7,7 @@ Running the system for real people. For trying it on one computer, the
 
 | Part | Command | How many |
 |---|---|---|
-| Database | PostgreSQL 16 with `postgis` and `btree_gist` | 1, with backups |
+| Database | PostgreSQL 16 with `postgis`, `btree_gist` and `pg_trgm` | 1, with backups |
 | API | image `backend/`, command `api` | 1 or more |
 | Worker | the same image, command `worker` | 1 is enough, more do no harm |
 | Admin web | image `admin-web/`, static files on port 80 | 1 |
@@ -16,6 +16,11 @@ Running the system for real people. For trying it on one computer, the
 `api` first brings the database to the newest version and then serves on port 8000. Copies
 that start together wait for each other. To run migrations as their own step, use the
 command `migrate`.
+
+The database role needs to own its database and nothing more. As its owner it may create
+`btree_gist` and `pg_trgm` itself. `postgis` is different: on a server of your own a
+superuser runs `CREATE EXTENSION postgis` in the empty database once; rented databases
+usually let their customer do it, sometimes only after it was allowed in their settings.
 
 ```bash
 docker build -t forsa-backend backend
@@ -44,30 +49,51 @@ does not start until these are right, and says which one is not:
 | `JWT_SECRET_KEY`, `PROOF_PEPPER`, `QR_SIGNING_KEY` | from `python -m app.keys` |
 | `ALLOWED_HOSTS` | the host names of the API |
 | `CORS_ORIGINS` | the address of the admin web |
-| `EMAIL_PROVIDER` or `WHATSAPP_PROVIDER` | with its keys; without it nobody could sign up |
+| `EMAIL_PROVIDER` or `GOOGLE_CLIENT_IDS` | the first with its keys; without either nobody gets in |
 
 Also look at:
 
 - `TRUSTED_PROXY_HOPS`: how many of your proxies stand before the API (1 in production).
   Too high lets strangers invent addresses, too low counts everybody as one.
 - `STORAGE_PROVIDER`: `local` needs a volume at `/data` that all copies of the API share.
-  With more than one server use `s3` or `azure`.
+  With more than one server use `s3` or `azure`. `database` keeps pictures in PostgreSQL
+  and needs neither disk nor account; it is for trials and very small installs.
 - `WEB_CONCURRENCY`: processes per container, one per processor. Each process may open
   `DB_POOL_SIZE + DB_MAX_OVERFLOW + 8` connections (28 by default); PostgreSQL allows 100
   unless told otherwise.
+- `GOOGLE_CLIENT_IDS`: from Google's console, with the address of the website as an allowed
+  origin. The website's id comes first; `/config` hands it to the clients.
+- `PASSWORD_SIGN_IN`: with `admins`, accounts that have only a phone number cannot get in.
+- `BUSINESS_VERIFY_GRACE_DAYS`: see "Every day" below.
 - `CUSTODY_CONTACT_DAYS`: after how many days phone and e-mail disappear from finished
   records. Empty keeps them. Names, times and proofs stay.
 
 ## The first administrator
 
-Sign up in the app like everybody else, then once in the database:
+On a machine that reaches the database, once:
 
-```sql
-UPDATE users SET role = 'admin' WHERE phone = '+963...' AND verified_at IS NOT NULL;
 ```
+python -m app.make_admin someone@example.com
+```
+
+It gives the account with this address the administrator's role, or makes one, and prints a
+new password for the admin web. Run it again when the password is lost. The e-mail account
+behind the address opens the same account, so protect it as well.
 
 `python -m app.db.demo` makes an administrator with a public password and refuses to run in
 production.
+
+## Every day
+
+- **Businesses wait for verification.** `/admin/overview` counts the open requests. A
+  business may publish for `BUSINESS_VERIFY_GRACE_DAYS` days without being checked; after
+  that its running offers go on and new ones are refused, until somebody has decided. A
+  request that waits stops this clock, so a slow answer closes nobody.
+- **New names of products** wait in the admin web. Linking a name to a product brings the
+  offers with that name along.
+- **A month is closed** by the worker, a day after it is over at the earliest and not before
+  every offer posted in it has ended. Its figures do not change any more, and only closed
+  months can be exported.
 
 ## Watching
 
@@ -128,7 +154,8 @@ first day and then every few months.
 
 1. Back up.
 2. Read what is new in `backend/alembic/versions`. An index is built while people wait to
-   post or claim: 300,000 offers took 6 seconds. Anything that changes columns wants the
+   post or claim: 300,000 offers took 6 seconds. `0008_trust` counts all past handovers
+   once. `0011_sign_in` changes who owns an address; people stay signed in. Anything that changes columns wants the
    old copies stopped first.
 3. Start the new `api`, which runs the migrations, watch `/health/ready`, then replace the
    worker.
@@ -142,13 +169,14 @@ can only be undone with a backup.
 - Autovacuum must stay on. The counts on the map read an index only, which works well as
   long as vacuum keeps up.
 - Nothing is removed automatically from `listings`, `claims`, `messages`,
-  `custody_events` and `audit`. Pictures that were uploaded and never used stay as well.
+  `custody_events`, `audit` and the market tables. Pictures that were uploaded and never used stay as well.
 - Limits and signs for the next step are in [ARCHITECTURE.md](ARCHITECTURE.md), "Growing".
 
 ## When something is wrong
 
 | What people see | Look at |
 |---|---|
+| "Google does not work" | `google_keys_unavailable` in the logs: the server cannot reach Google. People can use the code by e-mail |
 | "The code does not arrive" | `jobs_dead`, "Stuck jobs" in the admin web, the mail service |
 | Somebody fell ill | nothing to switch: the offer is frozen already. In the admin web open the trace, then warn the others or give the all-clear |
 | An offer must disappear now | admin web, `hide` or `freeze` |
@@ -166,6 +194,8 @@ Open points that nobody could check from here:
       limits are 60 account requests in 10 minutes and 300 anonymous requests a minute per
       address. If people complain, raise `account_ip` and `_ANONYMOUS_PER_MINUTE` in
       `backend/app/core/rate_limit.py`.
+- [ ] "Sign in with Google" with a real client id, from the website and from the app. So far
+      it was only tested against keys of our own.
 - [ ] Every outside service once with real keys. So far SMTP, Azure Communication Services,
       Notification Hubs, Expo push, S3 and Azure Blob were only tested against stand-ins.
 - [ ] The names of towns and countries, read by somebody from there.

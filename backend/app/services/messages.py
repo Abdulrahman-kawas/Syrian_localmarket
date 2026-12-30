@@ -33,6 +33,7 @@ from app.services.notices import member_ids, notify
 
 STAYS_OPEN = timedelta(hours=48)
 _Owner = aliased(User)
+_SHOWN_NAME = func.coalesce(User.alias, User.first_name)
 
 
 # --- May they talk? -----------------------------------------------------------
@@ -159,8 +160,8 @@ def _describe(db: Session, rows: Sequence[Conversation], user: User) -> list[dic
                 Claim,
                 Provider.kind,
                 Provider.name,
-                User.first_name,
-                _Owner.first_name.label("owner_name"),
+                _SHOWN_NAME.label("receiver_name"),
+                func.coalesce(_Owner.alias, _Owner.first_name).label("owner_name"),
                 blocks.between(
                     Conversation.receiver_id, Provider.id, Provider.owner_id, Provider.kind
                 ).label("blocked"),
@@ -189,7 +190,7 @@ def _describe(db: Session, rows: Sequence[Conversation], user: User) -> list[dic
                 "with": (
                     {"name": fact.name or fact.owner_name, "kind": fact.kind}
                     if receiving
-                    else {"name": fact.first_name, "kind": None}
+                    else {"name": fact.receiver_name, "kind": None}
                 ),
                 "last_message": row.last_message,
                 "last_message_at": row.last_message_at,
@@ -247,7 +248,7 @@ def read(
     """Newest first. ``cursor`` goes back in time, ``after`` asks for what is new."""
     conversation = _mine(db, conversation_id, user)
     query = (
-        select(Message, User.first_name)
+        select(Message, _SHOWN_NAME.label("sender_name"))
         .join(User, User.id == Message.sender_id)
         .where(Message.conversation_id == conversation_id)
         .order_by(Message.id.desc())
@@ -262,7 +263,7 @@ def read(
     result: dict[str, Any] = page(rows, limit, lambda row: encode_cursor(row.Message.id))
     shop = _shop_name(db, conversation) if conversation.receiver_id == user.id else None
     result["items"] = [
-        _message(row.Message, user, shop if shop and row.Message.from_giver else row.first_name)
+        _message(row.Message, user, shop if shop and row.Message.from_giver else row.sender_name)
         for row in result["items"]
     ]
     return result
@@ -321,7 +322,7 @@ def send(db: Session, conversation_id: uuid.UUID, user: User, data: MessageIn) -
     if sent:
         if sent.conversation_id != conversation_id:
             raise invalid("client_id", "already used in another conversation")
-        return _message(sent, user, user.first_name)
+        return _message(sent, user, user.shown_name)
     if _blocked(db, conversation.receiver_id, provider):
         raise AppError("BLOCKED")
     listing = db.get_one(Listing, conversation.listing_id)
@@ -352,10 +353,10 @@ def send(db: Session, conversation_id: uuid.UUID, user: User, data: MessageIn) -
     db.add(message)
     conversation.last_message = data.content
     conversation.last_message_at = moment
-    name = (provider.name or user.first_name) if from_giver else user.first_name
+    name = (provider.name or user.shown_name) if from_giver else user.shown_name
     _tell(db, conversation, listing, from_giver=from_giver, name=name)
     db.commit()
-    return _message(message, user, user.first_name)
+    return _message(message, user, user.shown_name)
 
 
 def _tell(

@@ -33,6 +33,8 @@ TEST_DATABASE_URL = _test_database_url()
 os.environ["APP_ENV"] = "test"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+os.environ["PASSWORD_SIGN_IN"] = "all"
+os.environ["GOOGLE_CLIENT_IDS"] = "website.example,android.example"
 # Test-only secrets, the public ones of docs/contract/vectors.json.
 os.environ["JWT_SECRET_KEY"] = "only-for-tests-only-for-tests-only-for-tests"
 os.environ["PROOF_PEPPER"] = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
@@ -76,6 +78,16 @@ def db(clean_tables):
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def nothing_kept():
+    """Answers that the server keeps for a minute must not reach the next test."""
+    from app.services import map as offers_map
+    from app.services import teasers
+
+    offers_map.cache.clear()
+    teasers.forget()
 
 
 @pytest.fixture

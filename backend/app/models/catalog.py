@@ -16,6 +16,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    LargeBinary,
     Numeric,
     SmallInteger,
     String,
@@ -36,6 +37,7 @@ from app.reference import (
     OfferType,
     PickupPlace,
     ProviderKind,
+    VerificationState,
 )
 
 
@@ -71,8 +73,71 @@ class Provider(Base):
     phone_public: Mapped[bool] = mapped_column(default=False)
     photo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("media.id"))
     handovers_count: Mapped[int] = mapped_column(default=0)
+    # What was given, to how many people, and when last: only handovers that count (contract
+    # 14.1), written with ``deal_pairs`` in the transaction that completes a claim.
+    deals_count: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    people_count: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    last_deal_at: Mapped[At | None]
+    last_upheld_at: Mapped[At | None]
+    # When an administrator checked this business, or the person whose home it is.
+    checked_at: Mapped[At | None]
+    # A business: since when, and for how many days, it may wait for that check. No days
+    # means the operator's setting. ``verify_told`` is the last reminder that was sent.
+    verify_from: Mapped[At | None]
+    verify_days: Mapped[int | None] = mapped_column(SmallInteger)
+    verify_told: Mapped[int | None] = mapped_column(SmallInteger)
     suspended_at: Mapped[At | None]
     created_at: Mapped[CreatedAt]
+
+
+class DealPair(Base):
+    """How often a provider gave to a person, so that friends count as one person."""
+
+    __tablename__ = "deal_pairs"
+
+    provider_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("providers.id"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    deals: Mapped[int]
+    last_at: Mapped[At]
+
+
+class Verification(Base):
+    """A request to be checked. ``provider_id`` is null when it is about the person."""
+
+    __tablename__ = "verifications"
+    __table_args__ = (
+        Index(
+            "uq_verifications_provider",
+            "provider_id",
+            unique=True,
+            postgresql_where=text("state = 'pending' AND provider_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_verifications_person",
+            "user_id",
+            unique=True,
+            postgresql_where=text("state = 'pending' AND provider_id IS NULL"),
+        ),
+        Index("ix_verifications_user", "user_id", text("id DESC")),
+        Index("ix_verifications_provider", "provider_id", text("id DESC")),
+        Index("ix_verifications_state", "state", text("id DESC")),
+        one_of("state", VerificationState),
+    )
+
+    id: Mapped[Id]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("providers.id"))
+    register_no: Mapped[str | None] = mapped_column(String(40))
+    note: Mapped[str | None] = mapped_column(String(500))
+    media_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid), default=list)
+    state: Mapped[str] = mapped_column(String(10), default="pending")
+    reason: Mapped[str | None] = mapped_column(String(500))
+    # Where the business stood when it was approved; moving away ends the mark.
+    lat: Mapped[float | None] = mapped_column(Double)
+    lng: Mapped[float | None] = mapped_column(Double)
+    submitted_at: Mapped[CreatedAt]
+    decided_at: Mapped[At | None]
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
 class ProviderMember(Base):
@@ -96,6 +161,16 @@ class Media(Base):
     height: Mapped[int] = mapped_column(SmallInteger)
     color: Mapped[str] = mapped_column(String(7))
     created_at: Mapped[CreatedAt]
+
+
+class MediaFile(Base):
+    """The files themselves, only with STORAGE_PROVIDER=database."""
+
+    __tablename__ = "media_files"
+
+    name: Mapped[str] = mapped_column(String(80), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(40))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 _ACTIVE = text("status = 'active'")
@@ -149,7 +224,7 @@ class Listing(Base):
             "ix_listings_tiles",
             "tile_x",
             "tile_y",
-            postgresql_include=["pickup_end", "offer_type", "category"],
+            postgresql_include=["pickup_end", "offer_type", "category", "provider_checked"],
             postgresql_where=_ACTIVE,
         ),
         Index("ix_listings_search", "search", postgresql_using="gin", postgresql_where=_ACTIVE),
@@ -159,6 +234,10 @@ class Listing(Base):
             "pickup_end",
             postgresql_where=text("status IN ('active', 'reserved', 'sold_out')"),
         ),
+        Index("ix_listings_name", "name_id", postgresql_where=text("name_id IS NOT NULL")),
+        # Work that app.worker still has to do; both are nearly empty.
+        Index("ix_listings_uncounted", "id", postgresql_where=text("NOT title_counted")),
+        Index("ix_listings_no_fact", "pickup_end", postgresql_where=text("NOT fact_written")),
         UniqueConstraint("created_by", "idempotency_key"),
         one_of("offer_type", OfferType),
         one_of("status", ListingStatus),
@@ -186,10 +265,17 @@ class Listing(Base):
     # Copies of the provider's columns, so the feed reads one table.
     provider_name: Mapped[str | None] = mapped_column(String(80))
     provider_kind: Mapped[str] = mapped_column(String(20))
+    provider_checked: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     offer_type: Mapped[str] = mapped_column(String(4))
     status: Mapped[str] = mapped_column(String(10))
     title: Mapped[str] = mapped_column(String(80))
     category: Mapped[str] = mapped_column(String(20))
+    # From the fixed list: chosen by the giver, or by an administrator through the title.
+    product_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("products.id"))
+    product_chosen: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    name_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("product_names.id"))
+    title_counted: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    fact_written: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     description: Mapped[str | None] = mapped_column(String(1000))
     storage_note: Mapped[str | None] = mapped_column(String(300))
     contains: Mapped[list[str]] = mapped_column(ARRAY(String(10)), default=list)

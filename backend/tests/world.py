@@ -3,6 +3,7 @@ would hash a password for each of hundreds of people."""
 
 from __future__ import annotations
 
+import io
 import itertools
 import uuid
 from dataclasses import dataclass, field
@@ -10,6 +11,7 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.core import clock, proof, security
 from app.core.types import ts
@@ -32,6 +34,7 @@ class Person:
     id: uuid.UUID
     session_id: uuid.UUID
     phone: str
+    email: str
     first_name: str
     extra: dict[str, str] = field(default_factory=dict)
 
@@ -155,6 +158,12 @@ def other_number(right: str) -> str:
 class World:
     def __init__(self, client: TestClient) -> None:
         self.client = client
+        self._onlooker: Person | None = None
+
+    def look(self, path: str, params: Any = None) -> Any:
+        """The answer to somebody who signed in and has nothing to do with anybody."""
+        self._onlooker = self._onlooker or self.person("زائر")
+        return self._onlooker.request("GET", path, params=params)
 
     def person(self, name: str = "سامية", *, role: str = "user", proven: str = "email") -> Person:
         number = next(_numbers)
@@ -181,10 +190,39 @@ class World:
             )
             db.add(session)
             db.commit()
-            return Person(self.client, user.id, session.id, phone, name)
+            return Person(self.client, user.id, session.id, phone, user.email or "", name)
 
     def admin(self) -> Person:
         return self.person("مدير", role="admin")
+
+    def deal(
+        self, giver: Person, listing: dict[str, Any], taker: Person, quantity: int = 1
+    ) -> dict[str, Any]:
+        """The whole way from the claim to the handover, proven by the live number."""
+        claim: dict[str, Any] = taker.claim(listing, quantity)
+        if claim["state"] == "awaiting_giver":
+            ok(giver.act(claim, "accept"))
+        ok(giver.finish(claim, "live_type", number=number_now(claim)))
+        return claim
+
+    def picture(self, person: Person) -> str:
+        """The id of an uploaded picture."""
+        out = io.BytesIO()
+        Image.new("RGB", (320, 240), "#8a5").save(out, "JPEG")
+        file = {"file": ("sign.jpg", out.getvalue(), "image/jpeg")}
+        made: str = ok(person.request("POST", "/media", files=file), 201)["id"]
+        return made
+
+    def approve(self, person: Person, provider_id: str | None = None) -> dict[str, Any]:
+        """An administrator checked this person, or their business."""
+        body: dict[str, Any] = {}
+        if provider_id:
+            ok(person.request("PATCH", f"/providers/{provider_id}", json={"phone": person.phone}))
+            body = {"provider_id": provider_id, "media_ids": [self.picture(person)]}
+        asked = ok(person.post("/verifications", body), 201)
+        path = f"/admin/verifications/{asked['id']}/decide"
+        row: dict[str, Any] = ok(self.admin().post(path, {"approve": True}))
+        return row
 
     def agreed(self) -> tuple[Person, Person, dict[str, Any], dict[str, Any]]:
         """Layla shares a meal, Samia asks, Layla accepts."""

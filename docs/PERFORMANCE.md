@@ -11,19 +11,35 @@ offers no larger than 15 KB compressed.
 
 ## The result
 
-| Run, each 60 s | Code | Requests | Per second | Median | p95 | p99 | Errors |
+| Run | Code | Requests | Per second | Median | p95 | p99 | Errors |
 |---|---|---|---|---|---|---|---|
-| 30 Dec 2026, 07:41 | as it is now | 20,012 | 334 | 82 ms | 218 ms | 303 ms | 0 |
-| 30 Dec 2026, 07:42 | as it is now | 18,958 | 316 | 87 ms | 232 ms | 321 ms | 0 |
-| 28 Dec 2026, 08:31 | before migration 0007 | 25,318 | 422 | 62 ms | 194 ms | 298 ms | 0 |
-| 28 Dec 2026, 08:33 | before migration 0007 | 25,113 | 419 | 66 ms | 196 ms | 288 ms | 0 |
+| 30 Dec 2026, 13:13, 40 s | as it is now: signed in, with trust on every card | 11,297 | 282 | 103 ms | 212 ms | 310 ms | 0 |
+| 30 Dec 2026, 13:14, 40 s | migration 0007, everybody a visitor | 10,053 | 251 | 107 ms | 297 ms | 430 ms | 0 |
+| 30 Dec 2026, 07:41, 60 s | migration 0007 | 20,012 | 334 | 82 ms | 218 ms | 303 ms | 0 |
+| 30 Dec 2026, 07:42, 60 s | migration 0007 | 18,958 | 316 | 87 ms | 232 ms | 321 ms | 0 |
+| 28 Dec 2026, 08:31, 60 s | before migration 0007 | 25,318 | 422 | 62 ms | 194 ms | 298 ms | 0 |
+| 28 Dec 2026, 08:33, 60 s | before migration 0007 | 25,113 | 419 | 66 ms | 196 ms | 288 ms | 0 |
 
-The target is met in every run. The later runs are slower because the machine was,
-not because of the code: on 30 December the older code was measured again beside the new
-one, in turns of 18 seconds, and reached 307 and 246 requests a second where the new one
-reached 324 and 286. Numbers from different days cannot be compared with each other.
+The present code meets the target. **Numbers from different hours cannot be compared**: the
+machine is shared, and the same old code reached 334 requests a second in the morning of 30
+December and between 225 and 306 around noon, when other programs were busy on it. In the
+worst of these runs its p95 was 340 ms, above the target.
 
-By kind of request, run of 30 December, 07:41:
+What the lists cost now was therefore measured in another way: one client puts every
+question to both versions, one right after the other, 1,500 times.
+
+| Request | Median, migration 0007 | Median, now |
+|---|---|---|
+| everything | 11.4 ms | 12.2 ms |
+| nearest offers | 11.0 ms | 11.8 ms |
+| word search | 17.4 ms | 18.1 ms |
+| largest discount | 20.1 ms | 18.6 ms |
+| map | 13.7 ms | 15.5 ms |
+
+Looking up who is asking, whom they have blocked and the badges of 20 givers would have cost
+5 ms. Most of it was won back elsewhere, see "Where the time goes".
+
+By kind of request, run of 30 December, 07:41 (migration 0007):
 
 | Request | Count | Median | p95 | Average size | Largest |
 |---|---|---|---|---|---|
@@ -74,6 +90,9 @@ and in a second window
 python -m loadtest.run --url http://127.0.0.1:8941 --clients 32 --seconds 60
 ```
 
+Every client signs in first, with the code that only a development server without a mail
+service shows.
+
 The first offers end 30 minutes after filling, so run it at once or fill it again.
 
 ## Where the time goes
@@ -86,6 +105,7 @@ What made the difference:
 
 | Change | Before | After |
 |---|---|---|
+| long statements of the list put together once per shape of a question, not once per question; one client, signed in | 15.8 ms | 11.3 ms |
 | counting offers per map tile from an index alone, dense Damascus | 53 ms | 11 ms |
 | the same for the whole country | 93 ms | 31 ms |
 | tile counts kept 30 s in memory | every request counts | one request in 30 s per tile |

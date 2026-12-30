@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.core.email import email_key
 from app.core.errors import AppError
 from app.core.pages import decode_cursor, encode_cursor, page
 from app.core.text import ascii_digits, normalize_phone
@@ -25,11 +26,13 @@ from app.models import (
     ProviderMember,
     Report,
     User,
+    Verification,
     WorkerBeat,
 )
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.admin import NotifyTakersIn
 from app.services import accounts, custody, lifecycle, listings, providers, reports
+from app.services.audit import audit
 from app.services.feed import matches
 from app.services.notices import member_ids, notify
 
@@ -37,26 +40,6 @@ METHODS = ("qr", "live_tap", "live_type", "pickup_code", "attest")
 MAX_HITS = 30
 _OPEN_REPORTS = ("open", "reviewing")
 _FOOD_NOTICES = ("food_hold", "food_warning")
-
-
-def audit(
-    db: Session,
-    admin: User,
-    action: str,
-    target_type: str,
-    target_id: uuid.UUID | None = None,
-    note: str | None = None,
-) -> None:
-    db.add(
-        AuditRow(
-            admin_id=admin.id,
-            admin_name=f"{admin.first_name} {admin.last_name}".strip(),
-            action=action,
-            target_type=target_type,
-            target_id=target_id,
-            note=note,
-        )
-    )
 
 
 # --- Overview -----------------------------------------------------------------
@@ -86,6 +69,7 @@ def overview(db: Session) -> dict[str, Any]:
             ).label("disputes_open"),
             count(Report, Report.status == "open").label("reports_open"),
             count(Listing, Listing.status == "frozen").label("listings_frozen"),
+            count(Verification, Verification.state == "pending").label("verifications_pending"),
             count(Job, Job.dead_at.is_not(None)).label("jobs_dead"),
             select(func.max(WorkerBeat.seen_at)).scalar_subquery().label("worker_last_seen"),
         )
@@ -124,16 +108,17 @@ def _by(db: Session, query: Any) -> dict[str, int]:
 
 # --- Finding things -----------------------------------------------------------
 _FULL_NAME = func.ar_tokens(User.first_name + " " + User.last_name)
+_ALIAS = func.ar_tokens(User.alias)
 _SHOP_NAME = func.ar_tokens(Provider.name)
 
 
 def _user_is(q: str) -> ColumnElement[bool]:
-    """People by any part of their name, by phone or by e-mail."""
+    """People by any part of their name or alias, by phone or by e-mail."""
     if phone := normalize_phone(q):
         return User.phone == phone
     if "@" in q:
-        return User.email == q.strip().lower()
-    return matches(_FULL_NAME, q)
+        return User.email_key == email_key(q)
+    return or_(matches(_FULL_NAME, q), User.alias.is_not(None) & matches(_ALIAS, q))
 
 
 def _uuid(text: str) -> uuid.UUID | None:
@@ -190,7 +175,9 @@ def search(db: Session, admin: User, q: str) -> dict[str, Any]:
 
 
 def _name(person: User) -> str:
-    return f"{person.first_name} {person.last_name}".strip()
+    """The real name, and what everybody else sees instead of it."""
+    name = f"{person.first_name} {person.last_name}".strip()
+    return f"{name} ({person.alias})" if person.alias else name
 
 
 def _newest(
@@ -249,19 +236,19 @@ def find_providers(
             Provider.suspended_at.is_not(None) if suspended else Provider.suspended_at.is_(None)
         )
     result = _newest(db, Provider, conditions, limit, cursor)
-    result["items"] = [_provider(db, row, admin) for row in result["items"]]
+    result["items"] = [provider_row(db, row, admin) for row in result["items"]]
     return result
 
 
 def provider_detail(db: Session, admin: User, provider_id: uuid.UUID) -> dict[str, Any]:
     """The same row for one provider, households included: traces lead to them."""
-    result = _provider(db, providers.get(db, provider_id), admin)
+    result = provider_row(db, providers.get(db, provider_id), admin)
     audit(db, admin, "provider_read", "provider", provider_id)
     db.commit()
     return result
 
 
-def _provider(db: Session, provider: Provider, admin: User) -> dict[str, Any]:
+def provider_row(db: Session, provider: Provider, admin: User) -> dict[str, Any]:
     return {
         **providers.describe(db, provider, admin),
         "phone": provider.phone,
@@ -388,7 +375,7 @@ def suspend_provider(
     audit(db, admin, action, "provider", provider.id, reason)
     db.commit()
     _switch_offers(db, admin, provider, off=on)
-    return _provider(db, provider, admin)
+    return provider_row(db, provider, admin)
 
 
 def _switch_offers(db: Session, admin: User, provider: Provider, *, off: bool) -> None:

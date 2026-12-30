@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core import clock, proof, security
 from app.core.config import settings
 from app.core.errors import AppError
+from app.db import demo_market
 from app.db.demo_data import (
     ALEPPO_BAKERY,
     BAKERY,
@@ -37,13 +38,22 @@ from app.geo import governorate_at
 from app.geo.places import Place, places
 from app.models import Claim, Listing, Provider, Report, User
 from app.reference import INDIVIDUAL, LIVE_STATES
-from app.schemas.catalog import ListingInput, MemberIn, ProviderIn
+from app.schemas.catalog import ListingInput, ProviderIn
 from app.schemas.claims import ClaimIn, HandoverEvent, ReportIn
 from app.schemas.messages import ConversationIn, MessageIn
 from app.services import claims, handover, listings, messages, providers
 
+# The people of the stories. Everybody else is ``p<end of the number>@example.com``.
+_MAIL = {
+    "900000000": "admin@example.com",
+    "900000001": "layla@example.com",
+    "900000002": "samia@example.com",
+    "900000003": "abdulrahman@example.com",
+    "900000004": "yusuf@example.com",
+    "900000005": "samer@example.com",
+}
 PASSWORD = "demo12345"  # noqa: S105 - printed in the README, and refused in production
-ADMIN_EMAIL = "admin@localmarket.dev"
+ADMIN_EMAIL = _MAIL["900000000"]
 # An offer that ends sooner than this is posted again.
 STILL_GOOD = timedelta(hours=1)
 _NAMES = uuid.UUID("6f1f4a0e-1d1b-4d53-9a51-0d6c1f0a5e01")
@@ -81,6 +91,8 @@ class _People:
             self._db.add(user)
         elif user.role != "admin":
             user.password_hash = self._hash
+        user.email = _MAIL.get(number, f"p{number[-4:]}@example.com")
+        user.email_verified_at = user.email_verified_at or clock.utcnow()
         user.suspended_at = user.free_paused_until = user.home_claims_paused_until = None
         self._db.flush()
         self._db.execute(
@@ -99,7 +111,7 @@ class _People:
         if settings.seed_admin_password or not existed:
             made = settings.seed_admin_password or secrets.token_urlsafe(12)
             admin.password_hash = security.hash_password(made)
-        admin.role, admin.email, admin.email_verified_at = "admin", ADMIN_EMAIL, clock.utcnow()
+        admin.role = "admin"
         self._db.commit()
         return made
 
@@ -128,6 +140,8 @@ def _shop(db: Session, owner: User, kind: str, name: str, where: Place) -> Provi
     found = db.scalars(select(Provider).filter_by(owner_id=owner.id, name=name)).first()
     if found:
         found.suspended_at = None
+        if found.checked_at is None:
+            found.verify_from, found.verify_told = clock.utcnow(), None
         db.commit()
         return found
     lat, lng = _beside(where, name)
@@ -282,9 +296,15 @@ def _damascus_story(db: Session, people: _People) -> str:
 def _aleppo_story(db: Session, people: _People) -> None:
     owner, helper = people.get("900000003", "عبد الرحمن"), people.get("900000004", "يوسف")
     shop = _shop(db, owner, "bakery", "فرن الشهباء", _spots("SY-HL")[0])
-    providers.add_member(db, shop.id, owner, MemberIn(phone=helper.phone or "").phone)
+    providers.add_member(db, shop.id, owner, phone=None, email=helper.email)
     for number, food in enumerate(ALEPPO_BAKERY):
-        _sell(db, helper if number % 2 else owner, shop, food, 70 + 20 * number)
+        first = _sell(db, helper if number % 2 else owner, shop, food, 70 + 20 * number)
+    # Ten different people have bought there, which is what makes a verified shop trusted.
+    if shop.people_count < len(REGIONS):
+        for index, region in enumerate(REGIONS.values()):
+            buyer = people.get(f"900001{index:02d}3", region.neighbours[1])
+            claim = claims.create(db, buyer, ClaimIn(listing_id=first.id), uuid.uuid4(), None)
+            handover.finish(db, claim["id"], helper, _proof(claim, "qr"))
 
 
 def _factory_story(db: Session, people: _People) -> int:
@@ -355,6 +375,11 @@ def fill(db: Session) -> dict[str, Any]:
     samia = _damascus_story(db, people)
     _aleppo_story(db, people)
     takers = _factory_story(db, people)
+    admin = db.scalars(select(User).where(User.email == ADMIN_EMAIL)).one()
+    marks = demo_market.verify(db, admin)
+    demo_market.name_people(db)
+    names = demo_market.name_products(db, admin)
+    figures = demo_market.invent_figures(db, _spots)
     now = clock.utcnow()
     live = db.execute(
         select(Listing.governorate, func.count())
@@ -366,6 +391,9 @@ def fill(db: Session) -> dict[str, Any]:
         "admin_password": admin_password,
         "samia": samia,
         "takers": takers,
+        **marks,
+        "names": names,
+        "figures": figures,
         "live": {row[0]: row[1] for row in live},
     }
 
@@ -375,16 +403,25 @@ def _lines(result: dict[str, Any]) -> Iterable[str]:
     yield "  " + "  ".join(f"{code} {count}" for code, count in result["live"].items())
     yield f"Samia's claim on Layla's meal: {result['samia']}"
     yield f"People who collected from the factory: {result['takers']}"
+    yield f"Verified: {result['verified']} businesses, {result['waiting']} waiting for an answer"
+    yield f"Names of food that wait for the administrator: {result['names']}"
+    if result["figures"]:
+        yield f"Insights: {result['figures']} invented past offers, so that the page shows something"
     yield ""
-    yield f"Everybody signs in with the password {PASSWORD}"
-    yield "  +963900000001  Layla, shares meals in Damascus"
-    yield "  +963900000002  Samia, collects one of them"
-    yield "  +963900000003  Abd al-Rahman, bakery in Aleppo"
-    yield "  +963900000004  Yusuf, works in that bakery"
-    yield "  +963900000005  Samer, factory in Rif Dimashq"
+    yield "Example accounts. Without an e-mail sender the code to sign in is in the answer;"
+    yield f"with PASSWORD_SIGN_IN=all the password {PASSWORD} works too."
+    who = (
+        "Layla, shares meals in Damascus",
+        "Samia, collects one of them",
+        "Abd al-Rahman, bakery in Aleppo",
+        "Yusuf, works in that bakery",
+        "Samer, factory in Rif Dimashq",
+    )
+    for number, text in enumerate(who, 1):
+        yield f"  {_MAIL[f'90000000{number}']:<24} +96390000000{number}  {text}"
     secret = result["admin_password"]
     shown = "from SEED_ADMIN_PASSWORD" if settings.seed_admin_password else secret
-    yield f"  +963900000000  administrator ({ADMIN_EMAIL}), password: {shown or 'unchanged'}"
+    yield f"  {ADMIN_EMAIL:<24} +963900000000  administrator, password: {shown or 'unchanged'}"
 
 
 def main() -> None:

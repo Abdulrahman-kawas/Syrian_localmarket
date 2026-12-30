@@ -21,6 +21,14 @@ class Features(Out):
     ai: bool
 
 
+class SignIn(Out):
+    """Which ways in are on (contract 18.1)."""
+
+    google_client_id: str | None
+    email: bool
+    password: bool
+
+
 class MapSource(Out):
     provider: Literal["openfreemap", "selfhosted", "maptiler", "none"]
     tilejson_url: str | None
@@ -51,6 +59,7 @@ class ConfigOut(Out):
     app: AppInfo
     server_time: Ts
     features: Features
+    sign_in: SignIn
     map: MapSource
     qr_public_keys: list[PublicKey]
     supported_countries: list[str]

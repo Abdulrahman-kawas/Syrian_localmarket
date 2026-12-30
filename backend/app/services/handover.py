@@ -22,7 +22,7 @@ from app.core.types import ts
 from app.models import Claim, HandoverEventRow, HandoverPresence, Listing, Provider, User
 from app.reference import LIVE_STATES
 from app.schemas.claims import HandoverEvent, SyncEvent
-from app.services import custody, lifecycle, providers
+from app.services import custody, lifecycle, providers, trust
 from app.services.claims import (
     CODE_TRIES,
     CODE_TRIES_BEFORE_LOCK,
@@ -293,6 +293,8 @@ def _complete(
         until=ts(claim.confirm_by) if claim.confirm_by else None,
     )
     db.flush()
+    if verdict.strength >= 2:
+        trust.count(db, claim)
     db.execute(
         update(Provider)
         .where(Provider.id == listing.provider_id)
@@ -392,6 +394,7 @@ def confirm(
         claim.handed_by = user.id
     if agree:
         claim.strength, claim.confirmed_at = 2, now
+        trust.count(db, claim)
     else:
         claim.disputed_at = now
         other = (

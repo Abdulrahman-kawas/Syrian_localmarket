@@ -62,6 +62,12 @@ def _word_forms(text: str) -> list[tuple[str, str]]:
     return [(_fold_letters(w), _fold_letters(_ARTICLE_RE.sub("", w))) for w in words]
 
 
+def phrase(text: str) -> str:
+    """The words in their order, folded and without articles: two texts that a person would
+    call the same name give the same phrase."""
+    return " ".join(bare for _, bare in _word_forms(text))
+
+
 def tokens(text: str) -> set[str]:
     """Index terms: every word as written, plus the word without a leading 'the'."""
     return {form for pair in _word_forms(text) for form in pair}

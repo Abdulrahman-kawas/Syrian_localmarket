@@ -6,7 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
 
-from app.api.deps import Db, Viewer
+from app.api.deps import Caller, Db
 from app.core.errors import invalid
 from app.reference import CategorySlug, OfferType
 from app.schemas.catalog import MapResponse
@@ -28,7 +28,7 @@ def _box(bbox: str) -> offers_map.Box:
 
 @router.get("", response_model=MapResponse)
 def get_map(
-    viewer: Viewer,
+    viewer: Caller,
     db: Db,
     response: Response,
     bbox: Annotated[str, Query(max_length=200)],
@@ -36,7 +36,8 @@ def get_map(
     offer_type: OfferType | None = None,
     category: CategorySlug | None = None,
     q: Annotated[str | None, Query(min_length=2, max_length=80)] = None,
+    verified: bool = False,
 ) -> Any:
-    response.headers["Cache-Control"] = "max-age=30"
-    filters = Filters(q=q, offer_type=offer_type, category=category)
+    response.headers["Cache-Control"] = "private, max-age=30"
+    filters = Filters(q=q, offer_type=offer_type, category=category, verified=verified)
     return offers_map.view(db, viewer, _box(bbox), int(zoom), filters)

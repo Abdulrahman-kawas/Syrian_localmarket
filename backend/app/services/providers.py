@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.config import settings
+from app.core.email import email_key
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
 from app.core.text import normalize_landline, normalize_phone
@@ -19,14 +20,12 @@ from app.geo import Coverage, area_name, coverage, home_public_point, tile_of
 from app.models import Listing, Media, Provider, ProviderMember, User
 from app.reference import INDIVIDUAL
 from app.schemas.catalog import ProviderIn, ProviderPatch
-from app.services import media
-from app.services.accounts import required_phone
+from app.services import media, trust, verification
+from app.services.accounts import proven_holder, required_phone
 
 
 # --- Who may act --------------------------------------------------------------
-def role_in(db: Session, provider_id: uuid.UUID, user: User | None) -> str | None:
-    if user is None:
-        return None
+def role_in(db: Session, provider_id: uuid.UUID, user: User) -> str | None:
     return db.scalar(
         select(ProviderMember.role).where(
             ProviderMember.provider_id == provider_id, ProviderMember.user_id == user.id
@@ -90,6 +89,7 @@ def household(db: Session, user: User, lat: float, lng: float) -> Provider:
             kind=INDIVIDUAL,
             phone_public=False,
             handovers_count=0,
+            checked_at=user.checked_at,
             created_at=now,
             **fresh,
         )
@@ -116,7 +116,7 @@ def get(db: Session, provider_id: uuid.UUID) -> Provider:
     return provider
 
 
-def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, Any]:
+def describe(db: Session, provider: Provider, viewer: User) -> dict[str, Any]:
     role = role_in(db, provider.id, viewer)
     home = provider.kind == INDIVIDUAL
     lat, lng = provider.lat, provider.lng
@@ -124,9 +124,11 @@ def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, 
         lat, lng = home_public_point(lat, lng)
     photo = db.get(Media, provider.photo_id) if provider.photo_id else None
     may_see_phone = provider.phone_public or role is not None
+    inside = role is not None or viewer.role == "admin"
+    owner = db.get_one(User, provider.owner_id)
     return {
         "id": provider.id,
-        "name": provider.name,
+        "name": owner.alias if home else provider.name,
         "kind": provider.kind,
         "governorate": provider.governorate,
         "area": {"name_ar": provider.area_ar, "name_en": provider.area_en},
@@ -138,6 +140,9 @@ def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, 
         "member_since": provider.created_at,
         "location": {"lat": lat, "lng": lng, "exact": not home},
         "my_role": role,
+        "trust": trust.of_provider(provider, owner),
+        "verify_by": verification.verify_by(provider) if inside else None,
+        "verify_pending": verification.pending(db, provider) if inside else None,
     }
 
 
@@ -160,6 +165,7 @@ def create(db: Session, user: User, data: ProviderIn) -> dict[str, Any]:
         phone_public=data.phone_public,
         photo_id=_photo(db, user, data.photo_media_id),
         handovers_count=0,
+        verify_from=clock.utcnow(),
     )
     _move(provider, data.lat, data.lng)
     db.add(provider)
@@ -189,17 +195,25 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
             raise invalid(field, "cannot be empty")
     if ("lat" in given) != ("lng" in given):
         raise invalid("lng" if "lat" in given else "lat", "send both or neither")
+    changed = set()
     for field in given & {"name", "kind", "address_note", "phone_public"}:
-        setattr(provider, field, getattr(patch, field))
+        if getattr(provider, field) != getattr(patch, field):
+            changed.add(field)
+            setattr(provider, field, getattr(patch, field))
     if "phone" in given:
         provider.phone = business_phone(patch.phone) if patch.phone else None
     if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
         provider.photo_id = _photo(db, user, patch.photo_media_id)
     if patch.lat is not None and patch.lng is not None:
         _move(provider, patch.lat, patch.lng)
+    lost = verification.loses_mark(db, provider, changed)
+    if lost:
+        verification.start_again(provider)
     db.flush()
     _update_offers(db, provider, open_offers)
     db.commit()
+    if lost:
+        verification.catch_up(db, provider)
     return describe(db, provider, user)
 
 
@@ -224,6 +238,7 @@ def _update_offers(db: Session, provider: Provider, open_offers: Sequence[uuid.U
             .values(
                 provider_name=provider.name,
                 provider_kind=provider.kind,
+                provider_checked=provider.checked_at is not None,
                 address_note=provider.address_note,
                 governorate=provider.governorate,
                 area_ar=provider.area_ar,
@@ -255,21 +270,28 @@ def members(db: Session, provider_id: uuid.UUID, user: User) -> list[dict[str, A
 def _member(user: User, member: ProviderMember) -> dict[str, Any]:
     return {
         "user_id": user.id,
-        "first_name": user.first_name,
-        "last_name": user.last_name,
+        "first_name": user.shown_name,
+        "last_name": "" if user.alias else user.last_name,
         "role": member.role,
         "added_at": member.added_at,
     }
 
 
-def add_member(db: Session, provider_id: uuid.UUID, user: User, phone: str) -> dict[str, Any]:
+def add_member(
+    db: Session, provider_id: uuid.UUID, user: User, *, phone: str | None, email: str | None
+) -> dict[str, Any]:
+    """Only by what that person has proven: anybody can type somebody else's number."""
+    if (phone is None) == (email is None):
+        raise invalid("email", "send either email or phone")
     provider = get(db, provider_id)
     require_member(db, provider_id, user, owner=True)
     if provider.kind == INDIVIDUAL:
         raise AppError("FORBIDDEN", "A household has no staff")
-    person = db.scalars(
-        select(User).where(User.phone == required_phone(phone), User.verified_at.is_not(None))
-    ).first()
+    person = (
+        proven_holder(db, User.phone, required_phone(phone))
+        if phone
+        else proven_holder(db, User.email_key, email_key(email or ""))
+    )
     if person is None or person.suspended_at:
         raise AppError("NOT_FOUND")
     db.execute(

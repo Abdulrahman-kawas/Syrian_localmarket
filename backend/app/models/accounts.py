@@ -7,8 +7,9 @@ from typing import Any
 
 from sqlalchemy import ForeignKey, Index, SmallInteger, String, Text, UniqueConstraint, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
+from app.core.email import email_key
 from app.models.base import At, Base, CreatedAt, Id, one_of
 from app.reference import Channel, Locale, UserRole
 
@@ -18,18 +19,32 @@ class User(Base):
 
     __tablename__ = "users"
     __table_args__ = (
-        # Unfinished sign-ups may repeat a number; only a proven account owns it.
+        # Anybody may type a number or an address; whoever proved it owns it.
         Index(
-            "uq_users_phone", "phone", unique=True, postgresql_where=text("verified_at IS NOT NULL")
+            "uq_users_phone",
+            "phone",
+            unique=True,
+            postgresql_where=text("phone_verified_at IS NOT NULL"),
         ),
+        Index("ix_users_phone", "phone"),
         Index(
-            "uq_users_email", "email", unique=True, postgresql_where=text("verified_at IS NOT NULL")
+            "uq_users_email_key",
+            "email_key",
+            unique=True,
+            postgresql_where=text("email_verified_at IS NOT NULL"),
         ),
+        Index("ix_users_email_key", "email_key"),
         Index(
             "ix_users_name",
             # As PostgreSQL spells it back, so that migrations can be compared.
             text("ar_tokens((first_name::text || ' '::text) || last_name::text)"),
             postgresql_using="gin",
+        ),
+        Index(
+            "ix_users_alias",
+            text("ar_tokens(alias::text)"),
+            postgresql_using="gin",
+            postgresql_where=text("alias IS NOT NULL"),
         ),
         one_of("role", UserRole),
         one_of("locale", Locale),
@@ -38,8 +53,16 @@ class User(Base):
     id: Mapped[Id]
     first_name: Mapped[str] = mapped_column(String(50))
     last_name: Mapped[str] = mapped_column(String(50))
+    # What everybody but administrators sees in place of the first name.
+    alias: Mapped[str | None] = mapped_column(String(30))
+    alias_set_at: Mapped[At | None]
     phone: Mapped[str | None] = mapped_column(String(16))
     email: Mapped[str | None] = mapped_column(String(254))
+    # The same for every way to write the address of one mailbox; follows ``email``.
+    email_key: Mapped[str | None] = mapped_column(String(254))
+    # Who this is at Google, once they signed in that way.
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # "!" matches no password: the account has none.
     password_hash: Mapped[str] = mapped_column(String(255))
     locale: Mapped[str] = mapped_column(String(2), default="ar")
     governorate: Mapped[str | None] = mapped_column(String(5))
@@ -47,11 +70,22 @@ class User(Base):
     verified_at: Mapped[At | None]
     phone_verified_at: Mapped[At | None]
     email_verified_at: Mapped[At | None]
+    # When an administrator checked who this person is; shown as "verified".
+    checked_at: Mapped[At | None]
     suspended_at: Mapped[At | None]
     deleted_at: Mapped[At | None]
     free_paused_until: Mapped[At | None]
     home_claims_paused_until: Mapped[At | None]
     created_at: Mapped[CreatedAt]
+
+    @property
+    def shown_name(self) -> str:
+        return self.alias or self.first_name
+
+    @validates("email")
+    def _follow(self, _: str, address: str | None) -> str | None:
+        self.email_key = email_key(address) if address else None
+        return address
 
 
 class AuthSession(Base):
@@ -84,6 +118,23 @@ class AccountCode(Base):
     channel: Mapped[str] = mapped_column(String(10))
     target: Mapped[str] = mapped_column(String(254))
     attempts: Mapped[int] = mapped_column(SmallInteger, default=0)
+    created_at: Mapped[CreatedAt]
+    expires_at: Mapped[At]
+    used_at: Mapped[At | None]
+
+
+class SignInCode(Base):
+    """A code to get in with an address, whether or not an account has it yet."""
+
+    __tablename__ = "sign_in_codes"
+    __table_args__ = (Index("ix_sign_in_codes_key", "email_key", "created_at"),)
+
+    id: Mapped[Id]
+    email_key: Mapped[str] = mapped_column(String(254))
+    target: Mapped[str] = mapped_column(String(254))
+    # Keyed hashes: from which network it was asked for, and wrong tries per network.
+    network: Mapped[str] = mapped_column(String(80))
+    tries: Mapped[dict[str, int]] = mapped_column(JSONB, default=dict)
     created_at: Mapped[CreatedAt]
     expires_at: Mapped[At]
     used_at: Mapped[At | None]
@@ -152,5 +203,6 @@ __all__ = [
     "Block",
     "Device",
     "Notice",
+    "SignInCode",
     "User",
 ]

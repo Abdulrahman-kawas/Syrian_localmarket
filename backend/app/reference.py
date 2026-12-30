@@ -41,6 +41,7 @@ ReportKind = Literal[
     "wrong_person",
     "behaviour",
     "other",
+    "fake_business",
     "disputed_handover",
     "giver_absent_repeat",
     "late_proof_conflict",
@@ -67,7 +68,13 @@ NoticeType = Literal[
     "food_clear",
     "phone_moved",
     "message_new",
+    "verification_result",
+    "verify_reminder",
 ]
+VerificationState = Literal["pending", "verified", "rejected"]
+NameState = Literal["new", "linked", "ignored"]
+Badge = Literal["new", "active", "trusted"]
+ExportGroup = Literal["product", "category", "area", "day"]
 CustodyEventName = Literal[
     "published",
     "claimed",

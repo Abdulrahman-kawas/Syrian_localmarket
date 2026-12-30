@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, exists, or_, select
+from sqlalchemy import ColumnElement, Uuid, and_, bindparam, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -37,16 +37,14 @@ def between(receiver_id: Any, provider_id: Any, owner_id: Any, kind: Any) -> Col
     )
 
 
-def hidden_from(db: Session, user: User | None) -> list[uuid.UUID]:
-    """Providers on the other side of a block, whichever side made it."""
-    if user is None:
-        return []
+def _hidden() -> Any:
+    me = bindparam("me", type_=Uuid)
     direct = select(Block.provider_id).where(
-        or_(Block.blocker_id == user.id, Block.blocked_id == user.id),
+        or_(Block.blocker_id == me, Block.blocked_id == me),
         Block.provider_id.is_not(None),
         # Staff who turned a customer away still see their own shop.
         ~exists().where(
-            ProviderMember.provider_id == Block.provider_id, ProviderMember.user_id == user.id
+            ProviderMember.provider_id == Block.provider_id, ProviderMember.user_id == me
         ),
     )
     homes = (
@@ -54,13 +52,21 @@ def hidden_from(db: Session, user: User | None) -> list[uuid.UUID]:
         .join(
             Block,
             or_(
-                (Block.blocker_id == user.id) & (Block.blocked_id == Provider.owner_id),
-                (Block.blocked_id == user.id) & (Block.blocker_id == Provider.owner_id),
+                (Block.blocker_id == me) & (Block.blocked_id == Provider.owner_id),
+                (Block.blocked_id == me) & (Block.blocker_id == Provider.owner_id),
             ),
         )
         .where(Provider.kind == INDIVIDUAL, Block.provider_id.is_(None))
     )
-    return [value for value in db.scalars(direct.union(homes)) if value]
+    return direct.union(homes)
+
+
+_HIDDEN = _hidden()  # asked with every list, so it is put together only once
+
+
+def hidden_from(db: Session, user: User) -> list[uuid.UUID]:
+    """Providers on the other side of a block, whichever side made it."""
+    return [value for value in db.scalars(_HIDDEN, {"me": user.id}) if value]
 
 
 def add(
@@ -102,7 +108,7 @@ def add(
 
 def mine(db: Session, user: User) -> list[dict[str, Any]]:
     rows = db.execute(
-        select(Block, User.first_name, Provider.name, Provider.owner_id)
+        select(Block, User, Provider.name, Provider.owner_id)
         .join(User, User.id == Block.blocked_id)
         .outerjoin(Provider, Provider.id == Block.provider_id)
         .where(Block.blocker_id == user.id)
@@ -112,7 +118,7 @@ def mine(db: Session, user: User) -> list[dict[str, Any]]:
         {
             "id": row.Block.id,
             # A customer who blocked a business knows it by its name, not by its owner's.
-            "first_name": row.name if row.owner_id == row.Block.blocked_id else row.first_name,
+            "first_name": row.name if row.owner_id == row.Block.blocked_id else row.User.shown_name,
             "created_at": row.Block.created_at,
         }
         for row in rows

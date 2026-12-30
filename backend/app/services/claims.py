@@ -22,7 +22,7 @@ from app.models import Claim, Conversation, Listing, Provider, User
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.claims import ClaimIn, ReportIn
 from app.schemas.common import DeviceLocation
-from app.services import blocks, cards, custody, lifecycle, media, providers
+from app.services import blocks, cards, custody, lifecycle, media, providers, trust
 from app.services.notices import member_ids, notify
 
 MAX_LIVE = 3
@@ -214,7 +214,7 @@ def create(
         claim_id=claim.id,
         listing_id=listing.id,
         title=listing.title,
-        name=user.first_name,
+        name=user.shown_name,
         until=ts(claim.accept_by) if claim.accept_by else None,
     )
     db.commit()
@@ -349,6 +349,8 @@ def share_phone(db: Session, claim_id: uuid.UUID, user: User, on: bool) -> dict[
     listing, claim, side = _open(db, claim_id, user)
     if claim.state not in (*LIVE_STATES, "completed"):
         raise _wrong_state(claim)
+    if on and user.phone is None:
+        raise invalid("phone", "add your phone number first")
     if side == "receiver":
         claim.receiver_phone_shared = on
     elif on:
@@ -557,6 +559,12 @@ def views(db: Session, claims: list[Claim], user: User) -> list[dict[str, Any]]:
             )
         )
     }
+    asking = {c.claimant_id for c in claims if c.claimant_id != user.id}
+    takers = trust.of_takers(db, [people[person_id] for person_id in asking])
+    absences = trust.no_shows(
+        db,
+        {c.claimant_id for c in claims if c.claimant_id != user.id and c.state == "awaiting_giver"},
+    )
     return [
         _view(
             claim,
@@ -566,6 +574,8 @@ def views(db: Session, claims: list[Claim], user: User) -> list[dict[str, Any]]:
             provider=owners[claim.provider_id],
             people=people,
             pickups=pickups.get(claim.claimant_id, 0),
+            taker=takers.get(claim.claimant_id),
+            absences=absences.get(claim.claimant_id, 0),
             conversation_id=talks.get((claim.listing_id, claim.claimant_id)),
         )
         for claim in claims
@@ -581,6 +591,8 @@ def _view(
     provider: Provider,
     people: dict[uuid.UUID, User],
     pickups: int,
+    taker: dict[str, Any] | None,
+    absences: int,
     conversation_id: uuid.UUID | None,
 ) -> dict[str, Any]:
     now = clock.utcnow()
@@ -604,7 +616,11 @@ def _view(
         "counterparty": (
             _giver_side(claim, provider, people)
             if receiving
-            else _receiver_side(claim, people, pickups)
+            else {
+                **_receiver_side(claim, people, pickups),
+                "trust": taker,
+                "no_shows_90d": absences if claim.state == "awaiting_giver" else None,
+            }
         ),
         "my_phone_shared": (
             claim.receiver_phone_shared if receiving else claim.giver_phone_of == user.id
@@ -638,9 +654,11 @@ def _giver_side(claim: Claim, provider: Provider, people: dict[uuid.UUID, User])
         phone = people[claim.giver_phone_of].phone
     released = home and claim.accepted_at is not None
     return {
-        "first_name": people[provider.owner_id].first_name if released else None,
+        "first_name": people[provider.owner_id].shown_name if released else None,
         "completed_count": provider.handovers_count,
         "phone": phone,
+        "trust": trust.of_provider(provider, people[provider.owner_id]),
+        "no_shows_90d": None,
     }
 
 
@@ -648,7 +666,7 @@ def _receiver_side(claim: Claim, people: dict[uuid.UUID, User], pickups: int) ->
     person = people[claim.claimant_id]
     shared = claim.receiver_phone_shared and _still_connected(claim)
     return {
-        "first_name": person.first_name,
+        "first_name": person.shown_name,
         "completed_count": pickups,
         "phone": person.phone if shared else None,
     }
@@ -692,6 +710,10 @@ def code_attempts_left(claim: Claim, now: datetime) -> int:
     return max(0, limit - claim.code_fails)
 
 
+def _colleague(person: User) -> str:
+    return person.alias or f"{person.first_name} {person.last_name}".strip()
+
+
 def _handover(
     claim: Claim, people: dict[uuid.UUID, User], now: datetime, *, receiving: bool
 ) -> dict[str, Any] | None:
@@ -705,7 +727,7 @@ def _handover(
         "by_delegate": bool(claim.by_delegate),
         "occurred_at": claim.occurred_at,
         "completed_at": claim.completed_at,
-        "handed_by_name": f"{handler.first_name} {handler.last_name}".strip() if handler else None,
+        "handed_by_name": _colleague(handler) if handler else None,
         "needs_my_confirmation": waiting
         and claim.confirm_side == ("receiver" if receiving else "giver"),
         "confirm_by": claim.confirm_by if claim.confirm_side else None,

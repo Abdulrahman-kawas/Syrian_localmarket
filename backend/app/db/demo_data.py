@@ -430,3 +430,15 @@ FACTORY = Food(
     "مكان ناشف",
     45,
 )
+
+# What people look for, folded as the app folds it, and how often there is none.
+SEARCHES = {
+    "مكدوس": 0.9,
+    "سكر": 0.8,
+    "حليب": 0.6,
+    "زيت": 0.5,
+    "تمر": 0.4,
+    "رز": 0.3,
+    "جبنه": 0.2,
+    "خبز": 0.05,
+}

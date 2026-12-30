@@ -43,7 +43,7 @@ _ENV_ALIASES = {"dev": "development", "stage": "staging", "prod": "production"}
 # Adapters that ship in this version; every other name in .env.example is a reserved place.
 _ADAPTERS = {
     "map": ("openfreemap", "selfhosted", "maptiler", "none"),
-    "storage": ("local", "s3", "azure"),
+    "storage": ("local", "database", "s3", "azure"),
     "email": ("none", "smtp", "acs"),
     "whatsapp": ("none", "acs"),
     "push": ("none", "expo", "azure_nh"),
@@ -140,7 +140,16 @@ class Settings(BaseSettings):
     free_cooldown_waiver_minutes: int = Field(default=30, ge=0)
     # Days to keep phone and e-mail in finished custody records. None = keep.
     custody_contact_days: int | None = Field(default=None, ge=1)
+    # Days a new business may sell before an administrator has checked it. 0 = not at all,
+    # -1 = for ever.
+    business_verify_grace_days: int = Field(default=30, ge=-1, le=3650)
     rate_limit_enabled: bool = True
+
+    # --- Getting in ----------------------------------------------------------
+    # OAuth client ids of the website and the apps. The first is the website's.
+    google_client_ids: StrList = Field(default_factory=list)
+    # Who may use a password: administrators only, or everybody (example accounts).
+    password_sign_in: Literal["admins", "all"] = "admins"
     # Only for python -m app.db.demo, which production refuses.
     seed_admin_password: str = _secret()
 
@@ -194,7 +203,9 @@ class Settings(BaseSettings):
     geocoder_provider: str = "builtin"
     routing_provider: str = "none"
 
-    @field_validator("cors_origins", "allowed_hosts", "supported_countries", mode="before")
+    @field_validator(
+        "cors_origins", "allowed_hosts", "supported_countries", "google_client_ids", mode="before"
+    )
     @classmethod
     def _split_list(cls, value: object) -> object:
         """Accept ``a,b`` as well as a JSON list."""
@@ -301,8 +312,8 @@ class Settings(BaseSettings):
         problems += self._database_problems()
         if not self.rate_limit_enabled:
             problems.append("RATE_LIMIT_ENABLED must be true")
-        if self.email_provider == "none" and self.whatsapp_provider == "none":
-            problems.append("EMAIL_PROVIDER or WHATSAPP_PROVIDER is needed to verify accounts")
+        if self.email_provider == "none" and not self.google_client_ids:
+            problems.append("EMAIL_PROVIDER or GOOGLE_CLIENT_IDS is needed for people to get in")
         return problems
 
     def _database_problems(self) -> list[str]:

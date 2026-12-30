@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core import clock, proof
 from app.core.logging import get_logger
 from app.db.session import SessionLocal
-from app.models import AccountCode, Device, Job, Notice, User
+from app.models import AccountCode, Device, Job, Notice, SignInCode, User
 from app.providers.base import ProviderError
 from app.providers.email import email
 from app.providers.push import PushMessage, PushOutcome, push
@@ -107,6 +107,18 @@ def _send_code(db: Session, job: Job) -> None:
         phone.send_code(target, digits)
 
 
+def _send_sign_in_code(db: Session, job: Job) -> None:
+    code = db.get(SignInCode, uuid.UUID(job.payload["code_id"]))
+    if code is None or code.used_at or code.expires_at <= clock.utcnow():
+        return
+    digits, target = proof.account_code(code.id), code.target
+    db.commit()
+    sender = email()
+    if sender is None:
+        raise ProviderError("EMAIL_PROVIDER is none")
+    sender.send(target, *texts.code_email(job.payload["locale"], "sign_in", digits))
+
+
 # --- Push ---------------------------------------------------------------------
 def _send_push(db: Session, job: Job) -> None:
     service = push()
@@ -157,4 +169,4 @@ def _messages(db: Session, payload: dict[str, Any], now: datetime) -> list[PushM
     return messages
 
 
-_KINDS = {"code": _send_code, "push": _send_push}
+_KINDS = {"code": _send_code, "sign_in_code": _send_sign_in_code, "push": _send_push}

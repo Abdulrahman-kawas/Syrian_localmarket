@@ -701,9 +701,11 @@ Clients: `EXPO_PUBLIC_API_URL` (mobile), `VITE_API_URL` (admin), both including 
 
 `python -m app.db.demo` (refused in production, repeatable): at least 10 live listings in each of the 14 governorates, sale and free, with real food names in Arabic; password for all accounts `demo12345`:
 
+Each account also has a proven e-mail address: `layla@`, `samia@`, `abdulrahman@`, `yusuf@`, `samer@`, `admin@example.com`.
+
 | Phone | Who |
 |---|---|
-| +963900000000 | admin (`admin@localmarket.dev`, password from `SEED_ADMIN_PASSWORD`, compose: `admin12345`) |
+| +963900000000 | admin (`admin@example.com`, password from `SEED_ADMIN_PASSWORD`, compose: `admin12345`) |
 | +963900000001 | ليلى, household in Damascus with one live sakbeh |
 | +963900000002 | سامية, receiver in Damascus with one accepted, open claim on ليلى's second sakbeh |
 | +963900000003 | عبد الرحمن, owner of a bakery in Aleppo, with one staff member |
@@ -900,7 +902,7 @@ ShelfItem { id, provider_id, product: Product|null, title, category, unit_label,
 - GET, POST `/providers/{id}/shelf`; PATCH, DELETE `/shelf/{id}` (G). Any listing can be saved to the shelf. Homes have one too.
 - POST `/shelf/{id}/publish` `{quantity?, pickup_start?, pickup_end?, expiry_date?, expiry_class?, cooked_at?}` → 201 `Listing`: an offer in two taps.
 - `remind` sends the notice `shelf_reminder` ("في شي رح ينكب اليوم؟"). **Nothing is ever published without a person confirming it**: a listing for food that is not there wastes somebody's trip.
-- GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every giver, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent.
+- GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every giver, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent; `from_price` is null without an account, because visitors see no price (18.2).
 - `Listing.expiry_date` known: on the day that lies as many days before it as the giver chose (`providers.remind_before_days`, 1 to 14, default 3) the notice `expiry_soon` asks whether to lower the price, give it away, or leave it.
 
 ### 15.7 The collector: from many kitchens to one farm
