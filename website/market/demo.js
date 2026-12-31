@@ -28,7 +28,8 @@ const store = (v) => { try { if (v) localStorage.setItem('demo.claims', JSON.str
 const far = (a, b) => Math.round(Math.hypot((a.lat - b.lat) * 111320, (a.lng - b.lng) * 90000) / 10) * 10;
 const b64 = (n) => btoa(String.fromCharCode(...Array.from({ length: n }, (_, i) => (i * 37 + 11) & 255))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const NAMES = { bread: ['خبز ومعجنات', 'Bread & pastries'], vegetables: ['خضرة', 'Vegetables'], cooked: ['طبخ ووجبات', 'Cooked meals'], sweets: ['حلويات', 'Sweets'], dairy_eggs: ['ألبان وأجبان وبيض', 'Dairy & eggs'], meat: ['لحوم وفروج', 'Meat & poultry'], packaged: ['معلبات ومغلفات', 'Canned & packaged'] };
-let names = null;
+// The one account of this browser.
+let self = null; const person = (v) => { if (v !== undefined) self = v; try { if (v) localStorage.setItem('demo.me', JSON.stringify(v)); else if (v === null) localStorage.removeItem('demo.me'); return JSON.parse(localStorage.getItem('demo.me')) ?? self; } catch { return self; } };
 
 export async function answer(method, path, body = {}, access) {
   await new Promise((r) => setTimeout(r, 120));
@@ -42,7 +43,7 @@ export async function answer(method, path, body = {}, access) {
   if (p === '/public/offers') { const all = pick(offers); return { items: all.slice(0, Number(q.limit) || 12).map(teaser), total: all.length, capped: false }; }
   if (p.startsWith('/public/offers/')) return teaser(offers.find((o) => o.id === p.slice(15)) ?? no(404, 'NOT_FOUND'));
   if (p === '/auth/email/start') return { expires_in: 600, resend_after: 60, dev_code: '246810' };
-  if (p === '/auth/email/verify') { if (body.code !== '246810') no(422, 'WRONG_CODE'); if (!body.first_name && !names) no(409, 'NAME_NEEDED', { first_name: null, last_name: null }); names ??= [body.first_name, body.last_name]; return { access_token: 'demo', refresh_token: 'demo', user: { id: id(1), first_name: names[0], last_name: names[1], email: body.email } }; }
+  if (p === '/auth/email/verify') { if (body.code !== '246810') no(422, 'WRONG_CODE'); const old = person(); if (!body.first_name && !old) no(409, 'NAME_NEEDED', { first_name: null, last_name: null }); person({ alias: null, phone: null, governorate: null, first_name: body.first_name, last_name: body.last_name, ...old, email: body.email }); return { access_token: 'demo', refresh_token: 'demo', user: { id: id(1), ...person() } }; }
   if (p === '/auth/logout') return null;
   if (p === '/geo/coverage') { const inside = q.lat > 32.3 && q.lat < 37.4 && q.lng > 35.6 && q.lng < 42.4; return { supported: inside, country_name_ar: null, country_name_en: null, governorate: inside ? CODES.reduce((a, b) => far({ lat: PLACE[a][0], lng: PLACE[a][1] }, q) < far({ lat: PLACE[b][0], lng: PLACE[b][1] }, q) ? a : b) : null }; }
   const all = [...added(), ...shops];
@@ -51,7 +52,10 @@ export async function answer(method, path, body = {}, access) {
   if (p === '/geo/address') { const k = Math.abs(Math.round(q.lat * 2000) + Math.round(q.lng * 2000)); return { supported: true, governorate: null, place: null, quarter: null, streets: [0, 1].map((i) => ({ name_ar: STREETS[(k + i) % 3][0], name_en: STREETS[(k + i) % 3][1], distance_m: 6 + i * 21 })), near: all.map((o) => ({ id: o.id, name: o.name, kind: o.kind, distance_m: far(o, { lat: Number(q.lat), lng: Number(q.lng) }) })).filter((o) => o.distance_m <= 40).slice(0, 5) }; }
   if (p === '/geo/search') return [...CODES.map((g) => ({ type: 'place', id: g, name_ar: PLACE[g][2], name_en: PLACE[g][3], governorate: g, lat: PLACE[g][0], lng: PLACE[g][1] })), ...all.map((o) => ({ type: 'shop', id: o.id, name_ar: o.name, name_en: null, governorate: null, lat: o.lat, lng: o.lng }))].filter((o) => o.name_ar.includes(q.q) || o.name_en?.toLowerCase().includes(q.q.toLowerCase())).slice(0, 8);
   if (!access) no(401, 'UNAUTHORIZED');
-  if (p === '/users/me') return { providers: added().map((o) => ({ id: o.id, name: o.name, kind: o.kind, role: 'owner' })) };
+  if (p === '/users/me') {
+    if (method === 'DELETE') { if (body.code !== '246810') no(422, 'WRONG_CODE'); person(null); return null; } if (method === 'PATCH') person({ ...person(), ...body });
+    const mine = store(); return { id: id(1), first_name: '', last_name: '', email: null, alias_change_from: null, verified: false, ...person(), live_claims: mine.filter((c) => c.state === 'reserved').length, completed_pickups: mine.filter((c) => c.state === 'completed').length, completed_handovers: 0, providers: added().map((o) => ({ id: o.id, name: o.name, kind: o.kind, role: 'owner' })) };
+  }
   if (p === '/listings' && method === 'POST') {
     const shop = all.find((o) => o.id === body.provider_id), at = shop ?? body, g = CODES.reduce((a, b) => far({ lat: PLACE[a][0], lng: PLACE[a][1] }, at) < far({ lat: PLACE[b][0], lng: PLACE[b][1] }, at) ? a : b), image = body.photo ? { url: body.photo } : null;
     const o = { id: crypto.randomUUID(), offer_type: body.offer_type, status: 'active', title: body.title, category: body.category, image, images: [], provider: { id: shop?.id ?? null, name: shop?.name ?? null, kind: shop?.kind ?? 'individual', verified: false }, area: { name_ar: PLACE[g][2], name_en: PLACE[g][3] }, governorate: g, price: body.price ?? null, original_price: body.original_price ?? null, discount_percent: body.price ? Math.floor((1 - body.price / body.original_price) * 100) : null, currency: 'SYP', quantity_available: body.quantity, expiry_date: body.expiry_date ?? null, expiry_class: body.expiry_class ?? null, cooked_at: body.cooked_at ?? null, pickup_start: body.pickup_start, pickup_end: body.pickup_end, location_exact: !!shop, description: body.description ?? null, storage_note: null, contains: [], location: { lat: at.lat, lng: at.lng, exact: !!shop }, address: shop?.address ?? null, address_note: shop ? null : body.address_note, phone: null, max_per_person: body.price ? 3 : null, delivery: body.delivery ?? null, is_mine: true, my_claim: null, claim_block: null, trust: {} };

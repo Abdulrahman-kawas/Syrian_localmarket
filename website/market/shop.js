@@ -1,7 +1,6 @@
 // Putting a shop on the map: the pin stands still, the map moves under it, the streets under it become buttons.
 import { get, post, user, demo } from './api.js';
-import { t, h, addressLine } from './ui.js';
-import { wrong } from './page.js';
+import { t, h, addressLine, wrong } from './ui.js';
 import { CODES } from './words.js';
 
 const box = document.querySelector('#add'); let street = null, leave = null;

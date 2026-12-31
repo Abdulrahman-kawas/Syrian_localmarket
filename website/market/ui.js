@@ -55,3 +55,5 @@ export async function small(file, side = 1280) {
   const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const pen = c.getContext('2d'); pen.fillStyle = '#fff'; pen.fillRect(0, 0, c.width, c.height); pen.drawImage(img, 0, 0, c.width, c.height); img.close(); return c.toDataURL('image/jpeg', .82);
 }
+// What the server refused, in our words.
+export const wrong = (e) => { const d = e.details ?? {}; return t(e.code === 'GOOGLE_REFUSED' && d.reason === 'use_email' ? 'errors.use_email' : t(`errors.${e.code}`) ? `errors.${e.code}` : 'errors.other', { ...d, until: d.until ?? d.available_at ? when(d.until ?? d.available_at) : '' }); };

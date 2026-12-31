@@ -1,12 +1,13 @@
 # Website
 
-Four pages, Arabic and English, no framework and nothing to install.
+Five pages, Arabic and English, no framework and nothing to install.
 
 | Page | What it is |
 |---|---|
 | `index.html` `site.js` | the front page: what Lamma is and why, offers and a live street map of the chosen governorate, how it works, "photograph your product", safety |
 | `offers.html` `offers.css` `market/` | all offers beside the street map, see below |
 | `how.html` `how.js` | in detail: the handover number, the round of the feed collector, goods of factories |
+| `account.html` | signing in, signing up the first time (`#new`), and for whoever is in their own page: details, pickups, offers, shops, signing out, deleting the account |
 | `photos.html` | who took each photograph, and its licence. A new photograph needs its line there |
 
 | Shared | |
@@ -15,7 +16,8 @@ Four pages, Arabic and English, no framework and nothing to install.
 | `strings.js` | the sentences of `index.html` and `how.html` in both languages, and the governorates |
 | `light.js` | the ornament, drawn as fine lines behind the first screen; it steps back behind the words |
 | `react.js` | how a page answers to the mouse (barely) and to a press, and the button for day and night |
-| `sight/` | the citadel of Aleppo, the Hamidiyah souq and the norias of Hama, cut along the lines of the ornament (CC BY-SA, from Wikimedia Commons) |
+| `intro.js` | the name written by hand in the middle, then the page opens: once a visit on the first page, and on every page that takes longer than 0.7 seconds |
+| `sight/` | the citadel of Aleppo, a noria of Hama, the Umayyad Mosque in Damascus and Krak des Chevaliers near Homs, their sky taken out (CC BY-SA, from Wikimedia Commons). The first screen shows them one after the other; only the first is loaded with the page. The earlier first screen is kept in `docs/saved/first-screen-three-sights/` |
 | `photo/` | photographs of food, 1000 px and a square of 480 px (`_s`) (CC BY 2.0, found through Open Images) |
 | `streets/` | the streets of the 14 cities as small packs, 18 MB in 136 files of which a visitor loads one to four. They are used when the map server cannot be reached. `tools/streets.py` makes them anew |
 | `vendor/` | the map engine MapLibre GL JS (BSD) and a QR code maker (MIT), as delivered by their makers |
@@ -26,7 +28,9 @@ Four pages, Arabic and English, no framework and nothing to install.
 | File in `market/` | What it does |
 |---|---|
 | `config.js` | `API`: address of the server. Empty: the page plays with samples kept in the browser (`demo.js`) and says so at the top. `APP`: address of the app |
-| `page.js` | list and map, sign-in (Google button or a code by e-mail), one offer, reserving with pickup or delivery, writing to the seller, "my pickups" with the live number, "my offers" with the requests and the handover |
+| `page.js` | list and map, one offer, reserving with pickup or delivery, writing to the seller, "my pickups" with the live number, "my offers" with the requests and the handover |
+| `door.js` | signing in and signing up: Google button or a code by e-mail, in the dialog of the offers page and on `account.html` |
+| `account.js` | the page `account.html` |
 | `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
 | `map.js` `syria.js` | the street map: open data (OpenStreetMap through OpenFreeMap) in our own drawing, light and dark. From far away the governorates with the number of their offers |
@@ -41,7 +45,7 @@ A visitor sees what there is, where roughly, by how much it is reduced, and its 
 
 See it: `python3 -m http.server 8090` in this folder, then http://localhost:8090.
 
-**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen three sights of Syria are joined by the lines of the ornament, whose seams glow very faintly; everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
+**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen four sights of Syria follow each other, their edge cut along the lines of the ornament, whose seam glows very faintly; a press on a star stays with one sight; everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
 
 Without WebGL 2 the ornament is a still drawing, and the page says that the map cannot be shown. With "reduce motion" nothing moves by itself.
 

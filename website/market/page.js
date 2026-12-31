@@ -1,11 +1,12 @@
 // The offers page. Anybody looks around; price, place, giver and reserving come after signing in.
-import { get, post, put, signIn, signOut, user, onSession, demo, Refused } from './api.js';
+import { get, post, put, user, onSession, demo } from './api.js';
+import { signing } from './door.js';
 import { CODES } from './words.js';
-import { $, $$, h, t, lang, setLang, keep, dark, mine as named, many, money, far, when, day, area, coloured, pic, card, lessBy, addressLine, root } from './ui.js';
+import { $, $$, h, t, lang, setLang, keep, dark, mine as named, many, money, far, when, day, area, coloured, pic, card, lessBy, addressLine, root, wrong } from './ui.js';
 
 let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0));
 const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, items: [], next: null, total: 0, cats: [], config: null, street: null, counts: {} };
-export const wrong = (e) => { const d = e.details ?? {}; return t(e.code === 'GOOGLE_REFUSED' && d.reason === 'use_email' ? 'errors.use_email' : t(`errors.${e.code}`) ? `errors.${e.code}` : 'errors.other', { ...d, until: d.until ?? d.available_at ? when(d.until ?? d.available_at) : '' }); };
+export { wrong };
 
 // ---------- the frame: language, colours, header
 function frame() {
@@ -124,42 +125,9 @@ sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); 
 const home = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
 const oops = (at, e) => { at.textContent = wrong(e); at.classList.add('bad'); };
 
-// ---------- signing in
-let afterDoor = null;
+// ---------- signing in: door.js, here in the dialog
 export function door(after = null) {
-  afterDoor = after; let email = '', google = null, resend = 0; const say = h('p.fine', { role: 'status' }), L = lang;
-  const enter = (u) => { sheet.close(); const f = afterDoor; afterDoor = null; frame(); load(); refresh(); f?.(u); };
-  const busy = async (f, form, job) => { f?.preventDefault(); say.classList.remove('bad'); say.textContent = ''; const b = $$('button', form); b.forEach((x) => { x.disabled = true; }); try { await job(); } catch (e) { if (!(e instanceof Refused)) throw e; if (e.code === 'NAME_NEEDED') return e; oops(say, e); } finally { b.forEach((x) => { x.disabled = false; }); } return null; };
-  function names(d, again) {
-    const f = h('form.fields', { onsubmit: async (e) => { await busy(e, f, async () => enter(await again({ first_name: f.elements.a.value.trim(), last_name: f.elements.b.value.trim() }))); } }, h('label', null, t('first'), h('input', { name: 'a', required: true, maxLength: 40, autocomplete: 'given-name', value: d.first_name ?? '' })), h('label', null, t('last'), h('input', { name: 'b', required: true, maxLength: 40, autocomplete: 'family-name', value: d.last_name ?? '' })), h('button.btn.wide', { type: 'submit' }, t('go')));
-    open([h('h2', null, t('nameH')), h('p.sub', null, t('nameP')), f, say], { name: 'door' }); f.elements.a.focus();
-  }
-  function code(dev) {
-    const again = h('button.link', { type: 'button', onclick: () => start() }), f = h('form.fields', { onsubmit: async (e) => { const body = (n = {}) => signIn('/auth/email/verify', { email, code: f.elements.c.value.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/\D/g, ''), locale: L, ...(google ? { credential: google } : {}), ...n }); const need = await busy(e, f, async () => enter(await body())); if (need) names(need.details, body); } },
-      h('label', null, t('code'), h('input.code', { name: 'c', inputMode: 'numeric', autocomplete: 'one-time-code', required: true, maxLength: 8, dir: 'ltr' })), dev ? h('p.dev', null, t('shown', { code: dev }), ' ', h('button.link', { type: 'button', onclick: () => { f.elements.c.value = dev; f.requestSubmit(); } }, t('fill'))) : null, h('button.btn.wide', { type: 'submit' }, t('confirm')));
-    open([h('h2', null, t('codeH')), h('p.sub', null, t('codeP', { email })), f, say, h('p.row', null, again, h('button.link', { type: 'button', onclick: () => first() }, t('change')))], { name: 'door' }); f.elements.c.focus();
-    const count = () => { const left = Math.ceil((resend - Date.now()) / 1000); again.disabled = left > 0; again.textContent = left > 0 ? t('againIn', { n: left }) : t('again'); }; count(); tick = setInterval(count, 1000);
-    f.elements.c.addEventListener('input', () => { if (/^\D*(\d\D*){6}$/.test(f.elements.c.value)) f.requestSubmit(); });
-  }
-  const start = async () => { const r = await post('/auth/email/start', { email, locale: L }); resend = Date.now() + r.resend_after * 1000; code(r.dev_code); };
-  async function withGoogle({ credential }) {
-    google = credential; const body = (n = {}) => signIn('/auth/google', { credential, locale: L, ...n });
-    try { enter(await body()); } catch (e) { if (e.code === 'NAME_NEEDED') return names(e.details, body); first(e.details?.email); oops(say, e); if (e.details?.reason !== 'use_email') google = null; }
-  }
-  function first(fill = '') {
-    const id = S.config?.sign_in?.google_client_id, slot = h('div.gsi'), f = h('form.fields', { onsubmit: (e) => { email = f.elements.e.value.trim(); busy(e, f, start); } }, h('label', null, t('mail'), h('input', { name: 'e', type: 'email', required: true, autocomplete: 'email', inputMode: 'email', dir: 'ltr', value: fill || email, placeholder: 'name@example.com' })), h('button.btn.wide', { type: 'submit' }, t('send')));
-    open([h('h2', null, t('inH')), h('p.sub', null, t('inP')), id ? slot : null, id ? h('p.or', null, t('or')) : null, f, say], { name: 'door' });
-    if (!id) return f.elements.e.focus();
-    google_script().then(() => { google_ready(id, withGoogle); globalThis.google.accounts.id.renderButton(slot, { theme: dark() ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: L, width: Math.min(360, slot.clientWidth || 300) }); }).catch(() => { slot.remove(); $('.or', sheet)?.remove(); });
-  }
-  first();
-}
-let gsi = null, started = false, hand = null;
-const google_script = () => gsi ??= new Promise((ok, no) => document.head.append(h('script', { src: 'https://accounts.google.com/gsi/client', async: true, onload: ok, onerror: () => { gsi = null; no(); } })));
-const google_ready = (id, then) => { hand = then; if (!started) { started = true; globalThis.google.accounts.id.initialize({ client_id: id, callback: (r) => hand(r), ux_mode: 'popup' }); } };
-function account() {
-  const u = user(); if (!u) return door();
-  open([h('h2', null, `${u.first_name} ${u.last_name ?? ''}`), h('p.sub', null, u.email ?? ''), h('p.row', null, h('a.btn', { href: '#mine' }, t('mine')), h('a.btn.line', { href: '#offers' }, t('myOffers')), h('button.link', { type: 'button', onclick: async () => { sheet.close(); await signOut(); S.sort = 'ending_soon'; frame(); load(); refresh(); } }, t('leave')))]);
+  signing({ config: () => S.config, show: (kids) => open([...kids, h('p.row', null, h('a.link', { href: 'account.html#new' }, t('firstTime')))], { name: 'door' }), done: (u) => { sheet.close(); frame(); load(); refresh(); after?.(u); } });
 }
 
 // ---------- one offer
@@ -258,7 +226,7 @@ function go() {
 addEventListener('hashchange', go);
 $('#place').addEventListener('change', (e) => { S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(e.target.value === '' ? null : Number(e.target.value)); });
 $('#lang').addEventListener('click', () => { setLang(lang === 'ar' ? 'en' : 'ar'); spread(() => { frame(); S.street?.look(sight()); }); if (S.street) setTimeout(refresh, 400); });
-$('#who').addEventListener('click', account); $('#near').addEventListener('click', here);
+$('#near').addEventListener('click', here);
 $('#zoom').addEventListener('click', (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (z) S.street?.map.zoomTo(S.street.map.getZoom() + Number(z)); });
 const again = () => { frame(); load(); refresh(); };
 $('#filters').addEventListener('click', (e) => { const b = e.target.closest('[data-type]'); if (b) { S.type = b.dataset.type; again(); } });

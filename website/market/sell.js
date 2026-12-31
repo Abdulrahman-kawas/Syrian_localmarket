@@ -1,8 +1,8 @@
 // Your own offer: your photograph, your name for it, your price, your dates, your way of getting it to people.
 // What is typed is kept until it is up, also while somebody signs in or puts their shop on the map in between.
 import { get, post, user, upload, demo } from './api.js';
-import { $, $$, h, t, day, when, isoDay, card, small } from './ui.js';
-import { open, wrong } from './page.js';
+import { $, $$, h, t, day, when, isoDay, card, small, wrong } from './ui.js';
+import { open } from './page.js';
 
 const KEY = 'draft', DEFAULT = { title: '', photo: null, category: '', kind: 'sale', old: '', price: '', count: 1, expires: '', from: '', to: '', shop: '', note: '', at: null, pickup: true, bring: false, fee: '', about: '', cooked: '' };
 const LONGEST = 29, AHEAD = 14;  // the server's limits: an offer lasts to the 30th day at most and starts within two weeks

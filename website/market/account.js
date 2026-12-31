@@ -1,0 +1,57 @@
+// The account's own page: sign in, sign up the first time (#new), and, for whoever is in, their page.
+import { get, post, put, user, onSession, setUser, signOut, demo } from './api.js';
+import { $, $$, h, t, lang, setLang, when, root, wrong } from './ui.js';
+import { signing, busy, codeField, typedCode, shownCode, nameFields, placeField } from './door.js';
+
+const main = $('#main'); let config = null, bye = '', view = 0;
+const STAR = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path fill="currentColor" d="M0-12L3.5-8.5H8.5V-3.5L12 0L8.5 3.500V8.500H3.500L0 12L-3.500 8.500H-8.500V3.500L-12 0L-8.500-3.500V-8.500H-3.500Z"/></svg>';
+const tab = (to, on, key) => h('a', { href: to, 'aria-current': on ? 'page' : null }, t(key));
+
+function outside() {
+  const fresh = location.hash === '#new', box = h('div.door'), tabs = h('nav.ways', null, tab('#in', !fresh, 'enter'), tab('#new', fresh, 'newTab')), note = bye ? h('p.dev', { role: 'status' }, bye) : null; bye = '';
+  main.className = 'enter'; main.replaceChildren(h('section.form', null, tabs, note, box), h('aside', null, h('div.motif', { 'aria-hidden': 'true' }), h('div.say-so', null, h('h2', null, t('asideH')), h('ul', null, t('aside').map((x) => h('li', null, x)))), h('img', { src: 'sight/umayyad.webp', alt: '', width: 1370, height: 1200 })));
+  signing({ config: () => config, fresh, show: (kids) => { box.replaceChildren(...kids.flat().filter(Boolean)); const top = $('h2', box); if (top) top.outerHTML = top.outerHTML.replace(/h2/g, 'h1'); return box; }, done: () => { history.replaceState(null, '', location.pathname); draw(); scrollTo(0, 0); } });
+}
+
+async function inside() {
+  const now = ++view; if (main.className !== 'mypage') { main.className = 'mypage'; main.replaceChildren(h('p.fine', null, t('loading'))); }
+  let u; try { u = await get('/users/me'); } catch (e) { if (now !== view || !user()) return; main.replaceChildren(h('p', null, wrong(e)), h('button.btn', { type: 'button', onclick: inside }, t('retry'))); return; }
+  if (now !== view) return; setUser({ first_name: u.first_name, last_name: u.last_name, governorate: u.governorate });
+  const star = h('span.star', { 'aria-hidden': 'true' }), fact = (n, k) => h('div', null, h('dt', null, t(k)), h('dd', null, String(n ?? 0)));
+  star.innerHTML = STAR; star.append(h('b', null, [...u.first_name][0] ?? ''));
+
+  const say = h('p.fine', { role: 'status' }), locked = !!u.alias_change_from;
+  const f = h('form.fields', { onsubmit: (e) => busy(e, f, say, async () => {
+    const v = (n) => f.elements[n].value.trim(), patch = { first_name: v('a'), last_name: v('b'), locale: lang, ...(v('g') ? { governorate: v('g') } : {}), ...(v('p') !== (u.phone ?? '') ? { phone: v('p') || null } : {}), ...(v('n') !== (u.alias ?? '') ? { alias: v('n') || null } : {}) };
+    u = await put('/users/me', 'PATCH', patch); setUser({ first_name: u.first_name, last_name: u.last_name, governorate: u.governorate }); await inside(); $('.kept').textContent = t('kept');
+  }) }, h('div.pairs', null, nameFields(u)), placeField(u.governorate),
+  h('label', null, t('alias'), h('input', { name: 'n', minLength: 2, maxLength: 30, autocomplete: 'off', value: u.alias ?? '' }), h('small', null, locked ? t('aliasFrom', { t: when(u.alias_change_from) }) : t('aliasP'))),
+  h('label', null, t('mobile'), h('input', { name: 'p', type: 'tel', inputMode: 'tel', autocomplete: 'tel', maxLength: 40, dir: 'ltr', value: u.phone ?? '', placeholder: '09…' }), h('small', null, t('mobileP'))),
+  h('button.btn', { type: 'submit' }, t('keepIt')));
+
+  const gone = h('div'); const ask = () => gone.replaceChildren(h('p.sub', null, t('goodbyeP')), h('button.link', { type: 'button', onclick: goodbye }, t('goodbyeGo')));
+  async function goodbye(e) {
+    const say2 = h('p.fine', { role: 'status' }), b = e.target; if (u.live_claims) { gone.replaceChildren(h('p.sub', null, t('goodbyeBusy'))); return; }
+    b.after(say2); const sent = await busy(null, gone, say2, () => post('/auth/email/start', { email: u.email, locale: lang })); if (!sent) return;
+    const g = h('form.fields', { onsubmit: (x) => busy(x, g, say2, async () => { await put('/users/me', 'DELETE', { code: typedCode(g) }); bye = t('goodbyeDone'); await signOut(); }) }, codeField(), shownCode(sent.dev_code, () => g, false), h('p.row', null, h('button.btn.line', { type: 'submit' }, t('goodbyeYes')), h('button.link', { type: 'button', onclick: ask }, t('goodbyeNo'))));
+    gone.replaceChildren(h('p.sub', null, t('goodbyeCode', { email: u.email })), g, say2); g.elements.c.focus();
+  }
+  ask();
+  const shops = (u.providers ?? []).filter((p) => p.name);
+  main.replaceChildren(
+    h('section.hi', null, star, h('div', null, h('h1', null, t('hello', { n: u.first_name })), h('p.sub', null, h('span', { dir: 'ltr' }, u.email ?? u.phone ?? ''), u.verified ? h('span.mark.ok', null, t('verified')) : null)), h('dl.count', null, fact(u.live_claims, 'openNow'), fact(u.completed_pickups, 'got'), fact(u.completed_handovers, 'gave'))),
+    h('nav.go-to', null, h('a.btn', { href: 'offers.html#mine' }, t('mine')), h('a.btn.line', { href: 'offers.html#offers' }, t('myOffers')), h('a.btn.line', { href: 'offers.html' }, t('title'))),
+    h('div.two', null, h('section', null, h('h2', null, t('dataH')), f, say, h('p.kept.fine', { role: 'status' })),
+      h('div', null, h('section', null, h('h2', null, t('myShops')), shops.length ? h('ul.plainlist', null, shops.map((p) => h('li.shop', null, h('b', null, p.name), h('span', null, t(`shopKinds.${p.kind}`) ?? '')))) : h('p.sub', null, t('noShopsMine')), h('p.row', null, h('a.btn.line', { href: 'offers.html#add' }, t('addShop')))),
+        h('section', null, h('button.btn.line', { type: 'button', onclick: () => signOut() }, t('outH'))), u.email ? h('section', null, h('h2', null, t('goodbyeH')), gone) : null)));
+}
+
+function draw() {
+  root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.title = `${t('name')}: ${t(user() ? 'me' : location.hash === '#new' ? 'newTab' : 'enter')}`;
+  for (const e of $$('[data-t]')) e.textContent = t(e.dataset.t); $('#lang').lang = t('otherLang'); if ($('#demo')) $('#demo').hidden = !demo; showMode();
+  if (user()) inside(); else { view++; outside(); }
+}
+$('#lang').addEventListener('click', () => { setLang(lang === 'ar' ? 'en' : 'ar'); spread(draw); });
+addEventListener('hashchange', () => { if (!user()) draw(); });
+let was = !!user(); onSession((u) => { if (!!u === was) return; was = !!u; if (!u) draw(); });
+get('/config').then((c) => { config = c; }).catch(() => {}).finally(draw);

@@ -8,7 +8,7 @@ window.TEXT = {
     aim: 'لمّة معمولة لهالشي: البايع بيحافظ على جزء من راسماله، والناس بتستفيد، بمنتجات ضمن الصلاحية وللاستهلاك المباشر.',
     see: 'شوف العروض', give: 'اعرض منتجك',
     ways: 'شوف المحلات المسجّلة حواليك وعروضها، احكي مع البايع، واحجز أو خليه يوصل لعنوانك. الدفع باليد، خارج التطبيق.',
-    sights: 'قلعة حلب، وسوق الحميدية بدمشق، وناعورة حماة، مجموعين بالنقشة',
+    sights: 'صور من سوريا', sightNames: ['قلعة حلب', 'ناعورة حماة', 'الجامع الأموي بدمشق', 'قلعة الحصن بريف حمص'], me: 'حسابي',
     aroundH: 'شو في حواليك هلأ؟', aroundP: 'اختار محافظتك، وشوف المحلات المسجّلة شارع بشارع.', place: 'المحافظة', all: 'كل العروض', addShop: 'سجّل محلك', mapOpen: 'افتح الخريطة كاملة', sample: 'المحلات والعروض هون عينات للتجربة.', noneHere: 'ما في عروض بهالمحافظة هلأ.', wait: 'لحظة…', twoFingers: 'حرّك الخريطة بإصبعتين', ctrl: 'Ctrl مع الدولاب للتقريب',
     howH: 'كيف بتمشي؟', how: [
       { h: 'شوف', p: 'المحلات المسجّلة حواليك على الخريطة، وكل عرض معه سعره وتاريخ صلاحيته.' },
@@ -44,7 +44,7 @@ window.TEXT = {
     aim: 'That is what Lamma is for: sellers keep part of their capital and people benefit, with products that are within their date and for direct consumption.',
     see: 'See the offers', give: 'Offer a product',
     ways: 'See the registered shops around you and what they offer, talk to the seller, then reserve it or have it sent to your address. You pay by hand, outside the app.',
-    sights: 'The Citadel of Aleppo, Souq al-Hamidiyya in Damascus and a noria of Hama, joined by the ornament',
+    sights: 'Pictures from Syria', sightNames: ['Citadel of Aleppo', 'Noria of Hama', 'Umayyad Mosque, Damascus', 'Krak des Chevaliers, Homs'], me: 'My account',
     aroundH: 'What is around you now?', aroundP: 'Pick your governorate and see the registered shops, street by street.', place: 'Governorate', all: 'All offers', addShop: 'Add your shop', mapOpen: 'Open the full map', sample: 'The shops and offers here are samples.', noneHere: 'No offers in this governorate right now.', wait: 'One moment…', twoFingers: 'Use two fingers to move the map', ctrl: 'Use Ctrl and the wheel to zoom',
     howH: 'How it works', how: [
       { h: 'Look', p: 'The registered shops around you on the map, and every offer with its price and expiry date.' },

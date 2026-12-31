@@ -56,4 +56,6 @@ export async function upload(photo) {
 }
 
 export async function signIn(path, body) { const t = await send('POST', path, body, {}); keepTokens(t); return t.user; }
+/** The account changed: the name in the header follows. */
+export const setUser = (u) => { if (session) write({ ...session, user: { ...session.user, ...u } }); };
 export async function signOut() { const s = session; write(null); if (s) await send('POST', '/auth/logout', { refresh_token: s.refresh }, {}).catch(() => {}); }
