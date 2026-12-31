@@ -73,11 +73,9 @@ main > section:not(.hero, .page, .stage, .side) { padding: clamp(56px, 7.4vw, 96
 .lead { margin-top: 18px; color: var(--soft); font-size: clamp(1rem, 1.25vw, 1.1rem); text-wrap: pretty; } .lead + .lead { margin-top: 12px; } .lead.strong { color: var(--ink); font-weight: 600; }
 .hero .fine { margin-top: 20px; }
 
-/* Four sights, one after the other (site.js). The gold star is the one that shows; a press on a star stays with it. */
+/* Four sights of about one size, one after the other (site.js). */
 .sight { opacity: 0; transition: opacity 1.4s ease; } .sight.on { opacity: 1; }
-.which { position: absolute; z-index: 2; bottom: 18px; inset-inline-end: 0; width: calc(var(--u) * 737); display: flex; justify-content: center; pointer-events: none; }
-.which > div { display: flex; align-items: center; padding: 0 8px 0 8px; padding-inline-start: 16px; min-height: 40px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); pointer-events: auto; } .which b { font-weight: 600; font-size: .95rem; margin-inline-end: 8px; min-width: 7.6em; }
-.which button { width: 30px; height: 40px; padding: 0; border: 0; background: none; color: color-mix(in oklab, var(--soft) 45%, var(--card)); display: grid; place-items: center; } .which button[aria-pressed=true] { color: var(--gold); } .which svg { width: 15px; height: 15px; } .which button[aria-pressed=true] svg { width: 21px; height: 21px; }
+#hold:focus { top: 76px; border: 0; min-height: 44px; border-radius: 12px; }
 #who { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--ink); text-decoration: none; } .top:not(.bar) #who { margin-inline-start: auto; } #who svg { color: var(--tone); }
 
 /* The name is written by hand while the page gets ready (intro.js). */
@@ -176,14 +174,13 @@ footer { padding: 56px 0; } footer .wrap { display: grid; gap: 28px; }
   .top #lang { width: 44px; padding: 0; font-size: 0; } .top #lang::after { content: "En"; font-size: .97rem; } :root[lang=en] .top #lang::after { content: "ع"; }
   .hero { --W: min(150vw, max(100vw, 740px)); --u: calc(var(--W) / 585); display: block; min-height: 0; }
   .motif { --at: calc(50vw - var(--u) * 60) calc(var(--u) * 144) / calc(var(--u) * 120); background: linear-gradient(var(--tone) calc(var(--u) * 330), color-mix(in srgb, var(--tone) 22%, transparent) calc(var(--u) * 410)); -webkit-mask: var(--orn) var(--at); mask: var(--orn) var(--at); }
-  .which { bottom: auto; top: calc(var(--u) * 334 - 20px); width: 100%; }
   .top:not(.bar) #who { grid-area: 1 / 3; justify-self: end; margin: 0; margin-inline-end: 104px; padding: 0; width: 44px; justify-content: center; } #who span { display: none; }
   .art.wide { display: none; } .art.slim { display: block; inset-inline: auto; left: calc(50vw - var(--W) / 2); width: var(--W); height: calc(var(--u) * 394); }
-  .hero .words { width: min(100%, 660px); margin: 0 auto; padding: calc(var(--u) * 343 + 38px) 20px 44px; text-align: center; } .hero h1 { font-size: clamp(1.8rem, 9.2vw, 2.6rem); }
+  .hero .words { width: min(100%, 660px); margin: 0 auto; padding: calc(var(--u) * 343 + 20px) 20px 44px; text-align: center; } .hero h1 { font-size: clamp(1.8rem, 9.2vw, 2.6rem); }
   .hero .lead, .hero .fine { text-wrap: balance; } .lead { margin-top: 12px; } .go { justify-content: center; margin-top: 24px; } .go .btn { flex: 1 1 0; max-width: 220px; padding: 0 10px; white-space: nowrap; } .hero .fine { margin-top: 16px; }
 }
 @media (min-width: 541px) and (max-width: 799px), (min-width: 541px) and (max-width: 1000px) and (orientation: portrait) {  /* more of the drawing shows, so the pictures in it are larger */
-  .art .i-citadel { transform: translate(-68.4px, -48.1px) scale(1.394); } .art .i-noria { transform: translate(-30.7px, -33.9px) scale(1.170); } .art .i-umayyad { transform: translate(-98.8px, -45.5px) scale(1.452); } .art .i-krak { transform: translate(-75.9px, -50.0px) scale(1.391); }
+  .art .i-citadel { transform: translate(-68.4px, -38.2px) scale(1.394); } .art .i-noria { transform: translate(-37.3px, -24.0px) scale(1.209); } .art .i-umayyad { transform: translate(-85.3px, -33.5px) scale(1.386); } .art .i-krak { transform: translate(-64.4px, -45.7px) scale(1.391); }
 }
 @media (min-width: 700px) and (max-width: 799px), (min-width: 700px) and (max-width: 1000px) and (orientation: portrait) { .hero h1 { font-size: clamp(2.6rem, 5.8vw, 3.2rem); } .hero .lead { font-size: 1.15rem; } .hero .words { padding-bottom: 64px; } }
 @media (max-width: 699px) {

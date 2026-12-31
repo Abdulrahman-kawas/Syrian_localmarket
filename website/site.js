@@ -15,13 +15,10 @@ const grid = () => {
 Light($('#wall'), { grid });
 
 // --- four sights, one after the other. The next photograph is fetched only shortly before its turn.
-const STAR = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M0-12L3.5-8.5H8.500V-3.500L12 0L8.500 3.500V8.500H3.500L0 12L-3.500 8.500H-8.500V3.500L-12 0L-8.500-3.500V-8.500H-3.500ZM0-3.600A3.600 3.600 0 1 0 0 3.600A3.600 3.600 0 1 0 0-3.600Z"/></svg>';
 const arts = $$('.art').map((a) => $$('.sight', a)), still = matchMedia('(prefers-reduced-motion: reduce)'); let at = 0, stay = still.matches, clock = 0, seen = true;
 const fetched = {}, bring = (i) => fetched[i] ??= new Promise((ok, no) => { const [first] = arts, img = $('image', first[i]), src = img.dataset.href; if (!src) return ok(); const p = new Image(); p.onload = () => { for (const a of arts) { const e = $('image', a[i]); e.setAttribute('href', src); } ok(); }; p.onerror = () => { delete fetched[i]; no(); }; p.src = src; });
-function sign() {
-  $('.sights').setAttribute('aria-label', t('sightNames')[at]);
-  $('.which').replaceChildren(h('div', null, h('b', null, t('sightNames')[at]), t('sightNames').map((n, i) => { const b = h('button.quiet', { type: 'button', 'aria-label': n, title: n, 'aria-pressed': String(i === at), onclick: () => { stay = true; clearTimeout(clock); show(i).then(() => $$('.which button')[i].focus({ preventScroll: true })); } }); b.innerHTML = STAR; return b; })));
-}
+const sign = () => { $('.sights').setAttribute('aria-label', t('sightNames')[at]); $('#hold').textContent = t(stay ? 'goOn' : 'hold'); };
+$('#hold').addEventListener('click', () => { stay = !stay; sign(); next(); });  // for the keyboard: shown only when it has the focus
 async function show(i) { try { await bring(i); } catch { return; } at = i; for (const a of arts) a.forEach((g, k) => g.classList.toggle('on', k === i)); sign(); next(); }
 function next() { clearTimeout(clock); if (stay || !seen || document.hidden) return; const i = (at + 1) % arts[0].length; clock = setTimeout(() => { bring(i).catch(() => {}); clock = setTimeout(() => show(i), 2500); }, 4500); }
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; next(); }).observe($('.hero')); document.addEventListener('visibilitychange', next);
