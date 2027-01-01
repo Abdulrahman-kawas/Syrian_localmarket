@@ -157,7 +157,7 @@ def test_answers_are_compressed(client) -> None:
 def test_config_tells_no_secret(client, monkeypatch) -> None:
     answer = client.get(f"{API}/config")
     body = answer.json()
-    assert body["app"] == {"name_ar": "فرصة", "name_en": "Forsa", "min_version": "1.0.0"}
+    assert body["app"] == {"name_ar": "لمّة", "name_en": "Lamma", "min_version": "1.0.0"}
     off = {"push": False, "whatsapp": False, "email": False, "ai": False}
     assert body["features"] == {**off, "delivery": True}
     assert body["map"]["provider"] == "openfreemap"

@@ -169,7 +169,7 @@ def test_smtp(monkeypatch, security: str) -> None:
         user="app",
         password="secret",
         security=security,
-        sender="Forsa <no-reply@example.com>",
+        sender="Lamma <no-reply@example.com>",
     )
     service.send("layla@example.com", "رمز التسجيل: 123456", "رمزك:\n\n123456\n")
     log = _Smtp.log

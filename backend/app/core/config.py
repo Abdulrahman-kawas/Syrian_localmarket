@@ -105,8 +105,8 @@ class Settings(BaseSettings):
     # --- Application ---------------------------------------------------------
     app_env: Literal["development", "test", "staging", "production"] = "development"
     app_debug: bool = False
-    app_name_ar: str = "فرصة"
-    app_name_en: str = "Forsa"
+    app_name_ar: str = "لمّة"
+    app_name_en: str = "Lamma"
     min_app_version: str = "1.0.0"
     api_prefix: str = "/api/v1"
     allowed_hosts: StrList = Field(default_factory=lambda: ["*"])

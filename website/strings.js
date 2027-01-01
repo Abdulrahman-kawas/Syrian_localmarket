@@ -1,9 +1,9 @@
 // Every sentence of the first page and of "in detail", in both languages. [data-t] in the HTML names a key; {x} is filled in by the script.
 window.TEXT = {
   ar: {
-    title: 'لمّة: أكل قرّب تاريخه، بسعر أقل أو هدية', name: 'لمّة', other: 'English', skip: 'للمحتوى',
+    title: 'لمّة: أكل قرّب يخلص تاريخه، بسعر أقل أو هدية', name: 'لمّة', other: 'English', skip: 'للمحتوى',
     navStory: 'القصة', navHow: 'كيف بتمشي', navSell: 'للبايعين', navOffers: 'العروض والخريطة', me: 'حسابي', tabsH: 'تنقّل', tabHome: 'الرئيسية', tabOffers: 'العروض', tabGive: 'اعرض',
-    h1a: 'قرّب تاريخه،', h1b: 'نزل سعره.', lead: 'لمّة سوق لكل سوريا. محلات وبيوت بيعرضوا أكل ضمن صلاحيته، بسعر أقل أو هدية، وإنت بتحجز القريب منك.', see: 'شوف العروض', near: 'قريب مني', wheat: 'سنابل قمح بالشمس',
+    h1a: 'قرّب يخلص تاريخه،', h1b: 'نزل سعره.', lead: 'لمّة سوق لكل سوريا. محلات وبيوت بيعرضوا أكل ضمن صلاحيته، بسعر أقل أو هدية، وإنت بتحجز القريب منك.', see: 'شوف العروض', near: 'قريب مني', wheat: 'سنابل قمح بالشمس',
     storyH: 'كلنا منحتاج بعض.', people: [
       ['بايع عنده برغل', 'عشر أكياس، وباقي لتاريخهم أسبوعين. بينزّلهم بسعر أقل، وبيرجعله جزء من راسماله.'],
       ['وبيت اشترى أكتر من حاجته', 'عدس أو بيض أو رغيف: بيقدّموه هدية لحدا بيستفيد منه.'],
@@ -14,7 +14,7 @@ window.TEXT = {
     streets: 'محلات مسجّلة، شارع بشارع', wait: 'لحظة…', twoFingers: 'حرّك الخريطة بإصبعتين', ctrl: 'Ctrl مع الدولاب للتقريب',
     howH: 'كيف بتمشي؟', steps: [['شوف', 'التخفيض والتاريخ مبيّنين للكل.'], ['احجز', 'احكي مع صاحب العرض، واحجز بلا دفع مسبق.'], ['استلم', 'من عنده، أو لعنوانك إذا بيوصّل. والدفع باليد.']],
     safeL: 'السلامة', safe: ['التاريخ مكتوب على كل عرض، والعرض للناس بيوقف مع آخر يوم فيه.', 'المحل الموثّق جنبه علامة، وكل تسليم إلو سجل.'], howMore: 'التفاصيل والسلامة',
-    sellH: 'عندك شي قرّب تاريخه؟', sellP: 'صوّره، واكتب اسمه، ومن أي يوم لأي يوم. محل أو معمل أو بيت، حبة وحدة أو كرتونة: أهلا وسهلا.', sell: 'اعرض منتجك', addShop: 'سجّل محلك على الخريطة', prices: [['بسعر أقل', 'إنت بتحدد قديش'], ['بالرسمال', 'بلا ربح وبلا خسارة'], ['هدية', 'حصة لكل شخص']],
+    sellH: 'عندك شي قرّب يخلص تاريخه؟', sellP: 'صوّره، واكتب اسمه، ومن أي يوم لأي يوم. محل أو معمل أو بيت، حبة وحدة أو كرتونة: أهلا وسهلا.', sell: 'اعرض منتجك', addShop: 'سجّل محلك على الخريطة', prices: [['بسعر أقل', 'إنت بتحدد قديش'], ['بالرسمال', 'بلا ربح وبلا خسارة'], ['هدية', 'حصة لكل شخص']],
     gatherH: 'معالم من كل سوريا سوا على خط واحد', foot: 'الناس لبعضها', photos: 'الصور ومصوّروها', govH: 'عروض محافظتك',
     talkH: 'شكوى أو اقتراح', talkP: 'صار معك شي، أو عندك فكرة تحسّن لمّة؟ اكتبها هون، وما بدها حساب.', complaint: 'شكوى', idea: 'اقتراح', letterL: 'احكيلنا', reach: 'إيميلك أو رقمك', reachP: '(إذا بتحب نرد عليك)', sendIt: 'ابعت', sentOk: 'وصلت كلمتك. شكراً لأنك كتبتلنا.', sentDemo: 'شكراً لأنك كتبت. هاي نسخة تجربة، فكلمتك ما انبعتت لحدا.', whatsapp: 'واتساب', instagram: 'إنستغرام', facebook: 'فيسبوك', soon: 'قريباً',
     // --- in detail (how.html)
@@ -35,7 +35,7 @@ window.TEXT = {
   en: {
     title: 'Lamma: food close to its date, for less or as a gift', name: 'Lamma', other: 'عربي', skip: 'Skip to content',
     navStory: 'The story', navHow: 'How it works', navSell: 'For sellers', navOffers: 'Offers and map', me: 'My account', tabsH: 'Go to', tabHome: 'Home', tabOffers: 'Offers', tabGive: 'Give',
-    h1a: 'Close to its date,', h1b: 'so it costs less.', lead: 'Lamma is a market for all of Syria. Shops and homes offer food that is within its date, for less or as a gift, and you reserve what is near you.', see: 'See the offers', near: 'Near me', wheat: 'Ears of wheat in the sun',
+    h1a: 'Its date ends soon,', h1b: 'so it costs less.', lead: 'Lamma is a market for all of Syria. Shops and homes offer food that is within its date, for less or as a gift, and you reserve what is near you.', see: 'See the offers', near: 'Near me', wheat: 'Ears of wheat in the sun',
     storyH: 'We all need one another.', people: [
       ['A seller has burghul', 'Ten bags with two weeks left. They go up for less, and part of the capital comes back.'],
       ['A home bought more than it needs', 'Lentils, eggs or a loaf: they give it as a gift to somebody who will use it.'],
@@ -46,7 +46,7 @@ window.TEXT = {
     streets: 'Registered shops, street by street', wait: 'One moment…', twoFingers: 'Use two fingers to move the map', ctrl: 'Use Ctrl and the wheel to zoom',
     howH: 'How it works', steps: [['Look', 'Everybody sees the reduction and the date.'], ['Reserve', 'Talk to the giver, and reserve with nothing to pay in advance.'], ['Get it', 'At their place, or at your address if they deliver. You pay by hand.']],
     safeL: 'Safety', safe: ['The date is written on every offer, and an offer for people ends on its last day.', 'A verified shop carries a mark, and every handover is on record.'], howMore: 'Details and safety',
-    sellH: 'Something close to its date?', sellP: 'Photograph it, name it, and say from which day to which day. Shop, factory or home, one piece or a carton: it is welcome.', sell: 'Offer a product', addShop: 'Put your shop on the map', prices: [['For less', 'you decide by how much'], ['At cost', 'no gain and no loss'], ['A gift', 'one portion for each person']],
+    sellH: 'Something whose date ends soon?', sellP: 'Photograph it, name it, and say from which day to which day. Shop, factory or home, one piece or a carton: it is welcome.', sell: 'Offer a product', addShop: 'Put your shop on the map', prices: [['For less', 'you decide by how much'], ['At cost', 'no gain and no loss'], ['A gift', 'one portion for each person']],
     gatherH: 'Sights from all over Syria standing together', foot: 'Here for one another', photos: 'The photographs and who took them', govH: 'Offers in your governorate',
     talkH: 'Complaint or idea', talkP: 'Did something go wrong, or do you have an idea that makes Lamma better? Write it here. No account needed.', complaint: 'Complaint', idea: 'Idea', letterL: 'Tell us', reach: 'Your e-mail or number', reachP: '(if you would like an answer)', sendIt: 'Send', sentOk: 'We have it. Thank you for writing to us.', sentDemo: 'Thank you for writing. This is a trial version, so your words were not sent to anybody.', whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', soon: 'Soon',
     dTitle: 'Lamma: in detail', back: 'Front page', dH: 'In detail', dP: 'The handover, the share for animals, and goods from factories.', navHand: 'Handover', navAnimals: 'For animals', navFactory: 'Factories',
