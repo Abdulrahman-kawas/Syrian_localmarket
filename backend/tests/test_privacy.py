@@ -150,11 +150,12 @@ def _scene(world: World, *, samia_takes: bool, later: Callable[..., None]) -> Sc
             ok(taker.act(claim, "confirm", {"agree": True}))
     scene.keep("claim_id", "bought", world.deal(baker, bread, taker, quantity=4))
 
-    # And a company is bringing something to one of them (section 31).
+    # And a company is bringing something to one of them (section 31), from a shop of its own again.
+    mill = scene.keep("provider_id", "mill", baker.open_shop(name="مطحنة", lat=33.61))
     company = {"name_ar": "شركة التجربة", "name_en": "Example Shipping", "days": 2}
-    company |= {"governorates": ["SY-DI", "SY-HL"], "collects": True}
+    company |= {"governorates": ["SY-DI", "SY-RD", "SY-HL"], "collects": True}
     carrier = ok(world.admin().post("/admin/carriers", company), 201)["id"]
-    flour = scene.keep("listing_id", "flour", baker.sell(shop["id"], carriers=[carrier]))
+    flour = scene.keep("listing_id", "flour", baker.sell(mill["id"], carriers=[carrier]))
     to = {"carrier_id": carrier, "governorate": "SY-HL", "town": "حلب", "office": True}
     to |= {"name": f"{taker.first_name} بالشحن", "phone": "0955111222"}
     parcel = ok(taker.post("/claims", {"listing_id": flour["id"], "shipping": to}), 201)
