@@ -48,7 +48,7 @@ A visitor sees what there is, where roughly, by how much it is reduced, and its 
 
 See it: `python3 -m http.server 8090` in this folder, then http://localhost:8090.
 
-**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen five pictures melt into the background one after the other, each with its own line; they begin with the wheat and come back to it. The ornament is drawn line by line when the page opens; then a soft golden and green light wanders behind it. It ends before the pictures, so that nothing moves over them. Everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
+**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen five pictures melt into the background one after the other, each with its own line; they begin with the wheat and come back to it. The ornament is drawn line by line when the page opens; then a soft golden and green light wanders behind it. It ends before the pictures, so that nothing moves over them. Everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. Everybody begins with the day look, whatever their device says, until they press the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
 
 Without WebGL 2 the page says that the map cannot be shown. With "reduce motion" nothing moves by itself.
 
