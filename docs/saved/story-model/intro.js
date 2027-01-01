@@ -23,6 +23,6 @@
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const fresh = first && box && !box.getItem('model');
     if (fresh) { try { box.setItem('model', '1'); } catch { /* full */ } open(); } else setTimeout(() => ready || open(), 700);
-    usable(() => { if (!first) return finish(); const p = new Image(); p.onload = p.onerror = finish; p.src = 'story/give.webp'; });
+    usable(() => { if (!first) return finish(); const p = new Image(); p.onload = p.onerror = finish; p.src = 'story/oven.webp'; });
   }
 }
