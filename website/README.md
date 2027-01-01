@@ -6,7 +6,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 |---|---|
 | `index.html` `site.js` | the front page: one sentence that says what Lamma is, one main button and "near me", the story in four pictures, offers and a live street map of the chosen governorate, how it works, for sellers, and writing to us at the very end |
 | `offers.html` `offers.css` `market/` | all offers beside the street map, see below |
-| `how.html` `how.js` | in detail: the handover number, the round of the feed collector, goods of factories |
+| `how.html` `how.js` | in detail: the handover on two phones side by side, a short film that plays by itself (the buyer's and the seller's, at the same moment, by number or by barcode), the way of the feed from a restaurant, a hotel and a factory to a farm, goods of factories |
 | `account.html` | signing in, signing up the first time (`#new`), and for whoever is in their own page: details, pickups, offers, shops, signing out, deleting the account |
 | `photos.html` | who took each photograph, and its licence. A new photograph needs its line there |
 
@@ -34,7 +34,8 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `account.js` | the page `account.html` |
 | `ornament.js` | the ornament behind the first page and behind signing in: its lines are drawn when the page opens, then a soft light wanders behind them. In its light form (`cut`, first page) the colour of the page lies on the light as a finished tile, `img/veil-day.svg` and `img/veil-night.svg`, whose colour has to be the same as `--sky` in `style.css` |
 | `wheat.js` | the field of wheat behind signing in and signing up, a real film (`story/field.mp4`, 0.9 MB; `field-small.mp4`, 0.4 MB, for phones), silent and in a ring; with "reduce motion" or data saving only its first picture |
-| `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between |
+| `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between. "Write it from the picture" is locked and says "soon" until the server has a key (`features.ai` in `/config`) |
+| `paid.js` | "Paid for somebody else": asking a verified shop, its price and its accounts, "I have paid", "it arrived", and the gift that goes up then. No money passes through the site |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
 | `map.js` `syria.js` | the street map: open data (OpenStreetMap through OpenFreeMap) in our own drawing, light and dark. From far away the governorates with the number of their offers |
 | `ui.js` | what all pages share: a card, a price, a date, a distance, and making a photograph smaller in the browser (which also takes out where it was taken) |

@@ -26,20 +26,15 @@
 
   <section id="handover" class="tint">
     <div class="wrap two-up" id="hand">
-      <div class="words"><h2 data-t="handH"></h2><p class="sub" data-t="handP"></p><p class="fine" data-t="other3"></p></div>
-      <div class="desk">
-        <div class="phone"><span data-t="her"></span><img src="img/pic_9.webp" alt="" width="64" height="64"><b dir="ltr">9560</b></div>
-        <div class="act">
-          <p id="ask" role="status"></p>
-          <div id="tiles" dir="ltr"></div>
-          <div id="record" hidden>
-            <dl>
-              <div><dt data-t="from"></dt><dd><b data-t="shopName"></b> <span class="mark ok" data-t="verified"></span><small id="trust"></small></dd></div>
-              <div><dt data-t="to"></dt><dd><b data-t="person"></b> <span class="mark" data-t="alias"></span></dd></div>
-            </dl>
-            <button id="again" class="btn" type="button" data-t="again"></button>
-          </div>
-        </div>
+      <div class="words"><h2 data-t="handH"></h2><p class="sub" data-t="handP"></p>
+        <div id="moves" class="moves" role="group" data-label="handH"></div>
+        <p id="ask" aria-hidden="true"></p><ol id="told" class="unseen"></ol>
+        <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+        <p class="fine" data-t="other3"></p>
+      </div>
+      <div class="phones" aria-hidden="true">
+        <section class="phone"><h3><b data-t="buyer"></b> <span data-t="person"></span></h3><div class="screen"><p class="brand" aria-hidden="true"><svg class="ar" viewBox="0 0 1442 770"><use href="#mark-ar"/></svg><svg class="la" viewBox="0 0 3731 881"><use href="#mark-la"/></svg></p><div id="buyer"></div></div></section>
+        <section class="phone"><h3><b data-t="seller"></b> <span data-t="shopName"></span></h3><div class="screen"><p class="brand" aria-hidden="true"><svg class="ar" viewBox="0 0 1442 770"><use href="#mark-ar"/></svg><svg class="la" viewBox="0 0 3731 881"><use href="#mark-la"/></svg></p><div id="seller"></div></div></section>
       </div>
     </div>
   </section>
@@ -47,7 +42,7 @@
   <section id="animals">
     <div class="wrap two-up">
       <div class="words"><h2 data-t="aniH"></h2><p class="sub" data-t="aniP"></p><ol id="aniList"></ol></div>
-      <div class="trip"><svg id="map" viewBox="0 0 600 300" role="img" data-label="mapLabel"></svg><button id="round" class="btn" type="button" data-t="round"></button></div>
+      <div class="trip"><svg id="map" viewBox="0 0 600 300" role="img" data-label="mapLabel"></svg><p class="fine" data-t="mapLabel"></p><button id="round" class="btn" type="button" data-t="round"></button></div>
     </div>
   </section>
 
