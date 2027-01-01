@@ -7,7 +7,7 @@ import { amount, digits, howMuch, per, word } from './units.js';
 import * as live from './live.js';
 
 let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0));
-const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, shop: null, own: new Set(), items: [], held: [], next: null, total: 0, unread: 0, cats: [], config: null, street: null, counts: {} };
+const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', most: null, hint: '', me: null, ids: null, shop: null, own: new Set(), items: [], held: [], next: null, total: 0, unread: 0, cats: [], config: null, street: null, counts: {} };
 export { wrong };
 
 // ---------- the frame: language, colours, header
@@ -17,7 +17,7 @@ function frame() {
   $('#lang').lang = t('otherLang'); $('#demo').hidden = !demo; $('#h1').textContent = S.all ? t('h1') : `${named(GOVS[gov])}: ${t('h1')}`; if (S.shop) $('#h1').textContent = S.shop.name ? t('shopAll', { n: S.shop.name }) : t('title');
   $('#place').replaceChildren(h('option', { value: '' }, t('all')), ...GOVS.map((g, i) => h('option', { value: i }, named(g)))); $('#place').value = S.all ? '' : gov;
   $('#cat').replaceChildren(h('option', { value: '' }, t('cats')), ...S.cats.map((c) => h('option', { value: c.slug }, c[`name_${lang}`]))); $('#cat').value = S.cat;
-  $('#sort').replaceChildren(...['ending_soon', ...(S.me ? ['nearest'] : []), 'discount', 'newest'].map((k) => h('option', { value: k }, t(k)))); $('#sort').value = S.sort;
+  $('#sort').replaceChildren(...['ending_soon', ...(S.me ? ['nearest'] : []), 'discount', 'newest'].map((k) => h('option', { value: k }, t(k)))); $('#sort').value = S.sort; $('#most').hidden = !S.most; $('#most').replaceChildren(...(S.most ? [t('mostIs', { n: money(S.most) }), h('i', { 'aria-hidden': 'true' }, '×')] : [])); $('#most').setAttribute('aria-label', S.most ? t('mostOff', { n: money(S.most) }) : '');
   for (const b of $$('[data-type]')) b.setAttribute('aria-pressed', b.dataset.type === S.type);
   const u = user(); const who = $('#who'); who.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><span></span>'; who.lastChild.textContent = u ? u.first_name : t('enter'); who.classList.toggle('in', !!u); root.classList.toggle('signed', !!u); who.setAttribute('aria-label', who.lastChild.textContent); rings(); $('#q').hidden = $('#sort').hidden = !u;
   $('#flip').textContent = t(root.classList.contains('onmap') ? 'showList' : 'showMap'); cards();
@@ -29,12 +29,14 @@ const pick = (i) => {  // i: a governorate, or null for the whole country
 };
 
 // ---------- the list
+const NEAR = 25;  // kilometres
 let turn = 0;
-async function load(more = false) {
-  const mine = ++turn, u = user(); if (!more) root.classList.add('busy'); if (!more && !S.items.length) cards();
+/** hint: a word above the list, until something else is looked for. */
+async function load(more = false, hint = '') {
+  const mine = ++turn, u = user(); if (!more) S.hint = hint; if (!more) root.classList.add('busy'); if (!more && !S.items.length) cards();
   try {
     if (u) {
-      const page = await get('/listings', S.ids ? { ids: S.ids.join(',') } : S.shop ? { provider_id: S.shop.id, everywhere: true, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: 'ending_soon', limit: 20, cursor: more ? S.next : null } : { governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: S.sort, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 20, cursor: more ? S.next : null });
+      const page = await get('/listings', S.ids ? { ids: S.ids.join(',') } : S.shop ? { provider_id: S.shop.id, everywhere: true, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: 'ending_soon', limit: 20, cursor: more ? S.next : null } : { governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, max_price: S.most, sort: S.sort, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? NEAR : null, limit: 20, cursor: more ? S.next : null });
       if (mine !== turn) return; S.items = more ? [...S.items, ...page.items] : page.items; S.next = page.has_more ? page.next_cursor : null; S.total = null; if (S.shop && !S.shop.name && page.items[0]) { S.shop.name = page.items[0].provider.name; frame(); } if (!more) held(mine);
     } else {
       const page = await get('/public/offers', { governorate: S.all ? null : CODES[gov], offer_type: S.type, category: S.cat, limit: 24 });
@@ -46,14 +48,16 @@ async function load(more = false) {
 }
 // Reserved right now, in the same place and of the same kind: somebody may wait for them (line.js).
 async function held(mine) {
-  const { items } = S.ids || S.shop ? { items: [] } : await get('/listings', { held: true, governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 8 }).catch(() => ({ items: [] }));
+  const { items } = S.ids || S.shop ? { items: [] } : await get('/listings', { held: true, governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, max_price: S.most, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? NEAR : null, limit: 8 }).catch(() => ({ items: [] }));
   if (mine === turn) { S.held = items; cards(true); }
 }
 function cards(more = false) {
-  const list = $('#cards'), had = more ? list.children.length : 0, busy = root.classList.contains('busy'), signed = !!user(); if (!more) list.replaceChildren(); list.append(...S.items.slice(had).map((o, i) => card(o, { i: had + i, signed })));
+  const list = $('#cards'), had = more ? list.querySelectorAll('.card').length : 0, busy = root.classList.contains('busy'), signed = !!user(); if (!more) list.replaceChildren(); list.append(...S.items.slice(had).map((o, i) => card(o, { i: had + i, signed })));
+  // Nearest first goes on beyond what is near: it is said where that begins.
+  const beyond = S.me && S.sort === 'nearest' && !S.ids && !S.shop ? S.items.findIndex((o) => o.distance_m > NEAR * 1000) : -1; if (beyond >= 0 && !list.querySelector('.beyond')) list.querySelectorAll('.card')[beyond]?.closest('li').before(h('li.beyond', null, t(beyond ? 'beyond' : 'onlyFar', { n: NEAR })));
   if (busy && !S.items.length) list.append(...Array.from({ length: 6 }, () => h('li.wait', { 'aria-hidden': 'true' })));
-  const none = !S.items.length && !S.failed && !busy; $('#none').hidden = !none; $('#everywhere').hidden = S.all && !S.type && !S.cat && !S.q; $('#more').hidden = !S.next; $('#held').hidden = !S.held.length; $('#heldCards').replaceChildren(...S.held.map((o) => card(o, { i: 9, signed })));
-  $('#say').replaceChildren(S.failed ? wrong(S.failed) : none || busy ? '' : signed ? (S.ids || S.shop ? h('button.link', { type: 'button', onclick: () => { S.ids = S.shop = null; home(); frame(); load(); } }, S.shop ? t('showAll') : `${t('only')} · ${t('showAll')}`) : '') : S.total ? h('span', null, h('b', null, many(S.total)), '. ', t('gate')) : '');
+  const none = !S.items.length && !S.failed && !busy; $('#none').hidden = !none; $('#everywhere').hidden = S.all && !S.type && !S.cat && !S.q && !S.most; $('#more').hidden = !S.next; $('#held').hidden = !S.held.length; $('#heldCards').replaceChildren(...S.held.map((o) => card(o, { i: 9, signed })));
+  $('#say').replaceChildren(S.failed ? wrong(S.failed) : none || busy ? S.hint : signed ? (S.ids || S.shop ? h('button.link', { type: 'button', onclick: () => { S.ids = S.shop = null; home(); frame(); load(); } }, S.shop ? t('showAll') : `${t('only')} · ${t('showAll')}`) : S.hint) : S.total ? h('span', null, h('b', null, many(S.total)), '. ', t('gate')) : '');
   if (S.failed) $('#say').append(' ', h('button.link', { type: 'button', onclick: () => load() }, t('retry')));
 }
 
@@ -113,14 +117,28 @@ async function onStreet(label, name, at) {
   const { items } = await get('/shops/on-street', { street: label, lat: at.lat, lng: at.lng }).catch(() => ({ items: [] }));
   open([h('h2', null, t('shopsOn', { s: label })), items.length ? h('ul.plainlist', null, items.map((s) => h('li', null, h('button.rowbtn', { type: 'button', onclick: () => { S.street.go({ center: [s.lng, s.lat], zoom: 17.5 }); shopCard(s); } }, h('b', null, s.name), h('span', null, s.address?.building ? `${t('building')} ${s.address.building}` : t(`shopKinds.${s.kind}`)))))) : h('p', null, t('noShops'))]);
 }
-function here() {
-  if (!navigator.geolocation) return note(t('noPlace')); note(t('locating'));
-  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-    const at = { lat: Math.round(coords.latitude * 1e5) / 1e5, lng: Math.round(coords.longitude * 1e5) / 1e5 }; let c;
-    try { c = await get('/geo/coverage', at); } catch (e) { return note(wrong(e)); }
-    if (!c.supported) { const name = c[`country_name_${lang}`]; return note(name ? t('away', { c: name }) : t('sea')); }
-    note(''); S.me = at; S.sort = 'nearest'; S.all = false; const i = CODES.indexOf(c.governorate); if (i >= 0) { gov = i; keep('gov', i); keep('offers.all', 'no'); } frame(); load(); await showOnMap(at, 14.6); refresh();
-  }, () => note(t('noPlace')), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+/** From now on the list is the one around me. Answers with what stood in the way, or with nothing. */
+async function around() {
+  const coords = await new Promise((ok) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => ok(p.coords), () => ok(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }) : ok(null)); if (!coords) return t('noPlace');
+  const at = { lat: Math.round(coords.latitude * 1e5) / 1e5, lng: Math.round(coords.longitude * 1e5) / 1e5 }; let c;
+  try { c = await get('/geo/coverage', at); } catch (e) { return wrong(e); }
+  if (!c.supported) { const name = c[`country_name_${lang}`]; return name ? t('away', { c: name }) : t('sea'); }
+  S.me = at; S.sort = 'nearest'; S.all = false; const i = CODES.indexOf(c.governorate); if (i >= 0) { gov = i; keep('gov', i); keep('offers.all', 'no'); } return '';
+}
+async function here() {
+  note(t('locating')); const why = await around(); note(why); if (why) return;
+  frame(); load(); await showOnMap(S.me, 14.6); refresh();
+}
+/** What somebody asked for in their own words (ask.js), as filters that stand there to be changed. */
+export async function found({ q, category, offer_type: type, governorate, near, max_price: most, sort }) {
+  onShut = null; if (sheet.open) sheet.close(); home(); flip(false); scrollTo(0, 0); root.classList.add('busy'); cards();
+  Object.assign(S, { ids: null, shop: null, me: null, type: type ?? '', cat: category ?? '', q: q ?? '', most, sort: sort && sort !== 'nearest' ? sort : 'ending_soon' }); $('#q').value = S.q; let hint = '';
+  if (near || (sort === 'nearest' && !governorate)) { const order = S.sort; $('#say').textContent = t('locating'); hint = await around(); if (!hint && sort && sort !== 'nearest') S.sort = order; }
+  else if (governorate) { gov = CODES.indexOf(governorate); keep('gov', gov); S.all = false; keep('offers.all', 'no'); }
+  frame(); await load(false, hint);
+  // Nothing of that name: whatever there is of its kind.
+  if (!S.items.length && !S.failed && S.q && S.cat) { const kind = S.cats.find((c) => c.slug === S.cat)?.[`name_${lang}`] ?? ''; S.q = $('#q').value = ''; await load(false, t('askLess', { q, c: kind })); }
+  if (S.street) { S.street.go(S.me ? { center: [S.me.lng, S.me.lat], zoom: 14.6 } : S.all ? WHOLE : { center: [centre().lng, centre().lat], zoom: S.closeUp }); refresh(); }
 }
 
 // ---------- one dialog for everything
@@ -131,7 +149,8 @@ export function open(kids, { name = '', shut = null, left = null } = {}) {
   clearInterval(tick); gone(); onShut = shut; onGone = left; sheet.className = name; sheet.replaceChildren(h('button.x', { type: 'button', 'aria-label': t('close'), onclick: () => sheet.close() }, '×'), h('div.in', null, kids));
   const title = $('h2', sheet); if (title) { title.id = 'sheetTitle'; sheet.setAttribute('aria-labelledby', 'sheetTitle'); } if (!sheet.open) sheet.showModal(); return sheet;
 }
-sheet.addEventListener('close', () => { clearInterval(tick); gone(); clearTimeout(watch); S.street?.colourStreet(null); const f = onShut; onShut = null; f?.(); });
+// The word of closing comes a moment later. By then something new may stand there, and it must not lose its place.
+sheet.addEventListener('close', () => { if (sheet.open) return; clearInterval(tick); gone(); clearTimeout(watch); S.street?.colourStreet(null); const f = onShut; onShut = null; f?.(); });
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 const home = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
 const oops = (at, e) => { at.textContent = wrong(e); at.classList.add('bad'); };
@@ -258,9 +277,9 @@ live.on('refresh', soon);
 
 // ---------- addresses inside the page, and the start
 function go() {
-  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'keep' && v) return import('./keep.js').then((m) => m.page({ home }, v)); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'chats' || (k === 'who' && v)) return (v ? import('./line.js').then((m) => m.people({ home }, v)) : import('./talk.js').then((m) => m.chats({ home, fresh }))); if (k === 'news') return import('./notices.js').then((m) => m.list({ home, seen: fresh })); if (k === 'alerts') return import('./alerts.js').then((m) => m.page({ S, sight, centre, home })); if (k === 'shop' && v) return shopOnly(v); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (k === 'bills' || (k === 'bill' && v) || k === 'receipt') return import('./bills.js').then((m) => k === 'bill' ? m.one({ home }, v) : k === 'bills' ? m.all({ home }, v === 'sold' ? 'seller' : 'buyer') : m.check({ home }, v)); if (sheet.open && !k) sheet.close();
+  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'keep' && v) return import('./keep.js').then((m) => m.page({ home }, v)); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'chats' || (k === 'who' && v)) return (v ? import('./line.js').then((m) => m.people({ home }, v)) : import('./talk.js').then((m) => m.chats({ home, fresh }))); if (k === 'news') return import('./notices.js').then((m) => m.list({ home, seen: fresh })); if (k === 'help') return import('./ask.js').then((m) => m.page({ S, home }, v)); if (k === 'alerts') return import('./alerts.js').then((m) => m.page({ S, sight, centre, home })); if (k === 'shop' && v) return shopOnly(v); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (k === 'bills' || (k === 'bill' && v) || k === 'receipt') return import('./bills.js').then((m) => k === 'bill' ? m.one({ home }, v) : k === 'bills' ? m.all({ home }, v === 'sold' ? 'seller' : 'buyer') : m.check({ home }, v)); if (sheet.open && !k) sheet.close();
   if (k === 'add') return import('./shop.js').then((m) => m.addShop({ S, sight, centre, home, door, done(p) { if (S.afterShop) { const f = S.afterShop; S.afterShop = null; home(); return f(p); } home(); showOnMap(p, 17.5).then(refresh); } }));
-  if (k === 'sell') return import('./sell.js').then((m) => m.sell({ S, sight, centre, home, door, gov: CODES[gov], done() { load(); refresh(); } }));
+  if (k === 'sell') return Promise.all([import('./sell.js'), ready]).then(([m]) => m.sell({ S, sight, centre, home, door, gov: CODES[gov], done() { load(); refresh(); } }));
 }
 /** Only what one shop offers. */
 function shopOnly(id) {
@@ -270,20 +289,21 @@ function shopOnly(id) {
 addEventListener('hashchange', go);
 $('#place').addEventListener('change', (e) => { S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(e.target.value === '' ? null : Number(e.target.value)); });
 $('#lang').addEventListener('click', () => { setLang(lang === 'ar' ? 'en' : 'ar'); spread(() => { frame(); S.street?.look(sight()); }); if (S.street) setTimeout(refresh, 400); });
-$('#near').addEventListener('click', here);
+$('#near').addEventListener('click', here); $('#most').addEventListener('click', () => { S.most = null; again(); });
 $('#zoom').addEventListener('click', (e) => { const z = e.target.closest('[data-z]')?.dataset.z; if (z) S.street?.map.zoomTo(S.street.map.getZoom() + Number(z)); });
 const again = () => { frame(); load(); refresh(); };
 $('#filters').addEventListener('click', (e) => { const b = e.target.closest('[data-type]'); if (b) { S.type = b.dataset.type; again(); } });
 $('#filters').addEventListener('submit', (e) => { e.preventDefault(); S.q = $('#q').value.trim(); load(); refresh(); });
 $('#cat').addEventListener('change', (e) => { S.cat = e.target.value; again(); }); $('#sort').addEventListener('change', (e) => { S.sort = e.target.value; load(); });
 let typed = 0; $('#q').addEventListener('input', (e) => { clearTimeout(typed); typed = setTimeout(() => { S.q = e.target.value.trim(); load(); refresh(); }, 350); });
-$('#everywhere').addEventListener('click', () => { S.type = S.cat = S.q = ''; $('#q').value = ''; S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(null); }); $('#more').addEventListener('click', () => load(true));
+$('#everywhere').addEventListener('click', () => { S.type = S.cat = S.q = ''; S.most = null; $('#q').value = ''; S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(null); }); $('#more').addEventListener('click', () => load(true));
 addEventListener('theme', () => S.street?.look(sight())); onSession(() => frame());
 // The picture of the pressed card grows into the offer.
 document.addEventListener('click', (e) => { const c = e.target.closest('a.card'); if (!c || e.metaKey || e.ctrlKey || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return; e.preventDefault(); const img = $('img', c); img.style.viewTransitionName = 'food'; const t0 = document.startViewTransition(async () => { img.style.viewTransitionName = ''; history.pushState(null, '', c.getAttribute('href')); await offer(c.dataset.id); }); t0.finished.catch(() => {}); });
 
+const ready = get('/config').then((c) => { S.config = c; }).catch(() => {});  // which buttons there are depends on it
 frame(); load(); go(); if (user()) fresh(); live.start(); if (live.waiting()) import('./talk.js');  // what could not be sent before the page was closed
-const first = [get('/config').then((c) => { S.config = c; }).catch(() => {}), get('/governorates').then((l) => { S.centres = Object.fromEntries(l.map((g) => [g.code, g.center])); }).catch(() => {})];
+const first = [ready, get('/governorates').then((l) => { S.centres = Object.fromEntries(l.map((g) => [g.code, g.center])); }).catch(() => {})];
 Promise.all(first).then(() => { if (wideScreen.matches) toStreets(); else wideScreen.addEventListener('change', (e) => e.matches && toStreets().then(() => S.street?.map.resize())); });
 get('/public/map').then((m) => { S.counts = Object.fromEntries(m.items.map((i) => [i.governorate, i.offers])); refresh(); }).catch(() => {});
 get('/categories').then((l) => { S.cats = l; frame(); }).catch(() => {});

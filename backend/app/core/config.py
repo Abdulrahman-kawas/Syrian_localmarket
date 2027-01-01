@@ -209,7 +209,8 @@ class Settings(BaseSettings):
     ai_provider: str = "none"
     ai_model: str = ""
     ai_timeout_seconds: float = Field(default=20, gt=0, le=60)
-    # Every picture costs the operator a little, so both are counted over 24 hours.
+    # Every picture and every question costs the operator a little: counted over 24 hours,
+    # pictures and questions apart.
     ai_daily_limit_per_user: int = Field(default=20, ge=1)
     ai_daily_limit_total: int = Field(default=500, ge=1)
     anthropic_api_key: str = _secret()

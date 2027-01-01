@@ -77,6 +77,7 @@ administrators only.
 | `POST /users/me/notices/read` | U | mark as read |
 | `GET, PATCH /users/me/alerts` | U | the shops I want to hear of, how far away they may be, and from where |
 | `PUT, DELETE /users/me/alerts/shops/{provider_id}` | U | one shop more, one less |
+| `POST /ask` | U | a sentence in my own words: which filters it means, or which ready answers |
 | `GET /blocks` | U | whom I blocked |
 | `POST /blocks` | U | block the other side of a claim or conversation |
 | `DELETE /blocks/{block_id}` | U | undo |

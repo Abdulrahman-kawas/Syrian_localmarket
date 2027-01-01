@@ -227,6 +227,8 @@ _BUDGETS: dict[str, tuple[int, int]] = {
     "invoice_check": (60, 3600),
     "draft": (settings.ai_daily_limit_per_user, 86400),
     "draft_total": (settings.ai_daily_limit_total, 86400),
+    "ask": (settings.ai_daily_limit_per_user, 86400),
+    "ask_total": (settings.ai_daily_limit_total, 86400),
 }
 _ANONYMOUS_PER_MINUTE = 300
 _SIGNED_IN_PER_MINUTE = 600

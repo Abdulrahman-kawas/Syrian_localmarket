@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from app.api import (
     admin,
     admin_market,
+    ask,
     auth,
     claims,
     complaints,
@@ -37,6 +38,7 @@ for module in (
     providers,
     media,
     drafts,
+    ask,
     listings,
     map_api,
     geo,

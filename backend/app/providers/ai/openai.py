@@ -29,9 +29,12 @@ class OpenAiFormat:
         self._client = client or http_client()
 
     def fill(
-        self, *, rules: str, question: str, picture: bytes, form: dict[str, Any]
+        self, *, rules: str, question: str, form: dict[str, Any], picture: bytes | None = None
     ) -> dict[str, Any]:
-        address = f"data:image/jpeg;base64,{base64.b64encode(picture).decode()}"
+        content: list[dict[str, Any]] = [{"type": "text", "text": question}]
+        if picture is not None:
+            address = f"data:image/jpeg;base64,{base64.b64encode(picture).decode()}"
+            content.insert(0, {"type": "image_url", "image_url": {"url": address}})
         answer = request_json(
             self._client,
             "The AI service",
@@ -44,13 +47,7 @@ class OpenAiFormat:
                 "max_completion_tokens": MAX_TOKENS,
                 "messages": [
                     {"role": "system", "content": rules},
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "image_url", "image_url": {"url": address}},
-                            {"type": "text", "text": question},
-                        ],
-                    },
+                    {"role": "user", "content": content},
                 ],
                 "response_format": {
                     "type": "json_schema",

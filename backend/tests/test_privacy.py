@@ -264,6 +264,7 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     "POST /providers/{provider_id}/members": lambda s: [{"email": s.samia.email}],
     "POST /media": lambda s: [None],
     "POST /listings/draft": lambda s: [None],
+    "POST /ask": lambda s: [{"text": "بدي خبز"}],
     "POST /listings": lambda s: [
         sakbeh(),
         offer(s.ids["provider_id"]["bakery"]),

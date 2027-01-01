@@ -25,13 +25,13 @@ class AnthropicAi:
         self._client = client or http_client()
 
     def fill(
-        self, *, rules: str, question: str, picture: bytes, form: dict[str, Any]
+        self, *, rules: str, question: str, form: dict[str, Any], picture: bytes | None = None
     ) -> dict[str, Any]:
-        source = {
-            "type": "base64",
-            "media_type": "image/jpeg",
-            "data": base64.b64encode(picture).decode(),
-        }
+        content: list[dict[str, Any]] = [{"type": "text", "text": question}]
+        if picture is not None:
+            data = base64.b64encode(picture).decode()
+            source = {"type": "base64", "media_type": "image/jpeg", "data": data}
+            content.insert(0, {"type": "image", "source": source})
         answer = request_json(
             self._client,
             "Anthropic",
@@ -43,15 +43,7 @@ class AnthropicAi:
                 "model": self._model,
                 "max_tokens": MAX_TOKENS,
                 "system": rules,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "image", "source": source},
-                            {"type": "text", "text": question},
-                        ],
-                    }
-                ],
+                "messages": [{"role": "user", "content": content}],
                 "output_config": {
                     "effort": "low",
                     "format": {"type": "json_schema", "schema": form},

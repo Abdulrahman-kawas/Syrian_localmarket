@@ -676,7 +676,7 @@ Trace       { listing: Card, status: listing_status, pickup: { lat, lng, address
 | messages | 60 per 10 min per user |
 | `POST /complaints` | 5 per hour per user, 30 per hour per IP without an account |
 | `POST /paid` | 10 per day per user |
-| `POST /listings/draft` | see section 22 |
+| `POST /listings/draft`, `POST /ask` | see sections 22 and 30; each is counted apart |
 | anonymous and other reads | 300 per min per IP, 600 per min per user |
 
 Counters live in Postgres (`RATE_LIMIT_ENABLED=false` in tests). Client IP is the entry `TRUSTED_PROXY_HOPS` from the right of `X-Forwarded-For`; with 0 hops it is the socket address. Default 0 in development, 1 in production.
@@ -1471,3 +1471,37 @@ Alerts { on: bool, km: 1..40, point: {lat, lng}|null, max_shops: 50,
 105. Five offers within a quarter of an hour are two notices at most, and none of the five is lost.
 106. Nobody is told twice and nobody is left out when the worker stops halfway.
 107. Homes cannot be chosen, and no answer of the server holds the point of somebody else.
+
+## 30. Asking in one's own words (added 1 Jan 2027)
+
+Asked for by the owner: help with searching, and answers about the site. **The typing field is off until a key is set** (`AI_PROVIDER`, `AI_MODEL` and the key, `.env.example` section 9) and says "soon" until then. The questions and answers below it are there for everybody, without a key and without an account.
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/ask` | U | `{text: 2-200 characters}` | `{search: Wanted\|null, topics: string[] (max 3)}` |
+
+```ts
+Wanted { q: string|null, category: string|null, offer_type: "sale"|"free"|null, governorate: string|null,
+         near: boolean, max_price: Money|null, sort: "nearest"|"ending_soon"|"newest"|"discount"|null }
+```
+
+- **The machine only sorts, it never answers.** It turns the sentence into filters that `GET /listings` takes, or names answers that were written beforehand (`website/market/help.js`). None of its own words is shown, except the name of a product, which goes into the person's search field. So it can promise nothing, and nobody can talk it into saying anything.
+- Both empty: it was not understood. `search` and `topics` may both be filled.
+- Only categories, governorates and topics of ours get through; the name of a product has at most 40 characters. If a place is named, `near` is false.
+- The names of the topics are in `services/asks.py`. A test keeps them equal to those in `help.js`.
+- 501 `FEATURE_OFF` without a key, 503 `SERVICE_UNAVAILABLE` when the service does not answer, 429 `RATE_LIMITED`. Each person and the whole installation have a daily limit, with the same numbers as section 22 and counted apart.
+- The service gets the sentence, without e-mail addresses and without numbers of seven digits and more. Nothing about the person, and not where they are. The sentence is neither kept nor written to the log.
+
+### 30.1 On the website
+
+- **"Ask Lamma"** beside the heading of the offers; `offers.html#help` opens it and `#help={topic}` opens one answer. Also from the end of the first page and from the account.
+- Words of buttons inside an answer come from `words.js`, so that an answer always says what the button says.
+- A wish leads straight to the list. Its filters stand there and can be changed; the highest price is a button that takes itself away. If nothing has that name, the list shows the whole kind and says so.
+- `near` asks the browser for the place, as "Near me" does. The list goes on beyond 25 km, and says where that begins.
+
+### 30.2 Acceptance, added to the list
+
+108. Without a key the field is locked, the route answers 501, and every answer can be read, also without an account.
+109. Whatever the service answers, only filters and topics of ours reach the page, and no sentence of its own.
+110. A phone number and an e-mail address in a question do not leave the server.
+111. Every topic the server knows has its answer on the website in both languages.

@@ -1,4 +1,4 @@
-"""A model that looks at a picture and fills in a form. It advises; a person decides."""
+"""A model that reads a picture or a sentence and fills in a form. It advises; a person decides."""
 
 from __future__ import annotations
 
@@ -13,9 +13,10 @@ MAX_TOKENS = 2048
 
 class Ai(Protocol):
     def fill(
-        self, *, rules: str, question: str, picture: bytes, form: dict[str, Any]
+        self, *, rules: str, question: str, form: dict[str, Any], picture: bytes | None = None
     ) -> dict[str, Any]:
-        """Answer ``question`` about a JPEG in the shape of ``form``, a JSON schema.
+        """Answer ``question``, about a JPEG if there is one, in the shape of ``form``, a
+        JSON schema.
 
         Raises ProviderError when the service fails, declines, or stops half-way."""
         ...

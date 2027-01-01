@@ -73,6 +73,14 @@ The type is read from the content, not from the name. More than 24 megapixels ar
 before decoding. The picture is drawn anew as WebP, so location, camera data and anything
 hidden in the file are gone. Names cannot be guessed.
 
+## The service outside that reads pictures and questions
+
+Off until the operator sets a key. Then it gets one picture, drawn anew, or one sentence,
+without e-mail addresses and long numbers, and nothing about who sent it. What comes back is
+held against our own lists before it is used: it can fill a field that a person reads, or set
+a filter, and nothing else. Pictures and questions are not kept and not written to the log.
+People are told beside the field that a service outside reads it.
+
 ## Secrets
 
 `python -m app.keys` makes `JWT_SECRET_KEY`, `PROOF_PEPPER` and `QR_SIGNING_KEY`. In
