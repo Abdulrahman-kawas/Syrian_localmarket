@@ -9,7 +9,7 @@ const tab = (to, on, key) => h('a', { href: to, 'aria-current': on ? 'page' : nu
 
 function outside() {
   const fresh = location.hash === '#new', box = h('div.door'), tabs = h('nav.ways', null, tab('#in', !fresh, 'enter'), tab('#new', fresh, 'newTab')), note = bye ? h('p.dev', { role: 'status' }, bye) : null; bye = '';
-  main.className = 'enter'; main.replaceChildren(h('section.form', null, tabs, note, box), h('aside', null, h('div.motif', { 'aria-hidden': 'true' }), h('div.say-so', null, h('h2', null, t('asideH')), h('ul', null, t('aside').map((x) => h('li', null, x)))), h('img', { src: 'sight/umayyad.webp', alt: '', width: 1370, height: 1200 })));
+  main.className = 'enter'; main.replaceChildren(h('section.form', null, tabs, note, box), h('aside', null, h('div.motif', { 'aria-hidden': 'true' }), h('div.say-so', null, h('h2', null, t('asideH')), h('ul', null, t('aside').map((x) => h('li', null, x)))), h('img', { src: 'story/wheat.webp', alt: '', width: 1024, height: 683 })));
   signing({ config: () => config, fresh, show: (kids) => { box.replaceChildren(...kids.flat().filter(Boolean)); const top = $('h2', box); if (top) top.outerHTML = top.outerHTML.replace(/h2/g, 'h1'); return box; }, done: () => { history.replaceState(null, '', location.pathname); draw(); scrollTo(0, 0); } });
 }
 

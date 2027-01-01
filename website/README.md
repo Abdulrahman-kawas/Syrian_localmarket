@@ -14,10 +14,11 @@ Five pages, Arabic and English, no framework and nothing to install.
 |---|---|
 | `style.css` | the look: two sets of colours (day, night), two corner sizes, one card, one button in two forms |
 | `strings.js` | the sentences of `index.html` and `how.html` in both languages, and the governorates |
-| `light.js` | the ornament, drawn as fine lines behind the first screen; it steps back behind the words |
+| `front.css` | the look of `index.html` alone, from the sky at the top to the ground at the bottom |
 | `react.js` | how a page answers to the mouse (barely) and to a press, and the button for day and night |
 | `intro.js` | the name written by hand in the middle, then the page opens: once a visit on the first page, and on every page that takes longer than 0.7 seconds |
-| `sight/` | the citadel of Aleppo, a noria of Hama, the Umayyad Mosque in Damascus and Krak des Chevaliers near Homs, their sky taken out (CC BY-SA, from Wikimedia Commons). The first screen shows them one after the other; only the first is loaded with the page. The earlier first screen is kept in `docs/saved/first-screen-three-sights/` |
+| `story/` | the five pictures of the first screen: bread in the oven, a market, eggs in two hands, a basket, wheat (CC BY 2.0). Each has its own line in `strings.js` (`lines`). Only the first is loaded with the page |
+| `sight/` | ten sights of Syria, their sky taken out; they stand together on one line above the foot of the page (CC BY and CC BY-SA). Earlier first screens are kept in `docs/saved/` |
 | `photo/` | photographs of food, 1000 px and a square of 480 px (`_s`) (CC BY 2.0, found through Open Images) |
 | `streets/` | the streets of the 14 cities as small packs, 18 MB in 136 files of which a visitor loads one to four. They are used when the map server cannot be reached. `tools/streets.py` makes them anew |
 | `vendor/` | the map engine MapLibre GL JS (BSD) and a QR code maker (MIT), as delivered by their makers |
@@ -45,8 +46,8 @@ A visitor sees what there is, where roughly, by how much it is reduced, and its 
 
 See it: `python3 -m http.server 8090` in this folder, then http://localhost:8090.
 
-**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen four sights of Syria follow each other, their edge cut along the lines of the ornament, whose seam glows very faintly; they begin at about the same height and fill the same space, without a caption; everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
+**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen five pictures melt into the background one after the other, each with its own line; after one round the wheat stays. Behind the ornament a very faint golden light beats from the picture outwards. Everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
 
-Without WebGL 2 the ornament is a still drawing, and the page says that the map cannot be shown. With "reduce motion" nothing moves by itself.
+Without WebGL 2 the page says that the map cannot be shown. With "reduce motion" nothing moves by itself.
 
 **Samples:** the shops, prices and numbers of handovers are samples and the page says so. They come from the API once it is online.

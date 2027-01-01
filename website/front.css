@@ -1,0 +1,63 @@
+/* The first page, from top to bottom: the sky with its pictures, the table with the offers, the streets, who we are, how it works,
+   your own offer, the sights of Syria on one line, the ground. Everything else is in style.css. */
+:root { --sky: #E3EFE6; --table: #0C4435; --on: #F2F7F3; --onsoft: #B9D2C7; --sand: #E3C27A; --orna: .075; --beat: .4; --dim: 1; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --sky: #0A2620; --table: #113F33; --orna: .1; --beat: .38; --dim: .88; } }
+:root[data-theme=dark] { --sky: #0A2620; --table: #113F33; --orna: .1; --beat: .38; --dim: .88; }
+#main { font-size: 1.05rem; }
+.top { height: 72px; } .top:not(.on) button { background: transparent; box-shadow: none; } .top .brand { font-size: 2.6rem; } :root[lang=en] .top .brand { font-size: 2.1rem; }
+.top nav { gap: 10px; }
+
+/* The sky. The picture melts into it: under the header, and towards the words. */
+.sky { position: relative; height: max(560px, min(640px, 72vh)); margin-top: -72px; background: var(--sky); overflow: hidden; }
+.sky .motif, .gather .motif { position: absolute; inset: 0; background: var(--ink); opacity: var(--orna); -webkit-mask: var(--orn) center top/200px, linear-gradient(#000, transparent 78%); mask: var(--orn) center top/200px, linear-gradient(#000, transparent 78%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.story { --to: right; position: absolute; inset: 60px auto 0 0; width: 64%; } :root[lang=en] .story { --to: left; inset: 60px 0 0 auto; }
+.story img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; visibility: hidden; filter: brightness(var(--dim)); transition: opacity 1s ease, visibility 0s 1s; -webkit-mask: linear-gradient(transparent, #000 26%), linear-gradient(to var(--to), #000 38%, transparent 92%); mask: linear-gradient(transparent, #000 26%), linear-gradient(to var(--to), #000 38%, transparent 92%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.story img.on { opacity: 1; visibility: visible; transition: opacity 1.3s ease .25s; }
+.p-oven { object-position: 40% 60%; } .p-souk { object-position: 30% 50%; } .p-hands { object-position: 50% 50%; } .p-box { object-position: 50% 60%; } .p-wheat { object-position: 50% 70%; }
+/* The ornament is cut open: a faint golden light beats behind it, from the picture outwards. */
+.veins { position: absolute; inset: 0; overflow: hidden; -webkit-mask: var(--orn) center top/200px; mask: var(--orn) center top/200px; opacity: var(--beat); }
+.veins i { position: absolute; left: 31%; top: 56%; width: 1500px; height: 1500px; margin: -750px; border-radius: 50%; background: radial-gradient(closest-side, transparent 52%, #D9A441 80%, transparent); opacity: 0; animation: beat 6s cubic-bezier(.22,.6,.4,1) infinite; } :root[lang=en] .veins i { left: 69%; } .veins i + i { animation-delay: .55s; }
+@keyframes beat { 0% { transform: scale(.3); opacity: 0; } 14% { opacity: .75; } 70%, 100% { transform: scale(1.5); opacity: 0; } }
+.quiet .veins i { animation-play-state: paused; }
+.sky .words { position: absolute; inset-inline-start: var(--edge); top: max(120px, 21%); width: min(500px, 42vw); }
+#lines { display: grid; font-size: clamp(2.6rem, 5vw, 4.5rem); line-height: 1.18; } #lines span { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s .5s; } #lines span.on { opacity: 1; visibility: visible; transition: opacity .9s ease .6s; }
+.sky .lead { max-width: 430px; margin-top: 16px; color: var(--ink); font-size: 1.15rem; } .sky .go { align-items: center; gap: 12px 26px; }
+
+/* The table: offers side by side, all the same size */
+.table { background: var(--table); color: var(--on); border-top: 2px solid var(--gold); padding: 26px 0 48px; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 var(--edge) 18px; } .table .btn { min-height: 48px; background: var(--on); color: #0C4435; } .table .btn:hover { background: #fff; } #sample { padding: 20px var(--edge) 0; color: var(--onsoft); font-size: .94rem; }
+.in { display: inline-flex; align-items: center; gap: 8px; font-size: 1.3rem; font-weight: 600; } .in select { appearance: none; field-sizing: content; max-width: 100%; border: 0; padding: 0; padding-inline-end: 24px; font-weight: 600; background: none; cursor: pointer; } .in { position: relative; } .in::after { content: ""; position: absolute; inset-inline-end: 4px; top: 50%; width: 9px; height: 9px; border: solid var(--sand); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; } .in option { color: #12312A; background: #fff; }
+.strip { display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--edge); padding: 0 var(--edge); scrollbar-width: none; } .strip::-webkit-scrollbar { display: none; } .strip:focus-visible { outline-offset: -3px; }
+.strip li { flex: none; width: 298px; scroll-snap-align: start; } .strip .wait { height: 330px; border-radius: 0; background: #ffffff14; } .strip .none { width: auto; padding: 40px 0; color: var(--onsoft); }
+.strip .card { border-radius: 0; background: none; color: var(--on); box-shadow: none; } .strip .pic { aspect-ratio: 3 / 2; background: #ffffff14; } .strip .pic img { transition: filter .25s; } .strip .card:hover img { filter: brightness(1.035); } .strip .card:focus-visible { outline-offset: -3px; }
+.strip .txt { padding: 12px 0 0; padding-inline-end: 12px; } .strip .cost { order: -1; margin: 0; } .strip .less, .strip .cost b { font: 400 1.65rem/1.2 Lalezar, Plex, sans-serif; color: var(--sand); } .strip .cost s, .strip .by, .strip .till { color: var(--onsoft); } .strip .tag { display: none; }
+
+/* The streets, live, from edge to edge */
+.streets { position: relative; height: 560px; } .streets .mapbox { position: absolute; inset: 0; min-height: 0; border-radius: 0; box-shadow: none; } .streets .mapnote { inset-inline: auto 16px; bottom: 36px; }
+.streets .panel { position: absolute; z-index: 2; inset-inline-start: var(--edge); top: 50%; transform: translateY(-50%); width: 380px; padding: 32px; border-radius: 12px; background: var(--paper); } .streets .go { align-items: center; gap: 8px 22px; margin-top: 20px; }
+
+.about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(36px, 6vw, 80px); padding-inline-start: var(--edge); } .about > div { align-self: center; max-width: 540px; padding: 72px 0; } .about p { margin-top: 20px; text-wrap: pretty; } .about .soft { color: var(--soft); } .about img { display: block; width: 100%; height: 100%; min-height: 460px; max-height: 640px; object-fit: cover; } .say { font-size: clamp(2rem, 3.6vw, 3rem); }
+
+/* A real order, read from top to bottom */
+#how #steps { display: block; margin: 26px 0 20px; border-top: 1px solid var(--line); } #how #steps li { display: grid; grid-template-columns: 260px minmax(0, 1fr); align-items: center; gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--line); } #how #steps li:last-child { border-color: var(--gold); } #how #steps li::before { content: none; } #how #steps h3 { margin: 0; font: 400 clamp(1.8rem, 3.4vw, 2.8rem)/1.2 Lalezar, Plex, sans-serif; color: var(--tone); } #how #steps p { margin: 0; font-size: 1.1rem; }
+#safety { margin-top: 64px; scroll-margin-top: 90px; }
+main > .give { background: var(--sky); } .give .start { background: none; box-shadow: none; padding: 0; } .give .snap { aspect-ratio: 3 / 2; border: 2px dashed var(--gold); background: color-mix(in srgb, var(--paper) 45%, transparent); }
+
+/* The sights of Syria standing together on the ground */
+.gather { position: relative; height: clamp(210px, 19vw, 320px); background: var(--sky); overflow: hidden; } .gather .row { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; direction: ltr; } .gather img { position: relative; display: block; width: auto; height: clamp(104px, 12.6vw, 212px); max-width: none; margin: 0 -.5vw; filter: brightness(var(--dim)); } .gather img:nth-child(even) { z-index: 1; }
+.ground { --tone: var(--on); --gold: var(--sand); background: var(--table); color: var(--on); border-top: 2px solid #C2A05A; }
+.tabs { display: none; }
+
+@media (max-width: 1000px) { .top nav { gap: 0; } .streets .panel { width: 330px; padding: 26px; } .strip li { width: 264px; } .sky .words { width: 44vw; } #how #steps li { grid-template-columns: 180px minmax(0, 1fr); } }
+@media (min-width: 700px) and (max-width: 860px) { .top { gap: 4px; } .top nav { margin-inline: 8px auto; } .top nav a { padding: 8px 6px; font-size: .95rem; } .top #who span { display: none; } :root[lang=en] .top .brand { font-size: 1.6rem; } .top button { padding: 0 8px; } }
+/* Phones: the picture stands in the middle, the ways to go are at the thumb */
+@media (max-width: 699px) {
+  .top { height: 60px; } .top #who { display: none; } .top .brand { margin-inline-end: auto; font-size: 2.3rem; } :root[lang=en] .top .brand { font-size: 1.75rem; }
+  .tabs { position: fixed; z-index: 9; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--paper); border-top: 1px solid var(--line); } .tabs a { display: grid; place-items: center; align-content: center; height: 58px; color: var(--soft); font-size: .84rem; line-height: 1.3; text-decoration: none; } .tabs svg { width: 23px; height: 23px; } .tabs [aria-current] { color: var(--tone); font-weight: 600; }
+  .sky { height: auto; margin-top: -60px; padding-top: 76px; display: flex; flex-direction: column; text-align: center; } .sky .words { position: relative; order: 1; inset: auto; width: auto; padding: 0 20px; } .sky .lead { max-width: 330px; margin: 8px auto 0; font-size: 1rem; line-height: 1.6; } .sky .go { display: none; }
+  .story, :root[lang=en] .story { order: 2; position: relative; inset: auto; width: 100%; height: clamp(250px, 40vh, 340px); margin-top: 6px; } .story img { -webkit-mask: linear-gradient(transparent, #000 34%); mask: linear-gradient(transparent, #000 34%); } .veins i, :root[lang=en] .veins i { left: 50%; top: 70%; width: 1000px; height: 1000px; margin: -500px; }
+  .table { padding: 12px 0 32px; } .line { padding-bottom: 12px; } .table .btn { min-height: 46px; padding: 0 16px; } .in { font-size: 1.1rem; } .strip li { width: 236px; } .strip .wait { height: 290px; }
+  .streets { height: auto; } .streets .panel { position: static; transform: none; width: auto; padding: 48px 20px 24px; border-radius: 0; } .streets .mapbox { position: relative; height: 360px; }
+  .about { display: block; padding: 0; } .about > div { padding: 52px 20px 28px; } .about img { min-height: 0; height: 260px; } #how #steps li { display: block; padding: 16px 0; } .gather { height: 190px; } .gather img { height: 112px; margin: 0 -4px; } .ground { padding-bottom: 110px; }
+}
+@media (max-width: 360px) { :root[lang=en] #lines { font-size: 2.25rem; } .table .btn { padding: 0 12px; } .in { font-size: 1rem; } }

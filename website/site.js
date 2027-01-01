@@ -1,4 +1,4 @@
-// The first page: the light behind the ornament, the offers and streets around you, and the start of your own offer.
+// The first page: five pictures, the offers and streets around you, and the start of your own offer.
 import { get, demo, user, onSession } from './market/api.js';
 import { $, $$, h, t as word, lang, setLang, keep, dark, mine, card, small, root } from './market/ui.js';
 import { CODES } from './market/words.js';
@@ -6,30 +6,29 @@ import { CODES } from './market/words.js';
 const t = (k) => TEXT[lang][k], whoIs = () => { $('#who span').textContent = user()?.first_name || word(user() ? 'me' : 'enter'); };
 let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0)), street = null, config = null, centres = null, near = false;
 
-// --- the ornament stands on the same lines as the picture, so its light runs on behind the battlements
-const grid = () => {
-  const big = getComputedStyle($('.art.wide')).display !== 'none', a = $(big ? '.art.wide' : '.art.slim').getBoundingClientRect(), c = $('#wall').getBoundingClientRect(), k = a.height / (big ? 900 : 394), flip = big && root.dir === 'ltr';
-  const x = flip ? a.right - c.left - 330 * k : a.left - c.left + (big ? 330 : 292.5) * k, edge = flip ? a.right - c.left - 770 * k : a.left - c.left + 770 * k;
-  return { step: (big ? 220 : 120) * k, x, y: a.top - c.top + (big ? 520 : 204) * k, down: !big, from: big ? edge - (flip ? 0 : 60) * k : 310 * k, to: big ? edge + (flip ? -170 : 170) * k : 360 * k };
+// --- five pictures tell the service, each with its own line. The next one is fetched only shortly before its turn; after one round the wheat stays.
+const pictures = $$('.story img'), still = matchMedia('(prefers-reduced-motion: reduce)'); let at = 0, stay = still.matches, clock = 0, seen = true;
+const bring = (i) => { const e = pictures[i]; if (e.dataset.src) { e.src = e.dataset.src; delete e.dataset.src; } return e.decode(); };
+const sign = () => {
+  $('#lines').replaceChildren(...t('lines').map(([a, b], i) => h('span', { className: i === at ? 'on' : '', 'aria-hidden': i === at ? null : 'true' }, a, h('br'), b)));
+  $('.story').setAttribute('aria-label', t('lines')[at][2]); $('#hold').textContent = t(stay ? 'goOn' : 'hold'); root.classList.toggle('quiet', stay || !seen);
 };
-Light($('#wall'), { grid });
-
-// --- four sights, one after the other. The next photograph is fetched only shortly before its turn.
-const arts = $$('.art').map((a) => $$('.sight', a)), still = matchMedia('(prefers-reduced-motion: reduce)'); let at = 0, stay = still.matches, clock = 0, seen = true;
-const fetched = {}, bring = (i) => fetched[i] ??= new Promise((ok, no) => { const [first] = arts, img = $('image', first[i]), src = img.dataset.href; if (!src) return ok(); const p = new Image(); p.onload = () => { for (const a of arts) { const e = $('image', a[i]); e.setAttribute('href', src); } ok(); }; p.onerror = () => { delete fetched[i]; no(); }; p.src = src; });
-const sign = () => { $('.sights').setAttribute('aria-label', t('sightNames')[at]); $('#hold').textContent = t(stay ? 'goOn' : 'hold'); };
-$('#hold').addEventListener('click', () => { stay = !stay; sign(); next(); });  // for the keyboard: shown only when it has the focus
-async function show(i) { try { await bring(i); } catch { return; } at = i; for (const a of arts) a.forEach((g, k) => g.classList.toggle('on', k === i)); sign(); next(); }
-function next() { clearTimeout(clock); if (stay || !seen || document.hidden) return; const i = (at + 1) % arts[0].length; clock = setTimeout(() => { bring(i).catch(() => {}); clock = setTimeout(() => show(i), 2500); }, 4500); }
-new IntersectionObserver(([e]) => { seen = e.isIntersecting; next(); }).observe($('.hero')); document.addEventListener('visibilitychange', next);
+async function show(i) {
+  try { await bring(i); } catch { return; } at = i; pictures.forEach((e, k) => e.classList.toggle('on', k === i)); $('.story').setAttribute('aria-label', t('lines')[i][2]);
+  $$('#lines span').forEach((e, k) => { e.classList.toggle('on', k === i); e.toggleAttribute('aria-hidden', k !== i); if (k !== i) e.setAttribute('aria-hidden', 'true'); }); next();
+}
+function next() { clearTimeout(clock); root.classList.toggle('quiet', stay || !seen); if (stay || !seen || document.hidden || at === pictures.length - 1) return; clock = setTimeout(() => { bring(at + 1).catch(() => {}); clock = setTimeout(() => show(at + 1), 2500); }, 4500); }
+$('#hold').addEventListener('click', () => { stay = !stay; $('#hold').textContent = t(stay ? 'goOn' : 'hold'); next(); });  // for the keyboard: shown only when it has the focus
+$('.story').addEventListener('click', () => show((at + 1) % pictures.length));
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; next(); }).observe($('.sky')); document.addEventListener('visibilitychange', next);
 
 // --- around you: a few offers and the shops of the chosen governorate, street by street
 const look = () => ({ dark: dark(), lang }), place = () => centres?.[CODES[gov]] ?? { lat: 33.513, lng: 36.292 };
 let turn = 0;
 async function offers() {
-  const now = ++turn, list = $('#cards'); if (!list.children.length) list.replaceChildren(...[0, 1, 2, 3].map(() => h('li.wait', { 'aria-hidden': 'true' })));
-  const page = await get('/public/offers', { governorate: CODES[gov], limit: 4 }).catch(() => null); if (now !== turn) return;
-  list.replaceChildren(...(page?.items.length ? page.items.map((o, i) => card(o, { i, to: 'offers.html' })) : [h('li.fine', null, t('noneHere'))]));
+  const now = ++turn, list = $('#cards'); if (!list.children.length) list.replaceChildren(...[0, 1, 2, 3, 4].map(() => h('li.wait', { 'aria-hidden': 'true' })));
+  const page = await get('/public/offers', { governorate: CODES[gov], limit: 10 }).catch(() => null); if (now !== turn) return;
+  list.replaceChildren(...(page?.items.length ? page.items.map((o, i) => card(o, { i, to: 'offers.html' })) : [h('li.none', null, t('noneHere'))]));
 }
 let asked = 0;
 function shops(box) {
