@@ -32,6 +32,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `page.js` | list and map, one offer, reserving with pickup or delivery, writing to the seller, "my pickups" with the live number, "my offers" with the requests and the handover |
 | `door.js` | signing in and signing up: Google button or a code by e-mail, in the dialog of the offers page and on `account.html` |
 | `account.js` | the page `account.html` |
+| `ornament.js` | the ornament behind the first page and behind signing in: its lines are drawn when the page opens, then a soft light wanders behind them |
 | `wheat.js` | the field of wheat behind signing in and signing up, a real film (`story/field.mp4`, 0.9 MB; `field-small.mp4`, 0.4 MB, for phones), silent and in a ring; with "reduce motion" or data saving only its first picture |
 | `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
@@ -47,8 +48,10 @@ A visitor sees what there is, where roughly, by how much it is reduced, and its 
 
 See it: `python3 -m http.server 8090` in this folder, then http://localhost:8090.
 
-**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen five pictures melt into the background one after the other, each with its own line; they begin with the wheat and come back to it. Behind the ornament a very faint golden light beats from the picture outwards. Everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
+**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen five pictures melt into the background one after the other, each with its own line; they begin with the wheat and come back to it. The ornament is drawn line by line when the page opens; then a soft golden and green light wanders behind it. It ends before the pictures, so that nothing moves over them. Everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. The device decides until somebody presses the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
 
 Without WebGL 2 the page says that the map cannot be shown. With "reduce motion" nothing moves by itself.
 
 **Samples:** the shops, prices and numbers of handovers are samples and the page says so. They come from the API once it is online.
+
+**WhatsApp, Instagram, Facebook.** Put their addresses in `market/config.js` (`SOCIAL`). Until then the first page shows them as "soon". Complaints and ideas written there go to the server (`POST /complaints`) and stand in the admin web under reports.

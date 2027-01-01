@@ -6,3 +6,6 @@ export const API = '';
 export const SAMPLE_CODE = '246810';
 // Address of the app, for "I have food". '' hides the button.
 export const APP = '';
+// Our pages elsewhere, for "write to us" on the first page. An empty one is shown as "soon", without a link.
+// WhatsApp: 'https://wa.me/963...' (the number with the country and no zeros before it), Instagram and Facebook: the address of the page.
+export const SOCIAL = { whatsapp: '', instagram: '', facebook: '' };

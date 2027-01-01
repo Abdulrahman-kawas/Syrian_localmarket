@@ -106,6 +106,7 @@ class AdminReport(Out):
     kind: ReportKind
     status: ReportStatus
     note: str | None
+    contact: str | None
     images: list[Image]
     reporter: AdminUser | None
     claim_id: uuid.UUID | None

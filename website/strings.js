@@ -21,6 +21,7 @@ window.TEXT = {
       { h: 'للاستهلاك المباشر', p: 'خود يلي بتاكله قريب. والحساسية وطريقة الحفظ مكتوبين على العرض.' },
       { h: 'محلات موثّقة', p: 'المحل يلي تأكدنا منه جنبه علامة. وغيره مكتوب جنبه: لسا ما توثّق.' },
       { h: 'كل تسليم إلو سجل', p: 'شو وصل، ومن وين، وإيمتى. مشان سلامة الكل.' } ], animals: 'شي مرّ تاريخه؟ بيصير علف للحيوانات، مو للأكل البشري.', animalsLink: 'كيف بتمشي حصة الحيوانات',
+    talkH: 'شكوى أو اقتراح', talkP: 'صار معك شي، أو عندك فكرة تحسّن لمّة؟ اكتبها هون، وما بدها حساب.', complaint: 'شكوى', idea: 'اقتراح', letterL: 'احكيلنا', reach: 'إيميلك أو رقمك', reachP: '(إذا بتحب نرد عليك)', sendIt: 'ابعت', sentOk: 'وصلت كلمتك. شكراً لأنك كتبتلنا.', sentDemo: 'شكراً لأنك كتبت. هاي نسخة تجربة، فكلمتك ما انبعتت لحدا.', whatsapp: 'واتساب', instagram: 'إنستغرام', facebook: 'فيسبوك', soon: 'قريباً',
     foot: 'الناس لبعضها', photos: 'الصور ومصوّروها', govH: 'عروض محافظتك',
     // --- in detail (how.html)
     dTitle: 'لمّة: بالتفصيل', back: 'الصفحة الأولى', dH: 'بالتفصيل', dP: 'التسليم، وحصة الحيوانات، وبضاعة المعامل.', navHand: 'التسليم', navAnimals: 'للحيوانات', navFactory: 'المعامل',
@@ -57,6 +58,7 @@ window.TEXT = {
       { h: 'For direct consumption', p: 'Take what you will eat soon. Allergens and storage are written on the offer.' },
       { h: 'Verified shops', p: 'A shop we have checked carries a mark. The others say: not verified yet.' },
       { h: 'Every handover is on record', p: 'What arrived, from where and when, to keep everybody safe.' } ], animals: 'Past its date? It becomes feed for animals, not for people to eat.', animalsLink: 'How the share for animals works',
+    talkH: 'Complaint or idea', talkP: 'Did something go wrong, or do you have an idea that makes Lamma better? Write it here. No account needed.', complaint: 'Complaint', idea: 'Idea', letterL: 'Tell us', reach: 'Your e-mail or number', reachP: '(if you would like an answer)', sendIt: 'Send', sentOk: 'We have it. Thank you for writing to us.', sentDemo: 'Thank you for writing. This is a trial version, so your words were not sent to anybody.', whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', soon: 'Soon',
     foot: 'Here for one another', photos: 'The photographs and who took them', govH: 'Offers in your governorate',
     dTitle: 'Lamma: in detail', back: 'Front page', dH: 'In detail', dP: 'The handover, the share for animals, and goods from factories.', navHand: 'Handover', navAnimals: 'For animals', navFactory: 'Factories',
     handH: 'Every handover is on record', handP: 'The person who reserved sees a number that changes every minute. The giver taps the same number, and both of them have the record.',

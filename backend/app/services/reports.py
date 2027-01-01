@@ -63,6 +63,7 @@ def describe(db: Session, rows: Sequence[Report]) -> list[dict[str, Any]]:
             "kind": row.kind,
             "status": row.status,
             "note": row.note,
+            "contact": row.contact,
             "images": [images[i] for i in row.media_ids if i in images],
             "reporter": admin_user(reporters[row.reporter_id]) if row.reporter_id else None,
             "claim_id": row.claim_id,
@@ -91,6 +92,16 @@ def search(
     result = page(list(db.scalars(query).all()), limit, lambda row: encode_cursor(row.id))
     result["items"] = describe(db, result["items"])
     return result
+
+
+def write(
+    db: Session, user: User | None, kind: str, note: str, contact: str | None
+) -> dict[str, Any]:
+    """A complaint or an idea about the service itself, also from somebody without an account."""
+    report = lifecycle.open_report(db, kind, reporter=user, note=note)
+    report.contact = contact or None
+    db.commit()
+    return {"id": report.id}
 
 
 def settle(db: Session, report_id: uuid.UUID, status: str, admin_note: str | None) -> Report:

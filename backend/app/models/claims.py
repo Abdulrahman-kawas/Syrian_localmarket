@@ -232,6 +232,8 @@ class Report(Base):
     listing_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("listings.id"), index=True)
     against_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
     note: Mapped[str | None] = mapped_column(Text)
+    # How to answer somebody without an account who wrote to us (contract, section 21).
+    contact: Mapped[str | None] = mapped_column(String(120))
     media_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid), default=list)
     admin_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[CreatedAt]

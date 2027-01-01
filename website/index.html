@@ -30,7 +30,7 @@
 </header>
 <main id="main">
   <section class="sky">
-    <div class="motif" aria-hidden="true"></div><div class="veins" aria-hidden="true"><i></i><i></i></div>
+    
     <div class="story" role="img"><img class="p-wheat on" src="story/wheat.webp" alt="" width="1024" height="683"><img class="p-oven" data-src="story/oven.webp" alt="" width="1024" height="683"><img class="p-souk" data-src="story/souk.webp" alt="" width="1024" height="683"><img class="p-hands" data-src="story/hands.webp" alt="" width="1024" height="683"><img class="p-box" data-src="story/box.webp" alt="" width="1024" height="683"></div>
     <button id="hold" class="skip" type="button" data-t="hold"></button>
     <div class="words">
@@ -81,13 +81,24 @@
     </div>
   </section>
 
+  <section id="talk" class="wrap talk">
+    <div><h2 data-t="talkH"></h2><p class="sub" data-t="talkP"></p><div id="social"></div></div>
+    <form id="letter">
+      <fieldset data-label="talkH"><label><input type="radio" name="kind" value="complaint" checked><span data-t="complaint"></span></label><label><input type="radio" name="kind" value="idea"><span data-t="idea"></span></label></fieldset>
+      <label class="field"><span data-t="letterL"></span><textarea name="note" rows="4" maxlength="2000" minlength="3" required></textarea></label>
+      <label class="field" id="reach"><span><span data-t="reach"></span> <small data-t="reachP"></small></span><input name="contact" maxlength="120" autocomplete="email" dir="auto"></label>
+      <p id="letterSay" class="fine" role="status"></p>
+      <button class="btn wide" type="submit" data-t="sendIt"></button>
+    </form>
+  </section>
+
   <section class="gather" role="img" data-label="gatherH"><div class="motif" aria-hidden="true"></div><div class="row"><img src="sight/deir.webp" alt="" loading="lazy" width="507" height="320"><img src="sight/bosra.webp" alt="" loading="lazy" width="522" height="320"><img src="sight/tartus.webp" alt="" loading="lazy" width="494" height="320"><img src="sight/hama.webp" alt="" loading="lazy" width="470" height="320"><img src="sight/aleppo.webp" alt="" loading="lazy" width="357" height="320"><img src="sight/damascus.webp" alt="" loading="lazy" width="345" height="320"><img src="sight/palmyra.webp" alt="" loading="lazy" width="479" height="320"><img src="sight/homs.webp" alt="" loading="lazy" width="516" height="320"><img src="sight/raqqa.webp" alt="" loading="lazy" width="117" height="320"><img src="sight/latakia.webp" alt="" loading="lazy" width="256" height="320"></div></section>
 </main>
 <footer class="ground">
   <div class="wrap">
     <div class="last"><b class="brand"><svg class="ar" viewBox="0 0 1442 770" aria-hidden="true"><use href="#mark-ar"/></svg><svg class="la" viewBox="0 0 3731 881" aria-hidden="true"><use href="#mark-la"/></svg><span data-t="name">لمّة</span></b><p data-t="foot"></p></div>
     <nav id="govs" data-label="govH"></nav>
-    <p><a href="photos.html" data-t="photos"></a></p>
+    <p class="last"><a href="#talk" data-t="talkH"></a><a href="photos.html" data-t="photos"></a></p>
   </div>
 </footer>
 <nav class="tabs" data-label="tabsH"><a href="#main" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.500L12 4.500l8 7V20h-5.500v-5.500h-5V20H4z"/></svg><span data-t="tabHome"></span></a><a href="offers.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.1M4.500 12h.1M4.500 17.500h.1"/></svg><span data-t="tabOffers"></span></a><a href="#give"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.500A1.500 1.500 0 0 1 4.500 7h2.700l1.500-2.500h6.600L16.800 7h2.700A1.500 1.500 0 0 1 21 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/><circle cx="12" cy="12.800" r="3.500"/></svg><span data-t="tabGive"></span></a><a href="account.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span data-t="me"></span></a></nav>

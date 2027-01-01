@@ -2,6 +2,7 @@
 import { get, post, put, user, onSession, setUser, signOut, demo } from './api.js';
 import { $, $$, h, t, lang, setLang, when, root, wrong } from './ui.js';
 import { wheat } from './wheat.js';
+import { ornament } from './ornament.js';
 import { signing, busy, codeField, typedCode, shownCode, nameFields, placeField } from './door.js';
 
 const main = $('#main'); let config = null, bye = '', view = 0;
@@ -12,7 +13,7 @@ const tab = (to, on, key) => h('a', { href: to, 'aria-current': on ? 'page' : nu
 function outside() {
   const fresh = location.hash === '#new', box = h('div.door'), tabs = h('nav.ways', null, tab('#in', !fresh, 'enter'), tab('#new', fresh, 'newTab')), note = bye ? h('p.dev', { role: 'status' }, bye) : null; bye = '';
   const both = h('div.both', null, h('section.form', null, tabs, note, box), h('aside.say-so', null, h('h2', null, t('asideH')), h('ul', null, t('aside').map((x) => h('li', null, x)))));
-  if (main.className === 'enter') $('.both').replaceWith(both); else { main.className = 'enter'; main.replaceChildren(wheat(), both, h('div.gather', { 'aria-hidden': 'true' }, h('div.row', null, SIGHTS.map(([n, w]) => h('img', { src: `sight/${n}.webp`, alt: '', width: w, height: 320 }))))); }
+  if (main.className === 'enter') $('.both').replaceWith(both); else { main.className = 'enter'; main.replaceChildren(ornament(), wheat(), both, h('div.gather', { 'aria-hidden': 'true' }, h('div.row', null, SIGHTS.map(([n, w]) => h('img', { src: `sight/${n}.webp`, alt: '', width: w, height: 320 }))))); }
   signing({ config: () => config, fresh, show: (kids) => { box.replaceChildren(...kids.flat().filter(Boolean)); const top = $('h2', box); if (top) top.outerHTML = top.outerHTML.replace(/h2/g, 'h1'); return box; }, done: () => { history.replaceState(null, '', location.pathname); draw(); scrollTo(0, 0); } });
 }
 
@@ -43,7 +44,7 @@ async function inside() {
   const shops = (u.providers ?? []).filter((p) => p.name);
   main.replaceChildren(
     h('section.hi', null, star, h('div', null, h('h1', null, t('hello', { n: u.first_name })), h('p.sub', null, h('span', { dir: 'ltr' }, u.email ?? u.phone ?? ''), u.verified ? h('span.mark.ok', null, t('verified')) : null)), h('dl.count', null, fact(u.live_claims, 'openNow'), fact(u.completed_pickups, 'got'), fact(u.completed_handovers, 'gave'))),
-    h('nav.go-to', null, h('a.btn', { href: 'offers.html#mine' }, t('mine')), h('a.btn.line', { href: 'offers.html#offers' }, t('myOffers')), h('a.btn.line', { href: 'offers.html' }, t('title'))),
+    h('nav.go-to', null, h('a.btn', { href: 'offers.html#mine' }, t('mine')), h('a.btn.line', { href: 'offers.html#offers' }, t('myOffers')), h('a.btn.line', { href: 'offers.html' }, t('title')), h('a.btn.line', { href: 'index.html#talk' }, t('talk'))),
     h('div.two', null, h('section', null, h('h2', null, t('dataH')), f, say, h('p.kept.fine', { role: 'status' })),
       h('div', null, h('section', null, h('h2', null, t('myShops')), shops.length ? h('ul.plainlist', null, shops.map((p) => h('li.shop', null, h('b', null, p.name), h('span', null, t(`shopKinds.${p.kind}`) ?? '')))) : h('p.sub', null, t('noShopsMine')), h('p.row', null, h('a.btn.line', { href: 'offers.html#add' }, t('addShop')))),
         h('section', null, h('button.btn.line', { type: 'button', onclick: () => signOut() }, t('outH'))), u.email ? h('section', null, h('h2', null, t('goodbyeH')), gone) : null)));

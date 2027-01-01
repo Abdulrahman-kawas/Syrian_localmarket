@@ -45,6 +45,8 @@ ReportKind = Literal[
     "disputed_handover",
     "giver_absent_repeat",
     "late_proof_conflict",
+    "complaint",
+    "idea",
 ]
 ReportStatus = Literal["open", "reviewing", "resolved", "dismissed"]
 SyncResult = Literal["completed", "already_completed", "downgraded", "conflict", "rejected"]

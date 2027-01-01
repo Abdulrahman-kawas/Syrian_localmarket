@@ -220,6 +220,8 @@ _BUDGETS: dict[str, tuple[int, int]] = {
     "listing": (30, 3600),
     "media": (60, 3600),
     "message": (60, 600),
+    "complaint": (5, 3600),
+    "complaint_ip": (30, 3600),
 }
 _ANONYMOUS_PER_MINUTE = 300
 _SIGNED_IN_PER_MINUTE = 600

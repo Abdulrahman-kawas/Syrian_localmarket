@@ -266,6 +266,7 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     ],
     "PATCH /listings/{listing_id}": lambda s: [{"title": "غيره"}, {"status": "paused"}],
     "PUT /listings/{listing_id}/stock": lambda s: [{"quantity_available": 1}],
+    "POST /complaints": lambda s: [{"kind": "idea", "note": "فكرة صغيرة"}],
     "POST /listings/{listing_id}/report": lambda s: [{"kind": "other"}],
     "POST /claims": lambda s: [{"listing_id": i} for i in s.ids["listing_id"].values()],
     "POST /claims/{claim_id}/cancel": lambda s: [None],

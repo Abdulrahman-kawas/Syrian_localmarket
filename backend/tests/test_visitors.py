@@ -47,6 +47,7 @@ PUBLIC = {
     "POST /auth/resend",
     "POST /auth/signup",
     "POST /auth/verify",
+    "POST /complaints",
 }
 # Where a point or a price is about Syria or a shop, and not about an offer. What the shops
 # on the map may say is checked in test_streets.py.

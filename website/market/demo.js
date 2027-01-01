@@ -43,6 +43,7 @@ export async function answer(method, path, body = {}, access) {
   if (p === '/public/map') return { items: CODES.map((g) => ({ governorate: g, offers: offers.filter((o) => o.governorate === g).length, free: 0 })), total: offers.length };
   if (p === '/public/offers') { const all = pick(offers); return { items: all.slice(0, Number(q.limit) || 12).map(teaser), total: all.length, capped: false }; }
   if (p.startsWith('/public/offers/')) return teaser(offers.find((o) => o.id === p.slice(15)) ?? no(404, 'NOT_FOUND'));
+  if (p === '/complaints') return { id: crypto.randomUUID() };
   if (p === '/auth/email/start') return { expires_in: 600, resend_after: 60, dev_code: SAMPLE_CODE };
   if (p === '/auth/email/verify') { if (body.code !== SAMPLE_CODE) no(422, 'WRONG_CODE'); const old = person(); if (!body.first_name && !old) no(409, 'NAME_NEEDED', { first_name: null, last_name: null }); person({ alias: null, phone: null, governorate: null, first_name: body.first_name, last_name: body.last_name, ...old, email: body.email }); return { access_token: 'demo', refresh_token: 'demo', user: { id: id(1), ...person() } }; }
   if (p === '/auth/logout') return null;

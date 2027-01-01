@@ -33,8 +33,14 @@ export function ReportCard({ report, here = false }: { report: AdminReport; here
       <Photos images={report.images} alt={t('reports.photo')} />
       <p className="soft">
         {`${t('reports.reporter')}: `}
-        {reporter ? <PersonName person={personOf(reporter)} /> : t('reports.system')}
+        {reporter ? <PersonName person={personOf(reporter)} /> : t(report.kind === 'complaint' || report.kind === 'idea' ? 'reports.visitor' : 'reports.system')}
       </p>
+      {report.contact ? (
+        <p className="soft">
+          {`${t('reports.contact')}: `}
+          <bdi>{report.contact}</bdi>
+        </p>
+      ) : null}
       <form
         className="filters"
         onSubmit={(event) => {

@@ -59,7 +59,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | `contains` | `gluten`, `milk`, `egg`, `nuts`, `peanut`, `sesame`, `soy`, `fish`, `shellfish`, `meat` |
 | `member_role` | `owner`, `staff` |
 | `user_role` | `user`, `admin` |
-| `report_kind` | `ill`, `smell`, `mould`, `not_as_described`, `not_food`, `wrong_person`, `behaviour`, `other`; system-made: `disputed_handover`, `giver_absent_repeat`, `late_proof_conflict` |
+| `report_kind` | `ill`, `smell`, `mould`, `not_as_described`, `not_food`, `wrong_person`, `behaviour`, `other`; system-made: `disputed_handover`, `giver_absent_repeat`, `late_proof_conflict`; about the service (section 21): `complaint`, `idea` |
 | `report_status` | `open`, `reviewing`, `resolved`, `dismissed` |
 | `sync_result` | `completed`, `already_completed`, `downgraded`, `conflict`, `rejected` |
 | `tiles_state` | `receiver_absent`, `syncing`, `ready`, `disabled` |
@@ -671,6 +671,7 @@ Trace       { listing: Card, status: listing_status, pickup: { lat, lng, address
 | presence, tiles | 60 per min per claim |
 | `POST /listings` / `POST /media` | 30 / 60 per hour per user |
 | messages | 60 per 10 min per user |
+| `POST /complaints` | 5 per hour per user, 30 per hour per IP without an account |
 | anonymous and other reads | 300 per min per IP, 600 per min per user |
 
 Counters live in Postgres (`RATE_LIMIT_ENABLED=false` in tests). Client IP is the entry `TRUSTED_PROXY_HOPS` from the right of `X-Forwarded-For`; with 0 hops it is the socket address. Default 0 in development, 1 in production.
@@ -1174,3 +1175,20 @@ Asked for by the owner: whoever sees an offer can talk to the seller, reserve it
 78. An offer that is only picked up refuses an address; one that is only brought refuses a claim without.
 79. A home sees the door and the phone only after it has agreed.
 80. 49 hours after the claim closed there is no address in the database.
+
+## 21. Writing to us (added 1 Jan 2027)
+
+Asked for by the owner: a place for complaints, and WhatsApp, Instagram and Facebook beside it.
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/complaints` | - or U | `{kind: "complaint"\|"idea", note: 3-2000, contact?: 120}` | 201 `{id}` |
+
+- It works without an account. Whoever is signed in is known; a visitor may leave an e-mail or a number in `contact`, and need not.
+- It is a `Report` without claim or listing: it stands in `/admin/reports` with the others, is settled the same way, and touches nobody's badge. `AdminReport` gains `contact: string|null`, which no other answer holds.
+- A complaint about one offer or one handover is better told there (`/listings/{id}/report`, `/claims/{id}/report`): only then is it clear what it is about.
+- The addresses of the three pages stand in `website/market/config.js` (`SOCIAL`). An empty one is shown as "soon", without a link.
+
+### 21.1 Acceptance, added to the list
+
+81. A visitor writes, an administrator reads it with the contact and settles it; nobody else can read it.

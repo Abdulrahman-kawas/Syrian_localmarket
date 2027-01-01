@@ -37,6 +37,8 @@ export const REPORT_KINDS = [
   'giver_absent_repeat',
   'late_proof_conflict',
   'fake_business',
+  'complaint',
+  'idea',
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as const;
@@ -235,6 +237,7 @@ export interface AdminReport {
   kind: ReportKind;
   status: ReportStatus;
   note: string | null;
+  contact: string | null;
   images: Image[];
   reporter: AdminUser | null;
   claim_id: Uuid | null;
