@@ -2,6 +2,7 @@
 // Nothing leaves this browser. Delete this file once config.js has an address.
 import { Refused } from './api.js';
 import { CODES } from './words.js';
+import { SAMPLE_CODE } from './config.js';
 
 const HOUR = 36e5, now = Date.now(), iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z';
 const PLACE = { 'SY-DI': [33.513, 36.292, 'دمشق', 'Damascus'], 'SY-RD': [33.571, 36.402, 'دوما', 'Douma'], 'SY-HL': [36.202, 37.134, 'حلب', 'Aleppo'], 'SY-HI': [34.732, 36.713, 'حمص', 'Homs'], 'SY-HM': [35.131, 36.757, 'حماة', 'Hama'], 'SY-LA': [35.531, 35.79, 'اللاذقية', 'Latakia'], 'SY-TA': [34.889, 35.886, 'طرطوس', 'Tartus'], 'SY-ID': [35.93, 36.633, 'إدلب', 'Idlib'], 'SY-RA': [35.951, 39.009, 'الرقة', 'Raqqa'], 'SY-DY': [35.336, 40.146, 'دير الزور', 'Deir ez-Zor'], 'SY-HA': [36.503, 40.748, 'الحسكة', 'Hasakah'], 'SY-DR': [32.625, 36.106, 'درعا', 'Daraa'], 'SY-SU': [32.709, 36.569, 'السويداء', 'As-Suwayda'], 'SY-QU': [33.125, 35.824, 'القنيطرة', 'Quneitra'] };
@@ -42,8 +43,8 @@ export async function answer(method, path, body = {}, access) {
   if (p === '/public/map') return { items: CODES.map((g) => ({ governorate: g, offers: offers.filter((o) => o.governorate === g).length, free: 0 })), total: offers.length };
   if (p === '/public/offers') { const all = pick(offers); return { items: all.slice(0, Number(q.limit) || 12).map(teaser), total: all.length, capped: false }; }
   if (p.startsWith('/public/offers/')) return teaser(offers.find((o) => o.id === p.slice(15)) ?? no(404, 'NOT_FOUND'));
-  if (p === '/auth/email/start') return { expires_in: 600, resend_after: 60, dev_code: '246810' };
-  if (p === '/auth/email/verify') { if (body.code !== '246810') no(422, 'WRONG_CODE'); const old = person(); if (!body.first_name && !old) no(409, 'NAME_NEEDED', { first_name: null, last_name: null }); person({ alias: null, phone: null, governorate: null, first_name: body.first_name, last_name: body.last_name, ...old, email: body.email }); return { access_token: 'demo', refresh_token: 'demo', user: { id: id(1), ...person() } }; }
+  if (p === '/auth/email/start') return { expires_in: 600, resend_after: 60, dev_code: SAMPLE_CODE };
+  if (p === '/auth/email/verify') { if (body.code !== SAMPLE_CODE) no(422, 'WRONG_CODE'); const old = person(); if (!body.first_name && !old) no(409, 'NAME_NEEDED', { first_name: null, last_name: null }); person({ alias: null, phone: null, governorate: null, first_name: body.first_name, last_name: body.last_name, ...old, email: body.email }); return { access_token: 'demo', refresh_token: 'demo', user: { id: id(1), ...person() } }; }
   if (p === '/auth/logout') return null;
   if (p === '/geo/coverage') { const inside = q.lat > 32.3 && q.lat < 37.4 && q.lng > 35.6 && q.lng < 42.4; return { supported: inside, country_name_ar: null, country_name_en: null, governorate: inside ? CODES.reduce((a, b) => far({ lat: PLACE[a][0], lng: PLACE[a][1] }, q) < far({ lat: PLACE[b][0], lng: PLACE[b][1] }, q) ? a : b) : null }; }
   const all = [...added(), ...shops];
@@ -53,7 +54,7 @@ export async function answer(method, path, body = {}, access) {
   if (p === '/geo/search') return [...CODES.map((g) => ({ type: 'place', id: g, name_ar: PLACE[g][2], name_en: PLACE[g][3], governorate: g, lat: PLACE[g][0], lng: PLACE[g][1] })), ...all.map((o) => ({ type: 'shop', id: o.id, name_ar: o.name, name_en: null, governorate: null, lat: o.lat, lng: o.lng }))].filter((o) => o.name_ar.includes(q.q) || o.name_en?.toLowerCase().includes(q.q.toLowerCase())).slice(0, 8);
   if (!access) no(401, 'UNAUTHORIZED');
   if (p === '/users/me') {
-    if (method === 'DELETE') { if (body.code !== '246810') no(422, 'WRONG_CODE'); person(null); return null; } if (method === 'PATCH') person({ ...person(), ...body });
+    if (method === 'DELETE') { if (body.code !== SAMPLE_CODE) no(422, 'WRONG_CODE'); person(null); return null; } if (method === 'PATCH') person({ ...person(), ...body });
     const mine = store(); return { id: id(1), first_name: '', last_name: '', email: null, alias_change_from: null, verified: false, ...person(), live_claims: mine.filter((c) => c.state === 'reserved').length, completed_pickups: mine.filter((c) => c.state === 'completed').length, completed_handovers: 0, providers: added().map((o) => ({ id: o.id, name: o.name, kind: o.kind, role: 'owner' })) };
   }
   if (p === '/listings' && method === 'POST') {

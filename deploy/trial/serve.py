@@ -19,6 +19,7 @@ import html
 import logging
 import mimetypes
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -140,6 +141,7 @@ async def door(scope, receive, send) -> None:
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("video/mp4", ".mp4")
 FOR_EVER = ("/app/_expo/static/", "/app/assets/", "/admin/assets/", "/fonts/", "/vendor/")
 
 
@@ -177,6 +179,16 @@ async def file(scope, send) -> None:
     ]
     if header(scope, b"if-none-match") == tag:
         return await answer(send, 304, b"", *headers)
+    headers.append((b"accept-ranges", b"bytes"))
+    part = re.fullmatch(r"bytes=(\d+)-(\d*)", header(scope, b"range"))  # Safari plays a film only when it can ask for pieces of it
+    if part and use is found and scope["method"] == "GET" and header(scope, b"if-range") in ("", tag):
+        first, last = int(part[1]), min(int(part[2] or stat.st_size), stat.st_size - 1)
+        if first >= stat.st_size:
+            return await answer(send, 416, b"", (b"content-range", f"bytes */{stat.st_size}".encode()))
+        if first <= last:
+            with use.open("rb") as film:
+                film.seek(first)
+                return await answer(send, 206, film.read(last - first + 1), *headers, (b"content-range", f"bytes {first}-{last}/{stat.st_size}".encode()))
     await answer(send, 200, b"" if scope["method"] == "HEAD" else use.read_bytes(), *headers)
 
 

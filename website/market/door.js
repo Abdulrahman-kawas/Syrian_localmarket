@@ -5,6 +5,7 @@
 //   fresh           the first time: name and governorate are asked beside the e-mail
 import { post, put, signIn, Refused } from './api.js';
 import { CODES } from './words.js';
+import { API, SAMPLE_CODE } from './config.js';
 import { $, $$, h, t, lang, dark, mine, wrong } from './ui.js';
 
 const digits = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/\D/g, '');
@@ -51,7 +52,7 @@ export function signing({ show, done, config, fresh = false }) {
   async function first(fill = '') {
     const id = config()?.sign_in?.google_client_id, slot = h('div.gsi'), f = h('form.fields', { onsubmit: (e) => { email = f.elements.e.value.trim(); about = fresh ? { names: names(f), g: f.elements.g.value } : null; busy(e, f, say, start); } },
       fresh ? [h('div.pairs', null, nameFields(about?.names))] : null, h('label', null, t('mail'), h('input', { name: 'e', type: 'email', required: true, autocomplete: 'email', inputMode: 'email', dir: 'ltr', value: fill || email, placeholder: 'name@example.com' })), fresh ? placeField(about?.g) : null, h('button.btn.wide', { type: 'submit' }, t('send')));
-    step([h('h2', null, t(fresh ? 'newH' : 'inH')), h('p.sub', null, t(fresh ? 'newP' : 'inP')), id ? slot : null, id ? h('p.or', null, t('or')) : null, f, say]);
+    step([h('h2', null, t(fresh ? 'newH' : 'inH')), h('p.sub', null, t(fresh ? 'newP' : 'inP')), API ? null : h('p.dev', null, t('trialIn'), ' ', h('b', { dir: 'ltr' }, SAMPLE_CODE)), id ? slot : null, id ? h('p.or', null, t('or')) : null, f, say]);
     if (!id) return f.elements[fresh ? 'a' : 'e'].focus({ preventScroll: true });
     googleScript().then(() => { googleReady(id, withGoogle); globalThis.google.accounts.id.renderButton(slot, { theme: dark() ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: L, width: Math.min(360, slot.clientWidth || 300) }); }).catch(() => { slot.nextElementSibling?.remove(); slot.remove(); });
   }
