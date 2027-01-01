@@ -43,6 +43,9 @@ export const shot = (o) => { const i = o.image ?? o.images?.[0]; return i?.url ?
 export const pic = (o, set) => shot(o) ? h('span.pic', null, h('img', { src: shot(o), alt: '', ...set })) : h('span.pic.bare', null, h('small', null, t('noPic')));
 export const lessBy = (o) => o.offer_type === 'free' ? null : o.discount_percent ? h('span.less', null, t('lessBy', { n: o.discount_percent })) : null;
 
+/** A small bell, drawn. */
+export const bell = () => { const e = document.createElement('i'); e.className = 'bell'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2.500 7H3.500C4 16 6 15 6 10Z"/><path d="M10 20.500h4"/></svg>'; return e; };
+
 /** "Ahmad · A tray of pastry": each part keeps its own direction, whatever the language of the page. */
 export const beside = (...parts) => parts.filter(Boolean).map((x) => `\u2068${x}\u2069`).join(' · ');
 

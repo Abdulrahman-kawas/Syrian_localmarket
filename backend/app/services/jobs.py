@@ -22,7 +22,7 @@ from app.providers.base import ProviderError
 from app.providers.email import email
 from app.providers.push import PushMessage, PushOutcome, push
 from app.providers.whatsapp import whatsapp
-from app.services import texts
+from app.services import alerts, texts
 
 logger = get_logger("app.jobs")
 
@@ -181,4 +181,9 @@ def _messages(db: Session, payload: dict[str, Any], now: datetime) -> list[PushM
     return messages
 
 
-_KINDS = {"code": _send_code, "sign_in_code": _send_sign_in_code, "push": _send_push}
+_KINDS = {
+    "code": _send_code,
+    "sign_in_code": _send_sign_in_code,
+    "push": _send_push,
+    "shop_news": alerts.spread,
+}

@@ -75,6 +75,8 @@ administrators only.
 | `PUT /users/me/device` | U | push token of this phone |
 | `GET /users/me/notices` | U | inbox |
 | `POST /users/me/notices/read` | U | mark as read |
+| `GET, PATCH /users/me/alerts` | U | the shops I want to hear of, how far away they may be, and from where |
+| `PUT, DELETE /users/me/alerts/shops/{provider_id}` | U | one shop more, one less |
 | `GET /blocks` | U | whom I blocked |
 | `POST /blocks` | U | block the other side of a claim or conversation |
 | `DELETE /blocks/{block_id}` | U | undo |

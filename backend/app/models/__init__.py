@@ -11,6 +11,7 @@ from app.models.accounts import (
     SignInCode,
     User,
 )
+from app.models.alerts import AlertSettings, Follow, ShopNews
 from app.models.catalog import (
     DealPair,
     LegacyRow,
@@ -46,6 +47,7 @@ from app.models.waits import Wait
 
 __all__ = [
     "AccountCode",
+    "AlertSettings",
     "AuditRow",
     "AuthSession",
     "Base",
@@ -56,6 +58,7 @@ __all__ = [
     "CustodyEvent",
     "DealPair",
     "Device",
+    "Follow",
     "GeoStreet",
     "HandoverEventRow",
     "HandoverPresence",
@@ -81,6 +84,7 @@ __all__ = [
     "RateHits",
     "Report",
     "SearchFact",
+    "ShopNews",
     "SignInCode",
     "User",
     "Verification",

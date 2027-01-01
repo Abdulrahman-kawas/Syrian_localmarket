@@ -24,6 +24,7 @@ from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.catalog import ListingFields, ListingInput
 from app.schemas.common import DeliveryOffer
 from app.services import (
+    alerts,
     cards,
     claims,
     custody,
@@ -243,6 +244,7 @@ def put_up(
     if paid_forward:
         detail["paid_forward"] = True
     custody.record(db, listing, "published", actor=user, giver=user if home else None, **detail)
+    alerts.put_up(db, listing)
     return listing
 
 

@@ -37,7 +37,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `REFRESH_INVALID` |
 | 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN`, `CHAT_CLOSED` {by: "me"\|"them"} (section 28) |
 | 404 | `NOT_FOUND` |
-| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23), `WAIT_LIMIT` {max}, `WAIT_FULL` {max} |
+| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23), `WAIT_LIMIT` {max}, `WAIT_FULL` {max}, `FOLLOW_LIMIT` {max} (section 29) |
 | 410 | `HOLD_EXPIRED`, `TILES_EXPIRED`, `CODE_EXPIRED` |
 | 413, 415 | `FILE_TOO_LARGE` {max_mb}, `UNSUPPORTED_MEDIA` |
 | 422 | `VALIDATION_ERROR` {field, issue}, `WRONG_CODE` {method, attempts_left}, `QR_INVALID`, `QR_OTHER_CLAIM` {claim_id}, `PAST_USE_BY`, `DISCOUNT_TOO_SMALL` {min_percent}, `COUNTRY_NOT_SUPPORTED` {country_code, country_name_ar, country_name_en} |
@@ -206,6 +206,7 @@ Config { app: { name_ar, name_en, min_version }, server_time: Ts,
 | PUT `/users/me/device` | U | `{platform:"android"\|"ios", token}` | 204; 501 when push is off |
 | GET `/users/me/notices` | U | `cursor?, limit?` | Page of `{id: Uuid, type: notice_type, data: {claim_id?, listing_id?, conversation_id?, title?, name?, until?}, read: bool, created_at}` |
 | POST `/users/me/notices/read` | U | `{up_to_id}` | 204 |
+| GET, PATCH `/users/me/alerts` · PUT, DELETE `/users/me/alerts/shops/{provider_id}` | U | section 29 | 200 `Alerts` |
 | GET `/blocks` | U | | `[{id, first_name, created_at}]` |
 | POST `/blocks` | U | `{claim_id}` or `{conversation_id}` | 201 `{id}`: blocks the other person both ways for claims and messages |
 | DELETE `/blocks/{id}` | U | | 204 |
@@ -1394,6 +1395,7 @@ Asked for by the owner: a message is there at once, with "is writing", "read" an
 {type: "message", conversation_id, title, message: Message}
 {type: "read", conversation_id, read_to} {type: "typing", conversation_id} {type: "online", conversation_id, online}
 {type: "refresh", conversation_id}        // how the conversation stands has changed: ask again
+{type: "notice", notice: {type, data, created_at}}   // section 29: every notice of the inbox, the moment it is kept
 ```
 
 | Closed with | Why | The page |
@@ -1429,3 +1431,43 @@ What somebody writes stands there at once, with a clock until the server has it,
 101. With a closed chat nobody writes, except two people between whom something is reserved.
 102. News reach a page that hangs on another server.
 103. The button in the e-mail signs in only the person to whose address it went, and only after one press where nobody asked for it.
+
+## 29. Tell me when this shop has something (added 1 Jan 2027)
+
+Asked for by the owner: to hear of it when a shop one likes puts something up, with a greatest distance from 1 to 40 km.
+
+**Only shops, never homes**, so that nobody keeps watch over where somebody lives. Only for people with an account: a visitor does not see the name of a shop.
+
+```ts
+Alerts { on: bool, km: 1..40, point: {lat, lng}|null, max_shops: 50,
+         shops: [ShopPin + { distance_m: int|null, within: bool }] }      // the newest choice first
+```
+
+| Method, path | Who | Body | Answer |
+|---|---|---|---|
+| GET `/users/me/alerts` | U | | `Alerts`; at the beginning on, 10 km, no point, no shops |
+| PATCH `/users/me/alerts` | U | any of `{on, km, point}`; `point: null` takes it away | `Alerts`; 422 outside Syria or outside 1 to 40 |
+| PUT, DELETE `/users/me/alerts/shops/{provider_id}` | U | | `Alerts`, the same when it is sent twice; 404 unknown or suspended; 422 a home or my own shop; 403 `BLOCKED`; 409 `FOLLOW_LIMIT` `{max}` |
+
+- **The distance is counted from a point the person puts on the map** (home or work), not from where they are at the moment: a closed page does not know that. Without a point every chosen shop counts as near.
+- **The point is kept only roughly**, to about a hundred metres, shown to nobody else, administrators included, and removed with the account. `distance_m` is rounded to a hundred metres for the same reason.
+- **A new offer** (also one that goes up after somebody has paid for others, section 23) leaves a note for its shop, and the worker tells the followers a thousand at a time. So putting an offer up takes as long for a shop with many followers as for one with none.
+- **The first offer is told at once. What the same shop puts up in the quarter of an hour after that is told together**, in one notice: `shop_news` `{provider_id, listing_id, name, title, count}`. `listing_id` and `title` are those of the newest one; `count` is how many.
+- Nobody hears of a shop that is further away than they chose, that is suspended, or with whom they have blocked one another. An offer that is over by the time its turn comes is left out.
+- **Every notice, of whatever kind, also goes over the open line (28.1)** once it is kept, with everything it says, so a page needs no request to show it. Also what the worker writes, when it runs as a process of its own.
+- With the page closed nothing is sent out: that needs push (the app) or an e-mail service. It waits in the inbox.
+
+### 29.1 The website
+
+- **A bell at the top** for whoever is signed in, with the number of notices they have not seen. It replaces the strip above the list and the number beside the name. `offers.html#news` lists them all, each with its way there, and marks them as seen.
+- **"Tell me"** beside the name of the shop: on the page of an offer and on the shop on the map.
+- `offers.html#alerts`: on and off, the map with the point and a circle that grows with the slider, and the shops with their distance. A shop that is too far away says so and offers the distance that would reach it.
+- `offers.html#shop={provider_id}`: what one shop offers.
+- The app shows the notice and opens the offer. Choosing shops is on the website only, so far.
+
+### 29.2 Acceptance, added to the list
+
+104. Whoever is further away than they chose hears nothing, and hears of the next offer after they have moved the point or the slider.
+105. Five offers within a quarter of an hour are two notices at most, and none of the five is lost.
+106. Nobody is told twice and nobody is left out when the worker stops halfway.
+107. Homes cannot be chosen, and no answer of the server holds the point of somebody else.

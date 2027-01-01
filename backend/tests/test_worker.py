@@ -53,11 +53,9 @@ def test_overdue_claims_end_without_anybody_looking(world: World, travel) -> Non
     travel(minutes=71)
     with SessionLocal() as db:
         assert worker.end_overdue_claims(db) == 2
-    states: dict[str, str] = dict(
-        engine.connect()
-        .execute(text("SELECT id::text, state || ' ' || end_reason FROM claims"))
-        .all()
-    )
+    with engine.connect() as connection:  # an open one would hold up the next test
+        rows = connection.execute(text("SELECT id::text, state || ' ' || end_reason FROM claims"))
+        states: dict[str, str] = dict(rows.all())
     assert states == {
         claim["id"]: "expired receiver_no_show",
         waiting["id"]: "expired giver_silent",
@@ -317,7 +315,9 @@ def test_every_notice_has_words_in_both_languages() -> None:
     for kind in get_args(NoticeType):
         for state in states.get(kind, ("verified",)):
             for locale in ("ar", "en"):
-                title, body = texts.push(kind, locale, {**data, "state": state, "left": 3})
+                title, body = texts.push(
+                    kind, locale, {**data, "state": state, "left": 3, "count": 3}
+                )
                 assert title and body and "{" not in title + body
         assert texts.push(kind, "ar", {"state": states.get(kind, ("rejected",))[0]})[0]
     assert "مجدرة" not in " ".join(texts.push("food_hold", "ar", data)), "neutral on purpose"

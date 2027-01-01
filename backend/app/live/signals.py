@@ -5,12 +5,15 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Iterable
+from datetime import datetime
+from typing import Any
 
 from app.core.types import ts
 from app.live import hub
 from app.models import Conversation, Message
 
 Id = uuid.UUID | str
+_PEOPLE = 50  # in one event, because the database limits its length
 
 
 def message(
@@ -47,6 +50,14 @@ def read(talk_id: Id, up_to: Id, *, by_giver: bool) -> None:
 
 def typing(talk_id: Id, *, by_giver: bool) -> None:
     hub.tell({"t": "typing", "c": str(talk_id), "giver": by_giver, "s": int(time.time())})
+
+
+def notice(people: list[str], kind: str, data: dict[str, Any], at: datetime) -> None:
+    """Something for their inbox. What it says goes along, so that an open page shows it
+    without asking: a shop may have thousands of followers."""
+    for start in range(0, len(people), _PEOPLE):
+        who = people[start : start + _PEOPLE]
+        hub.tell({"t": "notice", "who": who, "type": kind, "data": data, "at": ts(at)})
 
 
 def again(people: Iterable[Id]) -> None:

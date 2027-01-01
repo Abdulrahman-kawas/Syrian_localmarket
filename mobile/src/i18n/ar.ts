@@ -830,6 +830,8 @@ export const ar = {
   'notice.wait_new': '{name} صار بالدور على: {title}',
   'notice.turn_ready': 'إجا دورك: {title}',
   'notice.turn_over': 'خلص الدور، ما عاد متاح: {title}',
+  'notice.shop_news': 'جديد بـ{name}: {title}',
+  'notice.shop_news_more': 'جديد بـ{name}: {title}، ومعه {more} كمان',
 
   // reports
   'report.title': 'في شي غلط؟',
@@ -883,6 +885,7 @@ export const ar = {
   'error.SHOP_NOT_VERIFIED': 'هالمحل لسا ما توثّق.',
   'error.WAIT_LIMIT': 'فيك تكون بالدور على {max} عروض بنفس الوقت.',
   'error.WAIT_FULL': 'الدور وصل لآخره: {max}.',
+  'error.FOLLOW_LIMIT': 'فيك تختار {max} محل. شيل واحد لتضيف غيره.',
   'error.LISTING_LIMIT': 'لحد {max} عروض مفتوحة بنفس الوقت.',
   'error.PHONE_TAKEN': 'هالرقم إلو حساب.',
   'error.EMAIL_TAKEN': 'هالبريد إلو حساب.',

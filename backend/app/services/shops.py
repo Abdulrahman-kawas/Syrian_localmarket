@@ -73,7 +73,7 @@ def on_map(
         query = query.where(matches(func.ar_tokens(Provider.name), q))
     middle = _nearest_first((box.south + box.north) / 2, (box.west + box.east) / 2, bool(q))
     found = db.scalars(query.order_by(middle, Provider.id).limit(MAX_SHOPS + 1)).all()
-    return {"items": _pins(db, viewer, found[:MAX_SHOPS]), "capped": len(found) > MAX_SHOPS}
+    return {"items": pins(db, viewer, found[:MAX_SHOPS]), "capped": len(found) > MAX_SHOPS}
 
 
 def _for(db: Session, viewer: User | None) -> list[Any]:
@@ -82,7 +82,7 @@ def _for(db: Session, viewer: User | None) -> list[Any]:
     return [Provider.id.not_in(blocks.hidden_from(db, viewer))]
 
 
-def _pins(db: Session, viewer: User | None, shops: Sequence[Provider]) -> list[dict[str, Any]]:
+def pins(db: Session, viewer: User | None, shops: Sequence[Provider]) -> list[dict[str, Any]]:
     offers = _live_offers(db, [shop.id for shop in shops]) if viewer else None
     return [
         {
@@ -139,7 +139,7 @@ def on_street(db: Session, viewer: User | None, street: str, lat: float, lng: fl
         .limit(MAX_SHOPS)
     ).all()
     close = [s for s in found if distance_km(lat, lng, s.lat, s.lng) <= ON_STREET_KM]
-    return {"items": _pins(db, viewer, _walk_past(close))}
+    return {"items": pins(db, viewer, _walk_past(close))}
 
 
 def _walk_past(shops: list[Provider]) -> list[Provider]:

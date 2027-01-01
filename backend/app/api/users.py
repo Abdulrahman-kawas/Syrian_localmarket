@@ -1,4 +1,4 @@
-"""Section 5: the account, its inbox and its blocks."""
+"""Sections 5 and 29: the account, its inbox, the shops it likes and its blocks."""
 
 from __future__ import annotations
 
@@ -20,8 +20,9 @@ from app.schemas.accounts import (
     NoticeOut,
     NoticesReadIn,
 )
+from app.schemas.alerts import Alerts, AlertsPatch
 from app.schemas.common import Created
-from app.services import accounts, blocks, notices, sign_in
+from app.services import accounts, alerts, blocks, notices, sign_in
 
 router = APIRouter(tags=["accounts"])
 
@@ -59,6 +60,26 @@ def get_notices(user: Caller, db: Db, limit: Limit = 20, cursor: Cursor = None) 
 @router.post("/users/me/notices/read", status_code=status.HTTP_204_NO_CONTENT)
 def read_notices(data: NoticesReadIn, user: Caller, db: Db) -> None:
     notices.mark_read(db, user, data.up_to_id)
+
+
+@router.get("/users/me/alerts", response_model=Alerts)
+def get_alerts(user: Caller, db: Db) -> Any:
+    return alerts.of(db, user)
+
+
+@router.patch("/users/me/alerts", response_model=Alerts)
+def patch_alerts(patch: AlertsPatch, user: Caller, db: Db) -> Any:
+    return alerts.change(db, user, patch)
+
+
+@router.put("/users/me/alerts/shops/{provider_id}", response_model=Alerts)
+def put_alert_shop(provider_id: uuid.UUID, user: Caller, db: Db) -> Any:
+    return alerts.follow(db, user, provider_id)
+
+
+@router.delete("/users/me/alerts/shops/{provider_id}", response_model=Alerts)
+def delete_alert_shop(provider_id: uuid.UUID, user: Caller, db: Db) -> Any:
+    return alerts.unfollow(db, user, provider_id)
 
 
 @router.get("/blocks", response_model=list[BlockOut])

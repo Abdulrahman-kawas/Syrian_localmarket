@@ -78,6 +78,7 @@ NoticeType = Literal[
     "wait_new",
     "turn_ready",
     "turn_over",
+    "shop_news",
 ]
 # Portions somebody pays for and somebody else takes (contract, section 23).
 PaidState = Literal["asked", "agreed", "sent", "received", "closed"]

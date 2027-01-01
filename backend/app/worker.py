@@ -20,6 +20,7 @@ from sqlalchemy import delete, exists, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import live
 from app.core import clock
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
@@ -234,10 +235,11 @@ class Worker:
 
     def run(self) -> None:
         logger.info("worker_started")
-        while not self.stopping.is_set():
-            self.step()
-            self.stopping.wait(max(0.0, min(min(self._next) - time.monotonic(), 1.0)))
-        self._pool.shutdown()
+        with live.from_afar():
+            while not self.stopping.is_set():
+                self.step()
+                self.stopping.wait(max(0.0, min(min(self._next) - time.monotonic(), 1.0)))
+            self._pool.shutdown()
         logger.info("worker_stopped")
 
     def stop(self, _signal: int, _frame: FrameType | None) -> None:

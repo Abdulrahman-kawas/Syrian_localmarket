@@ -255,6 +255,7 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     "PATCH /users/me": lambda s: [{"alias": "سامية"}, {"locale": "en"}],
     "PUT /users/me/device": lambda s: [{"platform": "ios", "token": "t"}],
     "POST /users/me/notices/read": lambda s: [{"up_to_id": NOBODY}],
+    "PATCH /users/me/alerts": lambda s: [{"on": False}, {"km": 5, "point": HERE}],
     "POST /blocks": lambda s: [
         {"claim_id": i} for name, i in s.ids["claim_id"].items() if name != "neighbour"
     ],

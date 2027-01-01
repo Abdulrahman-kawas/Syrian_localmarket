@@ -36,7 +36,10 @@ Ids are UUIDv7, so they grow with time. All times are `timestamptz` in UTC. Pric
 | `sign_in_codes` | codes to get in with an address, whether or not an account has it | the digits are derived from the id and a secret, never stored. Wrong tries are counted per network, under a keyed hash; deleted after 8 days |
 | `account_codes` | codes of sign-ups with a password | the same |
 | `devices` | push tokens | |
-| `notices` | the inbox in the app | deleted after 90 days |
+| `notices` | the inbox in the app and under the bell of the website | deleted after 90 days |
+| `follows` | which shops somebody wants to hear of | only shops, never homes |
+| `alert_settings` | on or off, the greatest distance, and the point it is counted from | the point is rounded to about a hundred metres, shown to nobody else, and removed with the account |
+| `shop_news` | one row for each shop with followers: what it has put up and nobody has heard of yet | so that several offers in a row become one notice |
 | `blocks` | who does not want to deal with whom | works in both directions |
 | `audit` | what administrators read and did | |
 
@@ -163,5 +166,6 @@ when that is true without a new sign of life.
 | `0015` to `0018` | complaints, portions paid for others, the line, a third place |
 | `0019_invoices` | `invoices`, `invoice_pulls`, `providers.billing`, `providers.invoice_seq`, `users.bill_to` |
 | `0020_live_chat` | `users.chat_open`, `providers.chat_open`, and who has a page open (`online`) |
+| `0021_shop_alerts` | `follows`, `alert_settings`, `shop_news` |
 
 `alembic upgrade head` takes a lock, so several containers can start at the same time.

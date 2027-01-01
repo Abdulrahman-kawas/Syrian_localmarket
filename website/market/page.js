@@ -2,29 +2,29 @@
 import { get, post, put, user, onSession, demo } from './api.js';
 import { signing } from './door.js';
 import { CODES } from './words.js';
-import { $, $$, h, t, lang, setLang, keep, dark, mine as named, many, money, far, when, day, area, whereabouts, coloured, pic, card, lessBy, addressLine, beside, root, wrong } from './ui.js';
+import { $, $$, h, t, lang, setLang, keep, dark, mine as named, many, money, far, when, day, area, whereabouts, coloured, pic, card, lessBy, addressLine, beside, bell, root, wrong } from './ui.js';
 import { amount, digits, howMuch, per, word } from './units.js';
 import * as live from './live.js';
 
 let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0));
-const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, items: [], held: [], next: null, total: 0, unread: 0, news: [], cats: [], config: null, street: null, counts: {} };
+const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, shop: null, own: new Set(), items: [], held: [], next: null, total: 0, unread: 0, cats: [], config: null, street: null, counts: {} };
 export { wrong };
 
 // ---------- the frame: language, colours, header
 function frame() {
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr'; coloured(root, gov); showMode(); document.title = `${t('title')} · ${t('name')}`;
   for (const e of $$('[data-t]')) e.textContent = t(e.dataset.t); for (const e of $$('[data-label]')) e.setAttribute('aria-label', t(e.dataset.label)); for (const e of $$('[data-hint]')) { e.placeholder = t(e.dataset.hint); e.setAttribute('aria-label', t(e.dataset.hint)); }
-  $('#lang').lang = t('otherLang'); $('#demo').hidden = !demo; $('#h1').textContent = S.all ? t('h1') : `${named(GOVS[gov])}: ${t('h1')}`;
+  $('#lang').lang = t('otherLang'); $('#demo').hidden = !demo; $('#h1').textContent = S.all ? t('h1') : `${named(GOVS[gov])}: ${t('h1')}`; if (S.shop) $('#h1').textContent = S.shop.name ? t('shopAll', { n: S.shop.name }) : t('title');
   $('#place').replaceChildren(h('option', { value: '' }, t('all')), ...GOVS.map((g, i) => h('option', { value: i }, named(g)))); $('#place').value = S.all ? '' : gov;
   $('#cat').replaceChildren(h('option', { value: '' }, t('cats')), ...S.cats.map((c) => h('option', { value: c.slug }, c[`name_${lang}`]))); $('#cat').value = S.cat;
   $('#sort').replaceChildren(...['ending_soon', ...(S.me ? ['nearest'] : []), 'discount', 'newest'].map((k) => h('option', { value: k }, t(k)))); $('#sort').value = S.sort;
   for (const b of $$('[data-type]')) b.setAttribute('aria-pressed', b.dataset.type === S.type);
-  const u = user(); const who = $('#who'); who.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><span></span>'; who.lastChild.textContent = u ? u.first_name : t('enter'); who.classList.toggle('in', !!u); who.setAttribute('aria-label', [who.lastChild.textContent, u && S.unread ? t('unread', { n: S.unread }) : ''].filter(Boolean).join('. ')); if (u && S.unread) who.append(h('b.dot', null, S.unread)); news(); $('#q').hidden = $('#sort').hidden = !u;
+  const u = user(); const who = $('#who'); who.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><span></span>'; who.lastChild.textContent = u ? u.first_name : t('enter'); who.classList.toggle('in', !!u); root.classList.toggle('signed', !!u); who.setAttribute('aria-label', who.lastChild.textContent); rings(); $('#q').hidden = $('#sort').hidden = !u;
   $('#flip').textContent = t(root.classList.contains('onmap') ? 'showList' : 'showMap'); cards();
 }
 const WHOLE = { center: [38.7, 34.9], zoom: 5.9 };
 const pick = (i) => {  // i: a governorate, or null for the whole country
-  S.all = i === null; keep('offers.all', S.all ? 'yes' : 'no'); if (i !== null) { gov = i; keep('gov', i); } S.ids = null; frame();
+  S.all = i === null; keep('offers.all', S.all ? 'yes' : 'no'); if (i !== null) { gov = i; keep('gov', i); } S.ids = S.shop = null; frame();
   S.street?.go(S.all ? WHOLE : { center: [centre().lng, centre().lat], zoom: S.closeUp }); load();
 };
 
@@ -34,8 +34,8 @@ async function load(more = false) {
   const mine = ++turn, u = user(); if (!more) root.classList.add('busy'); if (!more && !S.items.length) cards();
   try {
     if (u) {
-      const page = await get('/listings', S.ids ? { ids: S.ids.join(',') } : { governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: S.sort, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 20, cursor: more ? S.next : null });
-      if (mine !== turn) return; S.items = more ? [...S.items, ...page.items] : page.items; S.next = page.has_more ? page.next_cursor : null; S.total = null; if (!more) held(mine);
+      const page = await get('/listings', S.ids ? { ids: S.ids.join(',') } : S.shop ? { provider_id: S.shop.id, everywhere: true, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: 'ending_soon', limit: 20, cursor: more ? S.next : null } : { governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: S.sort, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 20, cursor: more ? S.next : null });
+      if (mine !== turn) return; S.items = more ? [...S.items, ...page.items] : page.items; S.next = page.has_more ? page.next_cursor : null; S.total = null; if (S.shop && !S.shop.name && page.items[0]) { S.shop.name = page.items[0].provider.name; frame(); } if (!more) held(mine);
     } else {
       const page = await get('/public/offers', { governorate: S.all ? null : CODES[gov], offer_type: S.type, category: S.cat, limit: 24 });
       if (mine !== turn) return; S.items = page.items; S.total = page.total; S.next = null; S.held = [];
@@ -46,14 +46,14 @@ async function load(more = false) {
 }
 // Reserved right now, in the same place and of the same kind: somebody may wait for them (line.js).
 async function held(mine) {
-  const { items } = S.ids ? { items: [] } : await get('/listings', { held: true, governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 8 }).catch(() => ({ items: [] }));
+  const { items } = S.ids || S.shop ? { items: [] } : await get('/listings', { held: true, governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 8 }).catch(() => ({ items: [] }));
   if (mine === turn) { S.held = items; cards(true); }
 }
 function cards(more = false) {
   const list = $('#cards'), had = more ? list.children.length : 0, busy = root.classList.contains('busy'), signed = !!user(); if (!more) list.replaceChildren(); list.append(...S.items.slice(had).map((o, i) => card(o, { i: had + i, signed })));
   if (busy && !S.items.length) list.append(...Array.from({ length: 6 }, () => h('li.wait', { 'aria-hidden': 'true' })));
   const none = !S.items.length && !S.failed && !busy; $('#none').hidden = !none; $('#everywhere').hidden = S.all && !S.type && !S.cat && !S.q; $('#more').hidden = !S.next; $('#held').hidden = !S.held.length; $('#heldCards').replaceChildren(...S.held.map((o) => card(o, { i: 9, signed })));
-  $('#say').replaceChildren(S.failed ? wrong(S.failed) : none || busy ? '' : signed ? (S.ids ? h('button.link', { type: 'button', onclick: () => { S.ids = null; load(); } }, `${t('only')} · ${t('showAll')}`) : '') : S.total ? h('span', null, h('b', null, many(S.total)), '. ', t('gate')) : '');
+  $('#say').replaceChildren(S.failed ? wrong(S.failed) : none || busy ? '' : signed ? (S.ids || S.shop ? h('button.link', { type: 'button', onclick: () => { S.ids = S.shop = null; home(); frame(); load(); } }, S.shop ? t('showAll') : `${t('only')} · ${t('showAll')}`) : '') : S.total ? h('span', null, h('b', null, many(S.total)), '. ', t('gate')) : '');
   if (S.failed) $('#say').append(' ', h('button.link', { type: 'button', onclick: () => load() }, t('retry')));
 }
 
@@ -105,7 +105,9 @@ function pressed(p) {
   if (p.kind === 'shop') shopCard(JSON.parse(p.shop));
 }
 const route = (at) => `https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}`;
-const shopCard = (s) => open([h('h2', null, s.name), h('p.by', null, t(`shopKinds.${s.kind}`) ?? '', ' · ', s.verified ? h('span.mark.ok', null, `${t('verified')} ✓`) : t('unverified')), h('p', null, addressLine(s.address)), s.live_offers === 0 ? h('p.fine', null, t('noOffers')) : null, h('p.row', null, h('a.btn', { href: route(s), target: '_blank', rel: 'noopener' }, t('visit')), user() || s.live_offers === 0 ? null : h('button.btn.line', { type: 'button', onclick: () => door() }, t('see')), s.verified ? h('button.btn.line', { type: 'button', onclick: () => paid((m, at) => m.ask(at, { shop: s, back: () => shopCard(s) })) }, t('paidFor')) : null)]);
+const shopCard = (s) => { const say = h('p.fine', { role: 'status' }); open([h('h2', null, s.name), h('p.by', null, t(`shopKinds.${s.kind}`) ?? '', ' · ', s.verified ? h('span.mark.ok', null, `${t('verified')} ✓`) : t('unverified')), h('p', null, addressLine(s.address)), s.live_offers === 0 ? h('p.fine', null, t('noOffers')) : null, tell(s, say), say, h('p.row', null, h('a.btn', { href: route(s), target: '_blank', rel: 'noopener' }, t('visit')), s.live_offers === 0 ? null : user() ? h('a.btn.line', { href: `#shop=${s.id}`, onclick: () => sheet.close() }, t('see')) : h('button.btn.line', { type: 'button', onclick: () => door() }, t('see')), s.verified ? h('button.btn.line', { type: 'button', onclick: () => paid((m, at) => m.ask(at, { shop: s, back: () => shopCard(s) })) }, t('paidFor')) : null)]); };
+/** «Tell me», for shops only, never for a home and not for my own. */
+const tell = (s, say) => { if (!user() || !s.id || s.kind === 'individual' || S.own.has(s.id)) return null; const at = h('span.tell-at'); import('./alerts.js').then((m) => at.append(m.button(s, say))); return at; };
 async function onStreet(label, name, at) {
   S.street.colourStreet(name); open([h('h2', null, t('shopsOn', { s: label })), h('p.fine', null, t('loading'))]);
   const { items } = await get('/shops/on-street', { street: label, lat: at.lat, lng: at.lng }).catch(() => ({ items: [] }));
@@ -149,7 +151,7 @@ async function offer(id) {
   const here = () => location.hash === `#offer=${id}`;  // pressed something else while it was on its way
   let o; try { o = await get(`/listings/${id}`, S.me ?? {}); if (!here()) return; } catch (e) { if (here()) open([h('h2', null, t('title')), h('p', null, wrong(e))], { shut: home }); return; }
   const queue = o.line && !o.is_mine && !o.my_claim ? (await import('./line.js')).place(o, () => { offer(id); load(); }) : null;
-  const say = h('p.fine', { role: 'status' }), once = crypto.randomUUID(), free = o.offer_type === 'free', most = free ? 1 : Math.min(o.max_per_person ?? 1e4, o.quantity_available ?? 1),  // without a limit: as much as there is
+  const say = h('p.fine', { role: 'status' }), heard = h('p.fine', { role: 'status' }), once = crypto.randomUUID(), free = o.offer_type === 'free', most = free ? 1 : Math.min(o.max_per_person ?? 1e4, o.quantity_available ?? 1),  // without a limit: as much as there is
     ways = o.delivery ? [...(o.delivery.pickup === false ? [] : ['pickup']), 'delivery'] : ['pickup'], fee = Number(o.delivery?.fee ?? 0);
   let n = 1, way = ways[0]; const unit = o.unit_label, typed = most > 9 ? h('input', { inputMode: 'numeric', autocomplete: 'off', dir: 'ltr', maxLength: 4, 'aria-label': t('amount'), value: '1', onfocus: (e) => e.target.select(), oninput: (e) => { n = Math.max(1, Math.min(most, Math.floor(digits(e.target.value)) || 1)); add(true); }, onblur: () => { typed.value = n; } }) : null, count = h('b', null, typed ? word(1, unit) : amount(1, unit)), total = h('strong', null, o.price ? money(o.price) : t('free')), sum = h('p.sum', { role: 'status' });
   const add = (typing) => { if (typed && typing !== true) typed.value = n; const all = Number(o.price ?? 0) * n + (way === 'delivery' ? fee : 0); count.textContent = typed ? word(n, unit) : amount(n, unit); sum.replaceChildren(h('span', null, t('sum')), h('b', null, all ? money(all) : t('free'))); sum.hidden = !all || (n === 1 && way !== 'delivery'); where.hidden = way !== 'delivery'; pays.textContent = t(way === 'delivery' ? 'payDoor' : 'pay'); pays.hidden = !all; };
@@ -166,7 +168,7 @@ async function offer(id) {
   const home_ = o.provider.kind === 'individual', third = o.pickup_place === 'third', keeper = o.keeper ? (await import('./keep.js')).box(o) : null, trust = o.trust ?? {}, line = (k, ...v) => v.some(Boolean) ? h('div', null, h('dt', null, k), h('dd', null, ...v)) : null;
   open([h('div.pair', null, pic(o), h('div', null, h('h2', null, o.title),
     h('p.cost', null, total, o.price && per(unit) ? h('small', null, per(unit)) : null, o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.price ? lessBy(o) : null),
-    h('p.by', null, h('b', null, o.provider.name ?? t('house')), ' ', trust.verified ? h('i.ok', { title: t('verified') }, '✓') : null, ' ', trust.deals ? t('deals', { n: trust.deals, p: trust.people }) : t('firstDeal')),
+    h('p.by', null, h('b', null, o.provider.name ?? t('house')), ' ', trust.verified ? h('i.ok', { title: t('verified') }, '✓') : null, ' ', trust.deals ? t('deals', { n: trust.deals, p: trust.people }) : t('firstDeal')), o.is_mine ? null : tell(o.provider, heard), heard,
     o.paid_forward ? h('p.sub', null, t('paidIs')) : null, o.description ? h('p', null, o.description) : null,
     h('dl.facts', null, line(t(o.expiry_class ?? 'best_before') ?? t('best_before'), o.expiry_date && day(o.expiry_date, true)), line(t('cookedOn'), o.cooked_at && when(o.cooked_at)), line(t('when'), `${t('from', { t: when(o.pickup_start) })} ${t('till', { t: when(o.pickup_end) })}`), line(t('left'), o.quantity_available > 1 && amount(o.quantity_available, unit)), line(t('where'), third || home_ ? `${whereabouts(o)}. ${t(third ? 'whereKept' : 'whereHome')}` : [whereabouts({ ...o, street: null }), addressLine(o.address) || o.address_note].filter(Boolean).join(t('comma')), o.location?.exact ? h('button.link', { type: 'button', onclick: async () => { sheet.close(); await showOnMap(o.location, 17); } }, t('map')) : null),
       line(t('phone'), o.phone && h('a', { href: `tel:${o.phone}`, dir: 'ltr' }, o.phone)), line(t('callMe'), o.contact_phone && h('span', null, h('bdi', { dir: 'ltr' }, o.contact_phone), h('small', null, ` ${t('callMeWho')}`))), line(t('contains'), (o.contains ?? []).map((c) => t(`foods.${c}`)).join(t('comma'))), line(t('store'), o.storage_note)),
@@ -228,32 +230,42 @@ async function claim(id) {
   const look = async () => { if (!sheet.open || !location.hash.includes(id)) return; if (document.visibilityState === 'visible') try { const p = await post(`/claims/${id}/presence`, { showing_step: step }); ahead = new Date(p.server_time) - Date.now(); say.textContent = ''; if (p.claim_state !== 'reserved') return claim(id); } catch (e) { if (e.code === 'OFFLINE') say.textContent = t('offline'); else if (e.status === 409 || e.status === 404) return claim(id); } watch = setTimeout(look, 4000); }; look();
 }
 
-// ---------- what happened meanwhile: unread messages beside the name, and whose turn it is above the list
-const NEWS = { turn_ready: (d) => [t(d.state === 'reserved' ? 'newsReady' : 'newsAsked', { o: d.title }), `claim=${d.claim_id}`], turn_over: (d) => [t('newsOver', { o: d.title })], wait_new: (d) => [t('newsWait', { n: d.name, o: d.title }), `who=${d.listing_id}`] };
+// ---------- what happened meanwhile: the bell, with how much of it I have not seen (notices.js)
 async function fresh() {
-  const me = user() ? await get('/users/me').catch(() => null) : {}; if (!me) return; S.unread = me.unread_messages ?? 0;
-  const { items } = me.unread_notices ? await get('/users/me/notices', { limit: 20 }).catch(() => ({ items: [] })) : { items: [] }, old = keep('news.seen') ?? '', once = new Set();
-  S.news = items.filter((n) => NEWS[n.type] && !n.read && n.id > old && !once.has(n.type + n.data.listing_id) && once.add(n.type + n.data.listing_id)).slice(0, 3); frame();
+  const me = user() ? await get('/users/me').catch(() => null) : {}; if (!me) return; S.unread = me.unread_notices ?? 0; S.own = new Set((me.providers ?? []).map((p) => p.id)); rings();
 }
-function news() {
-  const box = $('#news'); box.hidden = !S.news.length || !user(); if (box.hidden) return; const done = () => { keep('news.seen', S.news[0].id); S.news = []; news(); };
-  box.replaceChildren(h('ul', null, S.news.map((n) => { const [text, to] = NEWS[n.type](n.data); return h('li', null, text, ' ', to ? h('a.link', { href: `#${to}`, onclick: done }, t('newsSee')) : null); })), h('button.link', { type: 'button', onclick: done }, t('newsOk')));
+function rings() {
+  const b = $('#bell'), n = S.unread > 99 ? '99+' : S.unread; b.hidden = !user(); b.setAttribute('aria-label', S.unread ? t('bellN', { n }) : t('bell')); b.title = t('bell'); b.replaceChildren(...[bell(), S.unread ? h('b.dot', null, n) : null].filter(Boolean));
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user()) fresh(); });
-/** A message for somebody who is looking at something else on this page. Inside the dialog when one is open, because nothing outside it can be pressed then. */
+/** A word for somebody who is looking at something else on this page. Inside the dialog when one is open, because nothing outside it can be pressed then. */
 let bar = null, gather = 0;
-live.on('message', ({ conversation_id: id, title, message: m }) => {
-  clearTimeout(gather); gather = setTimeout(fresh, 800); if (m.mine || live.at() === id || location.hash === '#chats') return;
-  const to = () => { bar?.remove(); talk({ id }, beside(m.sender_name, title), () => { location.hash === '#chats' ? go() : location.hash = 'chats'; }); };
-  bar?.remove(); const mine = bar = h('div.word', { role: 'status' }, h('button', { type: 'button', onclick: to }, h('b', null, h('bdi', null, m.sender_name)), h('span', null, h('bdi', null, m.content))), h('button.x', { type: 'button', 'aria-label': t('close'), onclick: () => mine.remove() }, '×'));
+function call(head, body, to) {
+  bar?.remove(); const mine = bar = h('div.word', { role: 'status' }, h('button', { type: 'button', onclick: () => { mine.remove(); to(); } }, h('b', null, head), h('span', null, body)), h('button.x', { type: 'button', 'aria-label': t('close'), onclick: () => mine.remove() }, '×'));
   (sheet.open ? sheet : $('#add').open ? $('#add') : document.body).append(mine); setTimeout(() => mine.remove(), 9000);
+}
+const soon = () => { clearTimeout(gather); gather = setTimeout(fresh, 800); };
+live.on('message', ({ conversation_id: id, title, message: m }) => {
+  soon(); if (m.mine || live.at() === id || location.hash === '#chats') return;
+  call(h('bdi', null, m.sender_name), h('bdi', null, m.content), () => talk({ id }, beside(m.sender_name, title), () => { location.hash === '#chats' ? go() : location.hash = 'chats'; }));
 });
+// A message rings by itself, above. The line an offer has is looked after where it is shown.
+live.on('notice', async ({ notice: n }) => {
+  if (n.type === 'message_new') return soon(); S.unread++; rings(); if (location.hash === '#news') return go(); if (n.type === 'turn_ready' && location.hash === `#offer=${n.data.listing_id}`) return;
+  const m = await import('./notices.js'), shop = n.type === 'shop_news'; call(shop ? t('newAt', { name: beside(n.data.name) }) : t('bell'), shop ? m.what(n) : m.text(n), () => m.go(n));
+});
+live.on('refresh', soon);
 
 // ---------- addresses inside the page, and the start
 function go() {
-  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'keep' && v) return import('./keep.js').then((m) => m.page({ home }, v)); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'chats' || (k === 'who' && v)) return (v ? import('./line.js').then((m) => m.people({ home }, v)) : import('./talk.js').then((m) => m.chats({ home, fresh }))); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (k === 'bills' || (k === 'bill' && v) || k === 'receipt') return import('./bills.js').then((m) => k === 'bill' ? m.one({ home }, v) : k === 'bills' ? m.all({ home }, v === 'sold' ? 'seller' : 'buyer') : m.check({ home }, v)); if (sheet.open && !k) sheet.close();
+  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'keep' && v) return import('./keep.js').then((m) => m.page({ home }, v)); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'chats' || (k === 'who' && v)) return (v ? import('./line.js').then((m) => m.people({ home }, v)) : import('./talk.js').then((m) => m.chats({ home, fresh }))); if (k === 'news') return import('./notices.js').then((m) => m.list({ home, seen: fresh })); if (k === 'alerts') return import('./alerts.js').then((m) => m.page({ S, sight, centre, home })); if (k === 'shop' && v) return shopOnly(v); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (k === 'bills' || (k === 'bill' && v) || k === 'receipt') return import('./bills.js').then((m) => k === 'bill' ? m.one({ home }, v) : k === 'bills' ? m.all({ home }, v === 'sold' ? 'seller' : 'buyer') : m.check({ home }, v)); if (sheet.open && !k) sheet.close();
   if (k === 'add') return import('./shop.js').then((m) => m.addShop({ S, sight, centre, home, door, done(p) { if (S.afterShop) { const f = S.afterShop; S.afterShop = null; home(); return f(p); } home(); showOnMap(p, 17.5).then(refresh); } }));
   if (k === 'sell') return import('./sell.js').then((m) => m.sell({ S, sight, centre, home, door, gov: CODES[gov], done() { load(); refresh(); } }));
+}
+/** Only what one shop offers. */
+function shopOnly(id) {
+  if (!user()) return door(() => { location.hash = `shop=${id}`; shopOnly(id); }); if (sheet.open) { onShut = null; sheet.close(); }
+  S.shop = { id, name: null }; S.ids = null; S.items = []; frame(); load(); flip(false); $('.side').scrollIntoView({ block: 'start' });
 }
 addEventListener('hashchange', go);
 $('#place').addEventListener('change', (e) => { S.me = null; if (S.sort === 'nearest') S.sort = 'ending_soon'; pick(e.target.value === '' ? null : Number(e.target.value)); });

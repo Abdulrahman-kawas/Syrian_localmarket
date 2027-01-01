@@ -98,12 +98,13 @@ export const zoomFor = (box, least = 13.4) => Math.max(least, Math.log2(Math.max
 /** look: {dark, lang}. names: from which zoom on the shops carry their names. calm: the page scrolls past the map; these are its hints.
     on: {move(box, zoom), pick(properties), street(name), slow()}. */
 export async function streetMap(box, { tiles, note, look, center, zoom = 12.5, names = 15.5, calm: hints, on = {} }) {
-  const [{ Map, AttributionControl }, found] = await Promise.all([load(), source(tiles)]); tiles = found; let c = colours(look.dark), points = empty, dead = false;
+  const [{ Map, AttributionControl }, found] = await Promise.all([load(), source(tiles)]); tiles = found; let c = colours(look.dark), points = empty, circle = empty, dead = false;
   const map = new Map({ container: box, style: drawing(tiles, c, look.lang, look.dark), center: [center.lng, center.lat], zoom, minZoom: 5, maxZoom: 19, maxPitch: 65, attributionControl: false, fadeDuration: 120, cooperativeGestures: !!hints, locale: hints ?? {} });
   map.addControl(new AttributionControl({ compact: true, customAttribution: tiles ? undefined : note }), look.lang === 'ar' ? 'bottom-left' : 'bottom-right');
   const images = () => map.setMissingStyleImageResolver((id) => { if (id.includes('|')) map.addImage(id, pin(id, c), { pixelRatio: 2 }); });
   const ours = () => {
-    if (map.getSource('ours')) return; map.addSource('ours', { type: 'geojson', data: points });
+    if (map.getSource('ours')) return; map.addSource('reach', { type: 'geojson', data: circle }); map.addSource('ours', { type: 'geojson', data: points });
+    map.addLayer({ id: 'reach', type: 'fill', source: 'reach', paint: { 'fill-color': c.deep, 'fill-opacity': .14 } }); map.addLayer({ id: 'reach-line', type: 'line', source: 'reach', paint: { 'line-color': c.deep, 'line-width': 2 } });
     map.addLayer({ id: 'pins', type: 'symbol', source: 'ours', layout: {
       'icon-image': ['get', 'image'], 'icon-anchor': ['case', ['==', ['get', 'tail'], 1], 'bottom', 'center'], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'order'],
       'text-field': ['step', ['zoom'], '', names, ['coalesce', ['get', 'name'], '']], 'text-font': ['Plex Bold'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': ['case', ['==', ['get', 'tail'], 1], ['literal', [0, .25]], ['literal', [0, .8]]], 'text-max-width': 9, 'text-optional': true,
@@ -121,6 +122,8 @@ export async function streetMap(box, { tiles, note, look, center, zoom = 12.5, n
   return {
     map, go,
     pins(list) { points = { type: 'FeatureCollection', features: list.map(({ lat, lng, ...properties }) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: [lng, lat] } })) }; map.getSource('ours')?.setData(points); },
+    /** A circle of `km` around a point. */
+    reach({ lat, lng }, km) { const r = km / 110.574, wide = Math.cos(lat * Math.PI / 180); circle = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [Array.from({ length: 73 }, (_, i) => [lng + r * Math.cos(i * Math.PI / 36) / wide, lat + r * Math.sin(i * Math.PI / 36)])] } }; map.getSource('reach')?.setData(circle); },
     look(next) { look = next; c = colours(look.dark); map.setStyle(drawing(dead ? null : tiles, c, look.lang, look.dark), { diff: false }); },
     colourStreet(name) { if (map.getLayer('chosen-street')) map.setFilter('chosen-street', ['==', ['get', 'name'], name ?? ' ']); },
     tilt() { map.easeTo(map.getPitch() > 10 || Math.abs(map.getBearing()) > 1 ? { pitch: 0, bearing: 0 } : { pitch: 58, bearing: -18, zoom: Math.max(map.getZoom(), 16.6) }); },

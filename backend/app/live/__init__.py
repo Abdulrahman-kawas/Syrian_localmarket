@@ -9,7 +9,18 @@ asks every few seconds as before. So nothing is ever lost with a line.
 
 from __future__ import annotations
 
-from app.live.hub import Hub, Room, current, running
-from app.live.signals import again, message, read, typing
+from app.live.hub import Hub, Room, current, from_afar, running
+from app.live.signals import again, message, notice, read, typing
 
-__all__ = ["Hub", "Room", "again", "current", "message", "read", "running", "typing"]
+__all__ = [
+    "Hub",
+    "Room",
+    "again",
+    "current",
+    "from_afar",
+    "message",
+    "notice",
+    "read",
+    "running",
+    "typing",
+]

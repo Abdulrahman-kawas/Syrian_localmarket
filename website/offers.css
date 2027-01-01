@@ -72,8 +72,16 @@ form.paid { margin-top: 18px; } .paid > p, .paid > form, .paid > .btn { margin-t
 
 /* Reserved by somebody else: the line, who stands in it, and the messages */
 .dot { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-inline-start: 8px; padding: 0 7px; border-radius: 12px; background: var(--gold); color: #1B2A20; font-size: .85rem; font-weight: 600; line-height: 1; } .bar #who { position: relative; }
-@media (max-width: 620px) { .bar #who .dot { position: absolute; top: 1px; inset-inline-end: 1px; min-width: 19px; height: 19px; margin: 0; padding: 0 5px; font-size: .75rem; } }
-.news { display: flex; align-items: center; gap: 8px 16px; margin-top: 14px; padding: 12px 16px; border-radius: 12px; background: var(--tint); } .news ul { flex: 1; min-width: 0; display: grid; gap: 6px; overflow-wrap: anywhere; } .news > .link { flex: none; }
+.bell { flex: none; display: inline-grid; } .bell svg { width: 21px; height: 21px; }
+#bell { flex: none; position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--tone); } #bell[hidden] { display: none; } #bell:hover { background: var(--tint); } #bell .dot { position: absolute; top: 1px; inset-inline-end: 1px; min-width: 19px; height: 19px; margin: 0; padding: 0 5px; font-size: .75rem; }
+.told .words { gap: 0; line-height: 1.6; overflow-wrap: anywhere; } .told .words small { color: var(--soft); } .told .new { flex: none; width: 12px; min-width: 12px; height: 12px; padding: 0; margin: 0; }
+.tell-at { display: block; min-height: 46px; margin-top: 10px; } .tell { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 1.5px solid var(--tone); border-radius: 12px; background: none; color: var(--tone); font-weight: 600; } .tell:hover { background: var(--tint); } .tell.on { background: var(--tint); } .tell.on .bell svg path:first-child { fill: currentColor; }
+/* My shops and the distance */
+dialog.alerts { width: min(980px, 100% - 24px); } .half { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 clamp(24px, 4vw, 44px); align-items: start; margin-top: 10px; } .alerts .switch { margin-top: 10px; } .alerts .btn.wide { margin-top: 12px; }
+.alerts .mini.placing { height: 300px; margin-top: 12px; } .mini.placing .finder { inset-inline: 10px; top: 10px; } .mini.placing .finder input { min-height: 46px; }
+.alerts .placing .here { top: auto; bottom: 38px; inset-inline: 10px auto; }
+.reach { display: block; margin-top: 16px; } .reach span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; } .reach output { font-weight: 600; } .reach input { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--tone); cursor: pointer; } .alerts .out { flex-basis: 100%; margin: -6px 4px 12px; } .out .link { min-height: 0; }
+.rowbtn > .words { color: inherit; } .alerts .words { gap: 0; } .alerts .words .fine { margin: 0; } .alerts .fine:empty { margin: 0; }
 .held-now { margin-top: 40px; } .held-now h2 { font-size: 1.45rem; } .tag.held { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .queue { display: grid; gap: 8px; margin-top: 14px; padding: 16px 18px; border-radius: 12px; background: var(--tint); } .queue .btn.wide { margin-top: 4px; } .queue .fine:empty { display: none; } .queue .sub { margin: 0; }
 .mynumber { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .mynumber b { font: 400 2.2rem/1.2 Lalezar, Plex, sans-serif; color: var(--tone); }
@@ -105,7 +113,7 @@ form.paid { margin-top: 18px; } .paid > p, .paid > form, .paid > .btn { margin-t
 .pinhere { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -46px 0 0 -17px; border-radius: 50% 50% 50% 0; rotate: -45deg; background: #0B5A47; box-shadow: inset 0 0 0 9px #0B5A47, inset 0 0 0 20px #fff; transition: translate .2s cubic-bezier(.2, .9, .3, 1.5); pointer-events: none; }
 .placing::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 6px; margin: -3px 0 0 -7px; border-radius: 50%; background: rgb(0 0 0 / .4); pointer-events: none; }
 .moving .pinhere { translate: 0 -14px; } .landed .pinhere { animation: drop .7s cubic-bezier(.3, 0, .4, 1.4); } @keyframes drop { from { translate: 0 -220px; } }
-.finder { position: absolute; top: 14px; inset-inline: 14px; max-width: 420px; } .found { margin-top: 6px; border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1px var(--line); } .found button { width: 100%; padding: 8px 16px; border: 0; background: none; text-align: start; } .found button:hover { background: var(--tint); }
+.finder { position: absolute; z-index: 3; top: 14px; inset-inline: 14px; max-width: 420px; } .found { margin-top: 6px; border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1px var(--line); } .found button { width: 100%; padding: 8px 16px; border: 0; background: none; text-align: start; } .found button:hover { background: var(--tint); }
 .here { position: absolute; bottom: 34px; inset-inline-start: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips button { position: relative; overflow: hidden; padding: 0 16px; min-height: 46px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); } .chips [aria-pressed=true] { background: var(--tone); border-color: var(--tone); color: var(--onbtn); } .chips [aria-pressed=true] small { color: inherit; }
 
@@ -115,13 +123,13 @@ form.paid { margin-top: 18px; } .paid > p, .paid > form, .paid > .btn { margin-t
   .stage { display: none; } .onmap .stage { display: block; position: fixed; inset: 64px 0 0; height: auto; z-index: 4; } .onmap .side, .onmap .demo { display: none; }
   #flip { display: inline-flex; position: fixed; z-index: 5; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; min-width: 150px; box-shadow: 0 4px 18px rgb(10 32 26 / .28); } .onmap #flip { bottom: 46px; } .onmap .side-tools { bottom: 112px; } .onmap .stage .mapnote { bottom: 108px; max-width: calc(100% - 100px); }
 }
-@media (max-width: 760px) { .bar .go-link { display: none; } }
+@media (max-width: 900px) { .bar .go-link { display: none; } } .bar .btn.small, .bar .go-link { white-space: nowrap; }
 @media (max-width: 620px) {
   .bar { gap: 6px; padding-inline: 12px; } .bar .brand { font-size: 1.7rem; } .bar select { max-width: 27vw; padding: 0 6px; margin: 0; } .bar .btn.small { padding: 0 12px; font-size: .92rem; } .bar #lang, .bar #who { padding: 0 10px; min-width: 0; } .bar #who span { display: none; } .bar #who { width: 44px; justify-content: center; } .bar button, .bar .btn { flex: none; } .bar #mode { display: none; }
   .cards.grid { gap: 12px; } .cards.grid .card { flex-direction: row; } .cards.grid .pic { width: 34%; aspect-ratio: auto; min-height: 126px; } .cards.grid .wait { min-height: 126px; } .cards.grid .tag { top: 8px; inset-inline-start: 8px; padding: 0 9px; font-size: .88rem; }
   .filters select, .filters input { flex: 1 1 130px; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 6px; }
   .pair, .maker { grid-template-columns: minmax(0, 1fr); } .pair .pic { position: relative; height: 230px; min-height: 0; } .pair > div { padding: 20px 20px 22px; } .maker > div { position: static; } .maker > div > h3, .maker > div > .preview { display: none; }
-  .chatbox .talk { height: 46dvh; } dialog:not(.full) { margin-bottom: 0; width: 100%; max-width: none; border-radius: 20px 20px 0 0; } .finder { inset-inline-end: 72px; }
+  .chatbox .talk { height: 46dvh; } dialog:not(.full) { margin-bottom: 0; width: 100%; max-width: none; border-radius: 20px 20px 0 0; } .full .finder { inset-inline-end: 72px; }
   .full { width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
 }
 @media (max-width: 440px) { .bar .long { display: none; } .bar .short { display: inline; } .bar select { flex: 0 1 auto; min-width: 0; } }
@@ -130,3 +138,7 @@ form.paid { margin-top: 18px; } .paid > p, .paid > form, .paid > .btn { margin-t
 @media (prefers-reduced-motion: reduce) { ::before, ::after, ::view-transition-group(*) { animation: none !important; transition: none !important; } }
 .rowbtn.bill s { opacity: .7; } .rowbtn.bill > span:last-child { white-space: nowrap; text-align: end; } .pulls { margin-top: 8px; } .pulls li { display: grid; grid-template-columns: minmax(0, 1fr) auto 76px; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); } .pulls small { color: var(--soft); text-align: end; } .paid h3 { margin-top: 26px; }
 .found { margin-top: 16px; } .found > :first-child { margin-top: 0; }
+@media (max-width: 620px) { .bar #lang { width: 44px; padding: 0; font-size: 0; } .bar #lang::after { content: "En"; font-size: .97rem; } :root[lang=en] .bar #lang::after { content: "ع"; } }
+/* Who is in has the bell there, and changes the language on the page of the account */
+@media (max-width: 440px) { :root[lang=en] .bar .brand { font-size: 1.4rem; } .signed .bar #lang { display: none; } .signed .bar #who { flex: none; } .alerts .placing .here { bottom: 56px; } }
+@media (max-width: 760px) { .half { grid-template-columns: minmax(0, 1fr); } .half > section + section { margin-top: 26px; } .alerts .mini.placing { height: 260px; } }

@@ -128,6 +128,7 @@ export const NOTICE_TYPES = [
   'wait_new',
   'turn_ready',
   'turn_over',
+  'shop_news',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 
@@ -646,7 +647,7 @@ export interface Notice {
     title?: string;
     name?: string;
     until?: Ts;
-    /** `verification_result`, `verify_reminder`. */
+    /** `verification_result`, `verify_reminder`, `shop_news`. */
     provider_id?: Uuid;
     /** `verification_result`: verified or rejected. `paid_shop`, `paid_payer`: what happened.
      * `turn_ready`: reserved, or awaiting_giver at a home. */
@@ -658,6 +659,8 @@ export interface Notice {
     move?: boolean;
     reason?: string;
     days_left?: number;
+    /** `shop_news` (section 29): how many offers the shop has put up; `listing_id` is the newest. */
+    count?: number;
   };
   read: boolean;
   created_at: Ts;

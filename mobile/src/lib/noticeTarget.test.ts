@@ -14,9 +14,16 @@ describe('notices about being checked', () => {
       text('verification_result', { name: 'فرن الشهباء', state: 'rejected', reason: 'الصورة مو واضحة' }),
     ).toContain('الصورة مو واضحة');
     expect(text('verification_result', { state: 'verified' })).toBe('تم التوثيق: حسابي');
-    expect(text('verification_result', { name: 'فرن الشهباء', state: 'verified', move: true })).toContain('بمكانه الجديد');
+    expect(text('verification_result', { name: 'فرن الشهباء', state: 'verified', move: true })).toContain(
+      'بمكانه الجديد',
+    );
     expect(
-      text('verification_result', { name: 'فرن الشهباء', state: 'rejected', move: true, reason: 'ما لقيناه' }),
+      text('verification_result', {
+        name: 'فرن الشهباء',
+        state: 'rejected',
+        move: true,
+        reason: 'ما لقيناه',
+      }),
     ).toBe('فرن الشهباء ضل محله وموثّق متل ما هو: ما لقيناه');
   });
   it('count the days that are left', () => {
@@ -30,6 +37,13 @@ describe('notices about being checked', () => {
     });
     expect(noticeTarget({ type: 'verification_result', data: {} })).toBe('/verify');
   });
+});
+
+it('a shop I follow puts something up: what, where, and how many more', () => {
+  const data = { provider_id: 'p', listing_id: 'o', name: 'فرن الشهباء', title: 'كعك' };
+  expect(text('shop_news', { ...data, count: 1 })).toBe('جديد بـفرن الشهباء: كعك');
+  expect(text('shop_news', { ...data, count: 3 })).toBe('جديد بـفرن الشهباء: كعك، ومعه 2 كمان');
+  expect(noticeTarget({ type: 'shop_news', data })).toEqual({ pathname: '/offer/[id]', params: { id: 'o' } });
 });
 
 it('one conversation is told once, whatever else happened between', () => {

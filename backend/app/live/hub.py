@@ -10,8 +10,8 @@ import asyncio
 import json
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -109,6 +109,7 @@ class Hub:
             "read": self._read,
             "typing": self._typing,
             "online": self._online,
+            "notice": self._notice,
             "again": self._again,
         }
 
@@ -161,6 +162,11 @@ class Hub:
                     "message": said,
                 },
             )
+
+    def _notice(self, event: Event) -> None:
+        what = {name: event[name] for name in ("type", "data")} | {"created_at": event["at"]}
+        lines = set[Line]().union(*(self._people.get(person, ()) for person in event["who"]))
+        _say(lines, {"type": "notice", "notice": what})
 
     def _across(self, event: Event) -> list[Line]:
         """Who has this conversation open on the other side."""
@@ -303,6 +309,13 @@ def _without(groups: dict[str, set[Line]], key: str, line: Line) -> bool:
 
 # --- The one of this process --------------------------------------------------
 _current: Hub | None = None
+_afar: Bus | None = None
+
+
+def _lines_are_possible() -> bool:
+    return bool(settings.live_connections) and not (
+        settings.db_pgbouncer and not settings.migration_database_url
+    )
 
 
 def current() -> Hub | None:
@@ -314,9 +327,7 @@ async def running() -> AsyncIterator[None]:
     """While the server runs. With LIVE_CONNECTIONS=0, or behind a pooler without a direct
     address, there are no lines, and every page asks every few seconds."""
     global _current
-    if not settings.live_connections or (
-        settings.db_pgbouncer and not settings.migration_database_url
-    ):
+    if not _lines_are_possible():
         yield
         return
     async with Hub().at_work() as hub:
@@ -327,8 +338,26 @@ async def running() -> AsyncIterator[None]:
             _current = None
 
 
+@contextmanager
+def from_afar() -> Iterator[None]:
+    """For a process that only works in the background: it holds no lines, yet what happens
+    there, such as a reservation that runs out, is told by the servers that do."""
+    global _afar
+    if not _lines_are_possible():
+        yield
+        return
+    _afar = bus = Bus()
+    bus.start()
+    try:
+        yield
+    finally:
+        _afar = None
+        bus.stop()
+
+
 def tell(event: Event) -> None:
-    """From any thread, and without an effect where there are no lines. A process that only
-    works in the background has none: nothing it does is told live."""
+    """From any thread, and without an effect where there are no lines."""
     if _current is not None:
         _current.tell(event)
+    elif _afar is not None:
+        _afar.tell(event)

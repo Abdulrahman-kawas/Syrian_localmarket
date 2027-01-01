@@ -25,11 +25,15 @@ export function noticeText({ type, data }: Pick<Notice, 'type' | 'data'>, { t, c
   if (type === 'verification_result') {
     // Without a shop's name it is about the person.
     const name = data.name ?? t('notice.verification_me');
-    if (data.move) return t(data.state === 'rejected' ? 'notice.move_refused' : 'notice.move_agreed', { name, reason });
+    if (data.move)
+      return t(data.state === 'rejected' ? 'notice.move_refused' : 'notice.move_agreed', { name, reason });
     return data.state === 'rejected'
       ? t('notice.verification_refused', { name, reason })
       : t(`notice.${type}`, { name });
   }
+  const more = (data.count ?? 1) - 1;
+  if (type === 'shop_news' && more > 0)
+    return t('notice.shop_news_more', { title, name: data.name ?? '', more });
   return t(`notice.${type}`, { title, name: data.name ?? '' });
 }
 

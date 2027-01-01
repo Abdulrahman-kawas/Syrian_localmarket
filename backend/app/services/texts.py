@@ -147,6 +147,10 @@ _PUSH: dict[str, dict[str, tuple[str, str]]] = {
         "ar": ("خلص الدور", "{title}: ما عاد متاح هالمرة."),
         "en": ("The line is over", "{title} is not available any more."),
     },
+    "shop_news": {
+        "ar": ("جديد بـ{name}", "{title}"),
+        "en": ("New at {name}", "{title}"),
+    },
     # Neutral on purpose: no name of a business and no cause (contract section 7).
     "food_hold": {
         "ar": ("استنى شوي", "في بلاغ عم نتأكد منه على غرض أخدته. لا تاكل منه لحد ما نخبرك."),
@@ -186,9 +190,11 @@ def push(kind: str, locale: str, data: dict[str, Any]) -> tuple[str, str]:
     elif kind in ("paid_shop", "paid_payer", "turn_ready"):
         kind = f"{kind}_{data['state']}"
     title, body = _PUSH[kind]["en" if locale == "en" else "ar"]
+    if kind == "shop_news" and (more := data.get("count", 1) - 1):
+        body += f", and {more} more" if locale == "en" else f"، ومعه {more} كمان"
     if note := data.get(f"note_{locale}"):
         body = str(note)
-    return title, body.format_map(_Blank(data))
+    return title.format_map(_Blank(data)), body.format_map(_Blank(data))
 
 
 _WHY_EN = {

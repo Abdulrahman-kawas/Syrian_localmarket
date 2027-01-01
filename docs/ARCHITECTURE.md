@@ -139,6 +139,8 @@ reading and keeping go over the ordinary routes, so the database stays the only 
 truth and a broken line loses nothing. A route tells `signals`, after its transaction; the
 servers pass it to one another through PostgreSQL (`NOTIFY`), and each `hub` hands it to the
 pages that hang on it. One connection per process listens; the pages themselves hold none.
+Every notice goes the same way once it is committed (`services/notices.py`), also from the
+worker, which has no pages of its own and only tells.
 
 ### Worker
 
@@ -149,14 +151,15 @@ facts (1 min), remind businesses of their verification (10 min), sweep (10 min),
 months (1 h). Work for the outside
 world is a row in `jobs`, written in the same transaction as the event that caused it. A
 job is leased for 90 seconds and tried 8 times; then it is marked dead and shows up in the
-admin web. Several workers can run at the same time.
+admin web. Several workers can run at the same time. A new offer of a shop that people follow
+is such a job, too: it tells them in steps of a thousand and keeps how far it got.
 
 ## Clients
 
 The mobile app (`mobile/`) and the admin web (`admin-web/`) talk to the API only, except
 for map tiles, which the app loads from the address in `GET /config`. No client contains a
-secret. Open screens ask again every few seconds (contract section 8.3). Only the chat on the
-website has an open line to the server.
+secret. Open screens ask again every few seconds (contract section 8.3). Only the
+website has an open line to the server, for the chat and the notices.
 
 ## Growing
 

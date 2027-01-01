@@ -43,9 +43,14 @@ def _address() -> str:
 
 
 class Bus:
-    def __init__(self, heard: Callable[[Event], None], missed: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        heard: Callable[[Event], None] | None = None,
+        missed: Callable[[], None] = lambda: None,
+    ) -> None:
         """``heard`` and ``missed`` are called in the thread of the bus. ``missed``: for a
-        while nobody listened, so something may have happened."""
+        while nobody listened, so something may have happened. Without ``heard`` it only
+        tells."""
         self._heard = heard
         self._missed = missed
         self._waiting: deque[str] = deque(maxlen=_MOST)
@@ -85,8 +90,9 @@ class Bus:
             try:
                 with closing(psycopg2.connect(_address(), connect_timeout=5)) as line:
                     line.autocommit = True
-                    with line.cursor() as cursor:
-                        cursor.execute(f"LISTEN {CHANNEL}")
+                    if self._heard:
+                        with line.cursor() as cursor:
+                            cursor.execute(f"LISTEN {CHANNEL}")
                     if gap:
                         self._missed()
                     self.ready.set()
@@ -128,6 +134,7 @@ class Bus:
 
     def _hear(self, text: str) -> None:
         try:
-            self._heard(json.loads(text))
+            if self._heard:
+                self._heard(json.loads(text))
         except Exception as exc:  # noqa: BLE001 - one bad event must not stop all others
             logger.error("live_event_failed", exc_info=exc)
