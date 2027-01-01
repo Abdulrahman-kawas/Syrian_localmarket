@@ -3,7 +3,7 @@ window.TEXT = {
   ar: {
     title: 'لمّة: أكل صالح بسعر أقل، من محلات حواليك', name: 'لمّة', other: 'English', skip: 'للمحتوى',
     navOffers: 'العروض والخريطة', navHow: 'كيف بتمشي', navGive: 'اعرض منتجك', navSafe: 'السلامة',
-    lines: [['قرّب تاريخه،', 'نزل سعره.', 'خبز عم ينفخ بالفرن قدام النار'], ['سوقك حواليك،', 'شارع بشارع.', 'بسطة بندورة بالسوق'], ['القليل منك،', 'كتير عند غيرك.', 'كفّين فيهن بيضات'], ['منلمّه سوا،', 'وما بيضيع شي.', 'سلة قش فيها خضرة'], ['وكل يوم،', 'فيه أمل جديد.', 'سنابل قمح بالشمس']],
+    lines: [['كل يوم،', 'فيه أمل جديد.', 'سنابل قمح بالشمس'], ['قرّب تاريخه،', 'نزل سعره.', 'خبز عم ينفخ بالفرن قدام النار'], ['سوقك حواليك،', 'شارع بشارع.', 'بسطة بندورة بالسوق'], ['القليل منك،', 'كتير عند غيرك.', 'كفّين فيهن بيضات'], ['منلمّه سوا،', 'وما بيضيع شي.', 'سلة قش فيها خضرة']],
     lead: 'أكل ضمن صلاحيته، من محلات وبيوت حواليك، بسعر أقل أو هدية.', offersIn: 'عروض', stripH: 'العروض، الأقرب تاريخ أول', aboutH: 'رغيف واحد بيكفي.', gatherH: 'معالم من كل سوريا سوا على خط واحد', navAbout: 'مين نحنا', tabsH: 'تنقّل', tabHome: 'الرئيسية', tabOffers: 'العروض', tabGive: 'اعرض',
     why: 'كل سنة بينهدر أكل كتير حول العالم لأن تاريخ صلاحيته انتهى. ومرات كتير بيكون المحل نزّل سعره قبلها، وما حدا سمع: صاحب المحل بيخسر حقه، والناس ما بتستفيد.',
     aim: 'لمّة معمولة لهالشي: البايع بيحافظ على جزء من راسماله، والناس بتستفيد، بمنتجات ضمن الصلاحية وللاستهلاك المباشر.',
@@ -39,7 +39,7 @@ window.TEXT = {
   en: {
     title: 'Lamma: good food for less, from shops near you', name: 'Lamma', other: 'عربي', skip: 'Skip to content',
     navOffers: 'Offers and map', navHow: 'How it works', navGive: 'Offer a product', navSafe: 'Safety',
-    lines: [['Close to its date,', 'so it costs less.', 'Bread rising in the oven before the fire'], ['Your market,', 'street by street.', 'A tomato stall at the market'], ['A little from you', 'is a lot to others.', 'Two hands holding eggs'], ['Gathered, so', 'nothing is lost.', 'A straw basket of vegetables'], ['And every day,', 'new hope.', 'Ears of wheat in the sun']],
+    lines: [['Every day,', 'new hope.', 'Ears of wheat in the sun'], ['Close to its date,', 'so it costs less.', 'Bread rising in the oven before the fire'], ['Your market,', 'street by street.', 'A tomato stall at the market'], ['A little from you', 'is a lot to others.', 'Two hands holding eggs'], ['Gathered, so', 'nothing is lost.', 'A straw basket of vegetables']],
     lead: 'Food within its date, from shops and homes near you, for less or as a gift.', offersIn: 'Offers in', stripH: 'Offers, the nearest date first', aboutH: 'A single loaf is enough.', gatherH: 'Sights from all over Syria standing together', navAbout: 'Who we are', tabsH: 'Go to', tabHome: 'Home', tabOffers: 'Offers', tabGive: 'Give',
     why: 'Every year a great deal of food around the world is lost because its date runs out. Often the shop had lowered the price in time, and nobody heard: the owner loses what is due to them, and people miss out.',
     aim: 'That is what Lamma is for: sellers keep part of their capital and people benefit, with products that are within their date and for direct consumption.',

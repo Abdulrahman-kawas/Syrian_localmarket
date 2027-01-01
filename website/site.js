@@ -6,18 +6,18 @@ import { CODES } from './market/words.js';
 const t = (k) => TEXT[lang][k], whoIs = () => { $('#who span').textContent = user()?.first_name || word(user() ? 'me' : 'enter'); };
 let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0)), street = null, config = null, centres = null, near = false;
 
-// --- five pictures tell the service, each with its own line. The next one is fetched only shortly before its turn; after one round the wheat stays.
-const pictures = $$('.story img'), still = matchMedia('(prefers-reduced-motion: reduce)'); let at = 0, stay = still.matches, clock = 0, seen = true;
+// --- five pictures tell the service, each with its own line. The next one is fetched only shortly before its turn; they begin with the wheat, and after one round it stays.
+const pictures = $$('.story img'), still = matchMedia('(prefers-reduced-motion: reduce)'); let at = 0, stay = still.matches, clock = 0, seen = true, round = false;
 const bring = (i) => { const e = pictures[i]; if (e.dataset.src) { e.src = e.dataset.src; delete e.dataset.src; } return e.decode(); };
 const sign = () => {
   $('#lines').replaceChildren(...t('lines').map(([a, b], i) => h('span', { className: i === at ? 'on' : '', 'aria-hidden': i === at ? null : 'true' }, a, h('br'), b)));
   $('.story').setAttribute('aria-label', t('lines')[at][2]); $('#hold').textContent = t(stay ? 'goOn' : 'hold'); root.classList.toggle('quiet', stay || !seen);
 };
 async function show(i) {
-  try { await bring(i); } catch { return; } at = i; pictures.forEach((e, k) => e.classList.toggle('on', k === i)); $('.story').setAttribute('aria-label', t('lines')[i][2]);
+  try { await bring(i); } catch { return; } if (!i) round = true; at = i; pictures.forEach((e, k) => e.classList.toggle('on', k === i)); $('.story').setAttribute('aria-label', t('lines')[i][2]);
   $$('#lines span').forEach((e, k) => { e.classList.toggle('on', k === i); e.toggleAttribute('aria-hidden', k !== i); if (k !== i) e.setAttribute('aria-hidden', 'true'); }); next();
 }
-function next() { clearTimeout(clock); root.classList.toggle('quiet', stay || !seen); if (stay || !seen || document.hidden || at === pictures.length - 1) return; clock = setTimeout(() => { bring(at + 1).catch(() => {}); clock = setTimeout(() => show(at + 1), 2500); }, 4500); }
+function next() { clearTimeout(clock); root.classList.toggle('quiet', stay || !seen); if (stay || !seen || document.hidden || round) return; const to = (at + 1) % pictures.length; clock = setTimeout(() => { bring(to).catch(() => {}); clock = setTimeout(() => show(to), 2500); }, 4500); }
 $('#hold').addEventListener('click', () => { stay = !stay; $('#hold').textContent = t(stay ? 'goOn' : 'hold'); next(); });  // for the keyboard: shown only when it has the focus
 $('.story').addEventListener('click', () => show((at + 1) % pictures.length));
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; next(); }).observe($('.sky')); document.addEventListener('visibilitychange', next);
