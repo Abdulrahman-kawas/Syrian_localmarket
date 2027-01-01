@@ -11,7 +11,9 @@ case "${1:-api}" in
     alembic upgrade head
     # The app reads X-Forwarded-For itself (TRUSTED_PROXY_HOPS). WEB_CONCURRENCY sets the
     # number of processes. No access log: its lines would hold people's coordinates.
-    exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --no-access-log
+    # Live lines carry short words only: small frames, and no packing, which takes memory.
+    exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --no-access-log \
+      --ws-max-size 16384 --ws-per-message-deflate false
     ;;
   worker) exec python -m app.worker ;;
   migrate) exec alembic upgrade head ;;

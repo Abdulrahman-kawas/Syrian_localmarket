@@ -16,6 +16,33 @@ def ascii_digits(text: str) -> str:
     return text.translate(_DIGITS)
 
 
+# Also with spaces, dots or dashes in between, as people write phone numbers.
+_LONG_NUMBER = re.compile(r"\d(?:[\s.\-_/()]*\d){4,}")
+
+
+def has_long_number(text: str) -> bool:
+    """Five or more digits in a row: a phone or card number rather than an amount."""
+    return _LONG_NUMBER.search(ascii_digits(text)) is not None
+
+
+def without_long_numbers(text: str) -> str:
+    """The text without them, so that no phone number is collected with a title."""
+    kept, place = [], 0
+    for match in _LONG_NUMBER.finditer(ascii_digits(text)):  # same length as ``text``
+        kept.append(text[place : match.start()])
+        place = match.end()
+    return " ".join(" ".join([*kept, text[place:]]).split())
+
+
+def is_card_number(text: str) -> bool:
+    """Sixteen digits of the two big card companies whose check digit is right."""
+    number = _compact(text)
+    if not re.fullmatch(r"4\d{15}|5[1-5]\d{14}|2[2-7]\d{14}", number):
+        return False
+    twice = (sum(divmod(int(d) * 2, 10)) for d in number[-2::-2])
+    return (sum(int(d) for d in number[-1::-2]) + sum(twice)) % 10 == 0
+
+
 def _compact(text: str) -> str:
     return re.sub(r"[\s().\-\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", ascii_digits(text))
 

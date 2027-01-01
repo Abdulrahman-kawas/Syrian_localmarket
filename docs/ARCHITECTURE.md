@@ -7,7 +7,7 @@ flowchart LR
     M["Mobile app<br/>Expo, Arabic and English"] --> API
     W["Admin web<br/>React"] --> API
     API["API<br/>FastAPI, any number of copies"] --> PG[("PostgreSQL 16 + PostGIS")]
-    API --> ST["Pictures<br/>disk, S3 or Azure Blob"]
+    API --> ST["Pictures<br/>disk, S3, Azure Blob or, for trials, the database"]
     WK["Worker<br/>python -m app.worker"] --> PG
     WK --> N["E-mail, WhatsApp, push"]
     M --> T["Map tiles<br/>OpenFreeMap"]
@@ -90,6 +90,25 @@ instead.
 the table, and keeps each tile's counts for 30 seconds in memory. Close up it returns
 places: a business is one place, and all homes of a 500 m cell are one place.
 
+### Before signing in
+
+`app/services/teasers.py` answers visitors. The answers are the same for everybody and may
+be kept by a CDN; the server keeps them for a minute as well (`app/core/kept.py`).
+
+### Trust and names
+
+A card shows the badge of its giver: one read of `providers` by primary key per page, never
+one per card. The numbers behind it change with every handover, under the lock of the
+provider (`app/services/trust.py`). An alias is the shown name everywhere, and the custody
+record keeps both (`app/services/alias.py`).
+
+### The market
+
+`app/services/market.py` turns every offer that has ended into one row without anybody's
+name, and closes months. `app/services/insights.py` decides what may leave the house: a row
+that stands for too few givers is added to "others", and so is a second one when the first
+could be found by subtraction.
+
 ### Search in Arabic
 
 Titles are indexed by an SQL function that removes vowel marks, unites spelling variants
@@ -112,20 +131,35 @@ About half of the places have coordinates from a data set derived from GeoNames.
 were placed by hand and checked only for lying in the right governorate (or within 5 km of
 it). They name areas; they are not addresses.
 
+### The live line
+
+`app/live` and `app/api/live.py` (contract section 28). Each open page holds one WebSocket. It
+carries hints only ("there is a new message in this conversation", with the message); writing,
+reading and keeping go over the ordinary routes, so the database stays the only source of
+truth and a broken line loses nothing. A route tells `signals`, after its transaction; the
+servers pass it to one another through PostgreSQL (`NOTIFY`), and each `hub` hands it to the
+pages that hang on it. One connection per process listens; the pages themselves hold none.
+Every notice goes the same way once it is committed (`services/notices.py`), also from the
+worker, which has no pages of its own and only tells.
+
 ### Worker
 
 `app/worker.py` runs duties at their own pace: send due messages (1 s), end overdue claims
-(5 s), end old offers (10 s), sign of life (10 s), sweep (10 min). Work for the outside
+(5 s), give new titles their product name (5 s), end old offers (10 s), sign of life
+(10 s), carry a new link between a name and a product to the offers (30 s), write market
+facts (1 min), remind businesses of their verification (10 min), sweep (10 min), close
+months (1 h). Work for the outside
 world is a row in `jobs`, written in the same transaction as the event that caused it. A
 job is leased for 90 seconds and tried 8 times; then it is marked dead and shows up in the
-admin web. Several workers can run at the same time.
+admin web. Several workers can run at the same time. A new offer of a shop that people follow
+is such a job, too: it tells them in steps of a thousand and keeps how far it got.
 
 ## Clients
 
 The mobile app (`mobile/`) and the admin web (`admin-web/`) talk to the API only, except
 for map tiles, which the app loads from the address in `GET /config`. No client contains a
-secret. There are no sockets: open screens ask again every few seconds (contract sections
-8.3 and 10).
+secret. Open screens ask again every few seconds (contract section 8.3). Only the
+website has an open line to the server, for the chat and the notices.
 
 ## Growing
 
@@ -136,6 +170,7 @@ Nothing here is needed at the start. The measured numbers are in
 |---|---|
 | More than 60 % of the database connections in use | PgBouncer (`DB_PGBOUNCER=true`, `MIGRATION_DATABASE_URL`) |
 | API processors busy | more copies of the API |
+| More than 5,000 open pages in one process | more processes or copies; `LIVE_CONNECTIONS` |
 | Map answers slower than 150 ms | a table with counts per tile, kept up to date by the worker |
 | Database processor above 60 % | a read copy for the feed and the map |
 | Custody record above 100 million rows | partitions per month |

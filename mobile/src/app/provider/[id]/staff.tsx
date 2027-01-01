@@ -16,7 +16,7 @@ import { Screen } from '@/components/Screen';
 import { Ask } from '@/components/Sheet';
 import { Txt } from '@/components/Txt';
 import { useI18n } from '@/i18n';
-import { syrianPhone } from '@/lib/validate';
+import { looksLikeEmail, syrianPhone } from '@/lib/validate';
 import { useTheme } from '@/theme/ThemeProvider';
 import { border, space } from '@/theme/tokens';
 
@@ -30,13 +30,13 @@ export default function StaffScreen() {
   const key = ['members', id];
   const list = useQuery({ queryKey: key, queryFn: () => api.members(id) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
-  const [phone, setPhone] = useState('');
+  const [typed, setTyped] = useState('');
   const [checked, setChecked] = useState(false);
   const [leaving, setLeaving] = useState<Member | null>(null);
   const add = useMutation({
-    mutationFn: (number: string) => api.addMember(id, number),
+    mutationFn: (person: { email: string } | { phone: string }) => api.addMember(id, person),
     onSuccess: () => {
-      setPhone('');
+      setTyped('');
       setChecked(false);
       void refresh();
     },
@@ -49,7 +49,8 @@ export default function StaffScreen() {
     },
   });
   const unknown = add.error instanceof ApiError && add.error.status === 404;
-  const number = syrianPhone(phone);
+  const phone = syrianPhone(typed);
+  const person = looksLikeEmail(typed) ? { email: typed.trim() } : phone ? { phone } : null;
 
   return (
     <Screen title={t('shop.staff')}>
@@ -75,14 +76,15 @@ export default function StaffScreen() {
         <>
           <Field
             label={t('shop.addStaff')}
-            placeholder={t('auth.phoneHint')}
-            value={phone}
+            value={typed}
             onChangeText={(value) => {
-              setPhone(value);
+              setTyped(value);
               if (add.error) add.reset();
             }}
-            error={checked && !number ? t('invalid.phone') : undefined}
-            inputMode="tel"
+            error={checked && !person ? t('invalid.staff') : undefined}
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect={false}
           />
           {unknown ? <Banner kind="error" text={t('shop.staffNotFound')} /> : <ErrorNote error={add.error} />}
           <Button
@@ -91,7 +93,7 @@ export default function StaffScreen() {
             busy={add.isPending}
             onPress={() => {
               setChecked(true);
-              if (number) add.mutate(number);
+              if (person) add.mutate(person);
             }}
           />
         </>

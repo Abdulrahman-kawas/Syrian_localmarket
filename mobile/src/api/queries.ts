@@ -24,6 +24,9 @@ import type {
   Page,
   Point,
   Role,
+  ShopPin,
+  TeaserFilters,
+  TeaserPage,
   Uuid,
 } from './types';
 
@@ -98,6 +101,30 @@ export function useFeed(filters: FeedFilters) {
   };
 }
 
+/** For visitors: what is on offer in one governorate, without prices or givers. */
+export const useTeasers = (filters: TeaserFilters) =>
+  useQuery({
+    queryKey: ['teasers', filters],
+    queryFn: ({ signal }) => api.teasers(filters, signal),
+    placeholderData: keepPreviousData,
+    meta: { keep: true },
+  });
+export const useTeaser = (id: Uuid) =>
+  useQuery({
+    queryKey: ['teaser', id],
+    queryFn: () => api.teaser(id),
+    enabled: Boolean(id),
+    // Pressed in a list: what stood there is known already.
+    initialData: () =>
+      queryClient
+        .getQueriesData<TeaserPage>({ queryKey: ['teasers'] })
+        .flatMap(([, page]) => page?.items ?? [])
+        .find((teaser) => teaser.id === id),
+    initialDataUpdatedAt: 0,
+  });
+export const usePublicMap = () =>
+  useQuery({ queryKey: ['publicMap'], queryFn: api.publicMap, staleTime: 60_000, meta: { keep: true } });
+
 /** Offers of one pin, soonest to close first. */
 export const useOffersOf = (ids: readonly Uuid[]) =>
   useQuery({
@@ -116,6 +143,29 @@ export function useMapView(box: Box | null, zoom: number, filters: MapFilters) {
     gcTime: 5 * 60_000,
   });
 }
+
+const NO_SHOPS: ShopPin[] = [];
+/** Every shop of the view, also those without an offer today. */
+export function useShops(box: Box | null) {
+  const query = useQuery({
+    queryKey: ['shops', box],
+    queryFn: ({ signal }) => api.shops(box as Box, signal),
+    enabled: box !== null,
+    placeholderData: keepPreviousData,
+    // The server allows sixty such requests a minute, and shops do not move.
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+  });
+  return box ? (query.data?.items ?? NO_SHOPS) : NO_SHOPS;
+}
+export const useStreetShops = (street: string, at: Point) =>
+  useQuery({
+    queryKey: ['shops', 'street', street, at],
+    queryFn: ({ signal }) => api.shopsOnStreet(street, at, signal),
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+  });
 
 export const useListing = (id: Uuid, near?: Point) =>
   useQuery({
@@ -275,5 +325,16 @@ export function useNotices() {
 
 export const useProvider = (id: Uuid) =>
   useQuery({ queryKey: ['provider', id], queryFn: () => api.provider(id), enabled: Boolean(id) });
+
+/** My requests to be checked, newest first. */
+export function useVerifications() {
+  const signedIn = useUser() !== null;
+  return useQuery({
+    queryKey: ['verifications'],
+    queryFn: api.verifications,
+    enabled: signedIn,
+    staleTime: 0,
+  });
+}
 
 export { flat, POLL };

@@ -10,13 +10,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import bindparam, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.geo import distance_km, shown_distance
-from app.models import Listing
+from app.models import Listing, Provider
 from app.reference import INDIVIDUAL
-from app.services import media
+from app.services import carriers, media
 from app.services.lifecycle import status_now
 
 # Exactly what a card needs; the feed selects these and nothing else.
@@ -26,6 +27,7 @@ CARD_COLUMNS = (
     Listing.status,
     Listing.title,
     Listing.category,
+    Listing.product_id,
     Listing.media_ids,
     Listing.provider_id,
     Listing.provider_name,
@@ -48,6 +50,12 @@ CARD_COLUMNS = (
     Listing.public_lat,
     Listing.public_lng,
     Listing.created_at,
+    Listing.delivery,
+    Listing.pickup_place,
+    Listing.address,
+    Listing.paid_forward,
+    Listing.cooked_at,
+    Listing.carriers,
 )
 
 
@@ -61,9 +69,15 @@ class Viewpoint:
 
 
 def card(
-    row: Any, images: dict[uuid.UUID, dict[str, Any]], viewpoint: Viewpoint | None = None
+    row: Any,
+    images: dict[uuid.UUID, dict[str, Any]],
+    giver: Any,
+    viewpoint: Viewpoint | None = None,
+    *,
+    ships: bool,
 ) -> dict[str, Any]:
-    exact = row.provider_kind != INDIVIDUAL
+    """``giver`` is the provider, or a row with ``checked_at`` and ``deals_count``."""
+    exact = row.provider_kind != INDIVIDUAL and row.pickup_place != "third"
     distance: int | None = None
     within: bool | None = None
     if viewpoint:
@@ -76,9 +90,17 @@ def card(
         "status": status_now(row.status, row.pickup_end, clock.utcnow()),
         "title": row.title,
         "category": row.category,
+        "product_id": row.product_id,
         "image": images.get(row.media_ids[0]) if row.media_ids else None,
-        "provider": provider_ref(row),
+        "provider": {
+            "id": row.provider_id,
+            "name": row.provider_name,
+            "kind": row.provider_kind,
+            "verified": giver.checked_at is not None,
+            "deals": giver.deals_count,
+        },
         "area": {"name_ar": row.area_ar, "name_en": row.area_en},
+        "street": (row.address or {}).get("street") if exact else None,
         "governorate": row.governorate,
         "price": row.price,
         "original_price": row.original_price,
@@ -95,15 +117,31 @@ def card(
         "distance_m": distance,
         "location_exact": exact,
         "within_radius": within,
+        "delivers": row.delivery is not None,
+        "ships": ships,
+        "paid_forward": row.paid_forward,
     }
 
 
-def provider_ref(row: Any) -> dict[str, Any]:
-    return {"id": row.provider_id, "name": row.provider_name, "kind": row.provider_kind}
+_GIVERS = select(Provider.id, Provider.checked_at, Provider.deals_count).where(
+    Provider.id.in_(bindparam("ids", expanding=True))
+)
+
+
+def _givers(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, Any]:
+    """What a card says about trust: one read for a whole page, by primary key."""
+    return {row.id: row for row in db.execute(_GIVERS, {"ids": list(ids)})}
 
 
 def cards(
     db: Session, rows: Sequence[Any], viewpoint: Viewpoint | None = None
 ) -> list[dict[str, Any]]:
+    if not rows:
+        return []
     images = media.by_id(db, (row.media_ids[0] for row in rows if row.media_ids))
-    return [card(row, images, viewpoint) for row in rows]
+    givers = _givers(db, {row.provider_id for row in rows})
+    shipped = carriers.for_offers(db, rows)
+    return [
+        card(row, images, givers[row.provider_id], viewpoint, ships=bool(shipped.get(row.id)))
+        for row in rows
+    ]

@@ -8,8 +8,6 @@ from pathlib import Path
 
 from app.providers.base import ProviderError
 
-URL_PREFIX = "/media"
-
 
 class LocalStorage:
     def __init__(self, root: str | Path, public_base_url: str = "") -> None:

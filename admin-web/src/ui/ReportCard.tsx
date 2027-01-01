@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { api } from '../api/endpoints';
 import { REPORT_STATUSES, type AdminReport, type ReportStatus } from '../api/types';
 import { useI18n } from '../i18n';
-import { Code, PersonName } from './parts';
+import { Code, PersonName, personOf, Photos } from './parts';
 
 /** `here`: shown on the trace of its own offer, so the way there is left out. */
 export function ReportCard({ report, here = false }: { report: AdminReport; here?: boolean }) {
@@ -30,29 +30,17 @@ export function ReportCard({ report, here = false }: { report: AdminReport; here
         {report.listing_title ? <bdi>{report.listing_title}</bdi> : null} <Code>{report.record_no}</Code>
       </p>
       {report.note ? <p className="note">{report.note}</p> : null}
-      {report.images.length ? (
-        <div className="photos">
-          {report.images.map((image) => (
-            <a key={image.id} href={image.w1280} target="_blank" rel="noreferrer">
-              <img src={image.w240} alt={t('reports.photo')} loading="lazy" />
-            </a>
-          ))}
-        </div>
-      ) : null}
+      <Photos images={report.images} alt={t('reports.photo')} />
       <p className="soft">
         {`${t('reports.reporter')}: `}
-        {reporter ? (
-          <PersonName
-            person={{
-              user_id: reporter.id,
-              name: `${reporter.first_name} ${reporter.last_name}`.trim(),
-              phone: reporter.phone,
-            }}
-          />
-        ) : (
-          t('reports.system')
-        )}
+        {reporter ? <PersonName person={personOf(reporter)} /> : t(report.kind === 'complaint' || report.kind === 'idea' ? 'reports.visitor' : 'reports.system')}
       </p>
+      {report.contact ? (
+        <p className="soft">
+          {`${t('reports.contact')}: `}
+          <bdi>{report.contact}</bdi>
+        </p>
+      ) : null}
       <form
         className="filters"
         onSubmit={(event) => {

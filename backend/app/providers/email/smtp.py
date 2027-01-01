@@ -20,12 +20,14 @@ class SmtpEmail:
         self._security = security
         self._sender = sender
 
-    def send(self, to: str, subject: str, text: str) -> None:
+    def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
         message = EmailMessage()
         message["From"] = self._sender
         message["To"] = to
         message["Subject"] = subject
         message.set_content(text)
+        if html:
+            message.add_alternative(html, subtype="html")
         try:
             with self._connect() as server:
                 if self._security == "starttls":

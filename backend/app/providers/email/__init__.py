@@ -1,4 +1,4 @@
-"""Plain-text email, used for account codes."""
+"""E-mail, used for account codes: always as plain text, and with a button where there is one."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from app.core.config import settings
 
 
 class Email(Protocol):
-    def send(self, to: str, subject: str, text: str) -> None: ...
+    def send(self, to: str, subject: str, text: str, html: str | None = None) -> None: ...
 
 
 @lru_cache

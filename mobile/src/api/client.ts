@@ -117,7 +117,8 @@ export async function request<T>(method: string, path: string, options: RequestO
   let response = await send(method, path, options, token);
   if (response.status === 401 && token) {
     const fresh = await credentials.refresh();
-    // Without a session the call goes out anonymously: the feed must keep working.
+    // No session any more: the 401 stands, and the screens go over to what a visitor sees.
+    if (!fresh) throw await readError(response);
     sentAt = Date.now();
     response = await send(method, path, options, fresh);
   }

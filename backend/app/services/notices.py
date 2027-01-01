@@ -4,22 +4,27 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import event, insert, select, update
 from sqlalchemy.orm import Session
 
+from app import live
 from app.core import clock
 from app.core.config import settings
 from app.core.ids import uuid7
 from app.core.pages import decode_cursor, encode_cursor, page
+from app.db.session import SessionLocal
 from app.models import Job, Notice, ProviderMember, User
 
+_TO_TELL = "notices to tell once they are kept"
 
-def enqueue(db: Session, kind: str, payload: dict[str, Any]) -> None:
-    """Hand work to app.worker; it runs after this transaction commits."""
+
+def enqueue(db: Session, kind: str, payload: dict[str, Any], *, at: datetime | None = None) -> None:
+    """Hand work to app.worker; it runs after this transaction commits, or at ``at``."""
     now = clock.utcnow()
-    db.execute(insert(Job).values(kind=kind, payload=payload, run_at=now, created_at=now))
+    db.execute(insert(Job).values(kind=kind, payload=payload, run_at=at or now, created_at=now))
 
 
 def notify(db: Session, user_ids: Iterable[uuid.UUID], kind: str, **data: object) -> None:
@@ -40,6 +45,19 @@ def notify(db: Session, user_ids: Iterable[uuid.UUID], kind: str, **data: object
     db.execute(insert(Notice), rows)
     if settings.push_provider != "none":
         enqueue(db, "push", {"notice_ids": [str(row["id"]) for row in rows]})
+    people = [str(row["user_id"]) for row in rows]
+    db.info.setdefault(_TO_TELL, []).append((people, kind, clean, now))
+
+
+@event.listens_for(SessionLocal, "after_commit")
+def _tell_open_pages(db: Session) -> None:
+    for people, kind, data, at in db.info.pop(_TO_TELL, ()):
+        live.notice(people, kind, data, at)
+
+
+@event.listens_for(SessionLocal, "after_rollback")
+def _nothing_happened(db: Session) -> None:
+    db.info.pop(_TO_TELL, None)
 
 
 # --- The inbox ----------------------------------------------------------------

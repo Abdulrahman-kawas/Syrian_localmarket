@@ -54,3 +54,15 @@ class ConversationRead(Base):
     )
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
     read_at: Mapped[At]
+
+
+class Online(Base):
+    """Who has a live line to which server. Not written to the log of the database, and
+    empty after a crash: everybody is written down anew within half a minute."""
+
+    __tablename__ = "online"
+    __table_args__ = (Index("ix_online_server", "server"), {"prefixes": ["UNLOGGED"]})
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    server: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    until: Mapped[At]

@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/images/banner.webp" width="100%" alt="A round blue table with labneh, mujaddara, bread, tomatoes, sweets and cans, beside the words: Good food, before it goes to waste">
+  <img src="docs/images/banner.webp" width="100%" alt="The citadel of Aleppo, the norias of Hama and the Hamidiyah souq of Damascus, joined by the lines of a Syrian ornament on deep green, beside the words: Good food for less, from shops near you">
 </p>
 
-<h1 align="center">Forsa <sup><sub>working title</sub></sup></h1>
+<h1 align="center">Lamma · لمّة</h1>
 
 <p align="center">
-  A Syrian app for sharing food instead of throwing it away.<br>
+  A Syrian idea between people: a certain thing, from this date to this date, for less or as a gift.<br>
   Arabic and English, all 14 governorates, built for large numbers from the first day.
 </p>
 
@@ -29,11 +29,12 @@
 
 ---
 
-Most food that goes to waste was still good a day earlier. A tin near its date, a tray of sweets that is over tomorrow, shawarma before closing time: anybody who has food can put it up here, **from the day they choose to the day they choose**, and get part of its cost back instead of throwing it out. Nobody has to count what is left.
+Trader and neighbour alike, we all need each other. **When a product comes close to its expiry date, its price goes down here**, or it becomes a gift, and it reaches somebody while it is good. The seller gets part of the cost back and decides from which date to which date. A single loaf is as welcome as a whole carton. It helps people, it helps sellers, it lets people help one another, and it means less waste and smaller losses for traders, factories and farms.
 
-- **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is near its end, at least 10 % below its usual price. The price can fall by itself from day to day.
-- **Sakbeh.** Anybody, homes included, gives food away. One portion goes to exactly one person.
-- **For animals.** What people cannot eat any more becomes feed. A collector passes by everybody in one round and brings it to a farm.
+- **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is close to its date, at least 10 % below its usual price. Every offer shows its expiry date, the old price and the new one.
+- **Sakbeh.** A plate for the neighbours, an old Syrian habit. Anybody, homes included, gives food as a gift. One portion goes to exactly one person.
+- **Reserved, or brought to the door.** Whoever sees an offer writes to the seller, reserves it, or has it brought to their address if the seller delivers. Payment is by hand, outside the app.
+- **For animals.** What is no longer for people becomes feed. It comes from restaurants, hotels and factories, where there is enough of it in one place to be worth the trip.
 - **A record for every handover.** Who gave, who took, what, when, and how we know. Nobody can change or delete it afterwards.
 
 ## The app
@@ -70,9 +71,11 @@ Colour means place. Damascus has damask, Aleppo its stacked laurel soap, Hama th
 
 ## The website
 
-<img src="docs/images/website.webp" width="100%" alt="The website on a computer in English and on a phone in Arabic, with 3D food, a line of its last days, and an Awassi sheep at its tub">
+<img src="docs/images/website.webp" width="100%" alt="The front page, the form where a giver adds their own photograph and price, the offers page with the streets of Damascus and prices on them, and two phones in Arabic with the map by night and the front page">
 
-Pick a food and move through its last days: reduced, at cost, free, and in the end feed for animals. Then try "I have food": what, from which day to which day, and how. Food and sheep are modelled with formulas in the way of the [Saql engine](https://github.com/Pythonation/saql-3d-stores) and drawn live, without a framework and without a single downloaded 3D file.
+The first page says what Lamma is for and shows what is on offer around you, on a street map that also works when the map server does not. Anybody can offer something: **their own photograph, their own name for it**, the price, the expiry date, from which day to which day, and whether people pick it up or have it brought to them. A shop puts itself on the map street by street.
+
+Anybody can look. Price, place and reserving come after signing in with one press (Google) or a code by e-mail. There is a look for the day and one for the night. Every photograph carries [the name of who took it](website/photos.html).
 
 ## Run it
 
@@ -165,7 +168,7 @@ npm run lint && npm run typecheck && npm test
 ```mermaid
 flowchart LR
     M["App<br/>Expo, React Native"] --> API
-    S["Website<br/>plain web, live 3D"] --> API
+    S["Website<br/>plain web, map in 3D"] --> API
     W["Admin web<br/>React"] --> API
     API["API<br/>FastAPI, any number of copies"] --> PG[("PostgreSQL 16<br/>+ PostGIS")]
     API --> ST["Pictures<br/>disk, S3 or Azure Blob"]
@@ -190,10 +193,10 @@ How this was measured, and what it does not show: [PERFORMANCE.md](docs/PERFORMA
 
 | | |
 |---|---|
-| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with live 3D |
-| 🔨 Being built now | trust marks and verified shops, aliases, a fixed list of products, market figures without personal data; signing in with Google or an e-mail code, offers on the website |
-| 📋 Decided, next | offers from one day to another without counting, prices that fall by themselves, factory lots, animal feed and its collectors, rules for meat, fish and chilled food, medicines through pharmacies (switched off at first) |
-| ⚠️ Not tried yet | real phones, the camera on a device, push messages, a public server |
+| ✅ Built and tested | offers, map, claims, all five handover proofs also offline, the record, chat, notices, reports, admin web, public website with offers, a street map, own photographs, delivery and messages to the seller |
+| 🔨 Being built now | trust marks and verified shops, aliases, a fixed list of products, market figures without personal data; signing in with Google or an e-mail code in the app |
+| 📋 Decided, next | offers without counting, a reminder before the expiry date, factory lots, animal feed and its collectors, rules for meat, fish and chilled food, medicines through pharmacies (switched off at first) |
+| ⚠️ Not tried yet | real phones, the Google button with a real client ID, the camera on a device, push messages, a public server |
 
 ## Design
 
@@ -207,8 +210,9 @@ The app wears its first design. Four more were drawn for the same screens, and t
 backend/      API and worker
 mobile/       the app
 admin-web/    the administrators' website
-website/      the public website and its 3D models
+website/      the public website, its photographs and the streets of 14 cities
 infra/        the backend on Azure, described with Bicep
+deploy/trial/ everything in one container, for trying it with a few friends (steps in Arabic)
 docs/         documents
 ```
 
@@ -227,4 +231,4 @@ docs/         documents
 
 ## About the name
 
-*Forsa* (فرصة, "a chance") is a placeholder. To change it: `APP_NAME_AR` and `APP_NAME_EN` in `.env`, [`mobile/src/brand.json`](mobile/src/brand.json), `name` and `title` in [`website/strings.js`](website/strings.js) and the head of [`website/index.html`](website/index.html). The banner above carries no name, so it can stay.
+*Lamma* (لمّة) is people coming together. It has one wordmark for each language: in Arabic two eight-pointed stars are its dots, and in English the Arabic sign for a double letter sits above the double m. To change the name: `APP_NAME_AR` and `APP_NAME_EN` in `.env`, [`mobile/src/brand.json`](mobile/src/brand.json), `name` and `title` in [`website/strings.js`](website/strings.js) and [`website/market/words.js`](website/market/words.js), and the head of [`website/index.html`](website/index.html) and [`website/offers.html`](website/offers.html), which also hold the wordmark (`#mark-ar`, `#mark-la`).

@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, status
 
-from app.api.deps import Caller, Db, Viewer
+from app.api.deps import Caller, Db
 from app.schemas.catalog import MemberIn, MemberOut, ProviderIn, ProviderOut, ProviderPatch
 from app.services import providers
 
@@ -20,7 +20,7 @@ def post_provider(data: ProviderIn, user: Caller, db: Db) -> Any:
 
 
 @router.get("/{provider_id}", response_model=ProviderOut)
-def get_provider(provider_id: uuid.UUID, viewer: Viewer, db: Db) -> Any:
+def get_provider(provider_id: uuid.UUID, viewer: Caller, db: Db) -> Any:
     return providers.describe(db, providers.get(db, provider_id), viewer)
 
 
@@ -38,7 +38,7 @@ def get_members(provider_id: uuid.UUID, user: Caller, db: Db) -> Any:
     "/{provider_id}/members", status_code=status.HTTP_201_CREATED, response_model=MemberOut
 )
 def post_member(provider_id: uuid.UUID, data: MemberIn, user: Caller, db: Db) -> Any:
-    return providers.add_member(db, provider_id, user, data.phone)
+    return providers.add_member(db, provider_id, user, phone=data.phone, email=data.email)
 
 
 @router.delete("/{provider_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

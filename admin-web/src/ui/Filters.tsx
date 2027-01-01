@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
+import { CATEGORIES } from '../api/types';
 import { GOVERNORATES } from '../governorates';
 import { useI18n } from '../i18n';
 
@@ -53,8 +54,19 @@ export function GovernorateFilter() {
   );
 }
 
+export function CategoryFilter() {
+  const { t, word } = useI18n();
+  return (
+    <SelectFilter
+      name="category"
+      label={t('col.category')}
+      options={CATEGORIES.map((value) => [value, word('category', value)] as const)}
+    />
+  );
+}
+
 /** Sent with Enter or the button: one question to the server, not one for every letter. */
-export function TextFilter({ children }: { children?: ReactNode }) {
+export function TextFilter({ hint, children }: { hint?: string; children?: ReactNode }) {
   const { t } = useI18n();
   const [q, setQ] = useFilter('q');
   return (
@@ -67,7 +79,7 @@ export function TextFilter({ children }: { children?: ReactNode }) {
     >
       <label className="field">
         {t('common.filter')}
-        <input key={q} name="q" type="search" defaultValue={q} placeholder={t('search.hint')} />
+        <input key={q} name="q" type="search" defaultValue={q} placeholder={hint ?? t('search.hint')} />
       </label>
       <button type="submit">{t('common.apply')}</button>
       {children}

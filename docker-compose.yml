@@ -24,6 +24,7 @@ x-backend: &backend
     # Secrets made on the first start, shared by api and worker.
     LOCAL_KEYS_FILE: /data/keys/local-keys
     FREE_COOLDOWN_HOURS: "0"
+    PASSWORD_SIGN_IN: all
     SEED_ADMIN_PASSWORD: admin12345
   volumes:
     - data:/data

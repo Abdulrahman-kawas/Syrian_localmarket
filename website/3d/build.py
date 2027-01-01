@@ -1,13 +1,13 @@
 """Compile food.cpp, run it, and pack the meshes. Needs only Python 3 and a C++17 compiler.
 
-    python3 build.py              the models of the website, into ../models
+    python3 build.py              the models of the website, into models/
     python3 build.py app DIR      the models of the app design, into DIR
 """
 import base64, gzip, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 here = pathlib.Path(__file__).resolve().parent
 names = sys.argv[1:2] or ("tray", "bread", "factory", "animals", "wrap", "shop")  # shop: only for the still pictures
-out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else here.parent / "models"
+out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else here / "models"
 out.mkdir(exist_ok=True)
 cxx = os.getenv("CXX") or shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")
 if not cxx:

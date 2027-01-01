@@ -26,11 +26,19 @@ def test_open_a_business(world: World) -> None:
     assert (shop["governorate"], shop["my_role"]) == ("SY-HL", "owner")
     assert shop["location"] == {"lat": 36.2012, "lng": 37.1612, "exact": True}
     assert shop["address_note"] == "جنب الساعة" and shop["handovers_count"] == 0
-    seen = ok(world.client.get(f"/api/v1/providers/{shop['id']}"))
+    seen = ok(world.look(f"/providers/{shop['id']}"))
     assert seen["phone"] == shop["phone"] == "+963215551234"
     assert seen["my_role"] is None and seen["area"]["name_ar"]
     me = owner.get("/users/me")["providers"]
-    assert me == [{"id": shop["id"], "name": "فرن الياسمين", "kind": "bakery", "role": "owner"}]
+    assert me == [
+        {
+            "id": shop["id"],
+            "name": "فرن الياسمين",
+            "kind": "bakery",
+            "role": "owner",
+            "chat_open": True,
+        }
+    ]
 
 
 @pytest.mark.parametrize(
@@ -83,9 +91,9 @@ def test_moving_a_business_moves_its_offers(world: World) -> None:
     seen = owner.get(f"/listings/{listing['id']}")
     assert (seen["governorate"], seen["provider"]["name"]) == ("SY-HL", "فرن جديد")
     assert seen["location"]["lat"] == 36.2012
-    near = ok(world.client.get("/api/v1/listings", params={"lat": 36.2012, "lng": 37.1612}))
+    near = ok(world.look("/listings", params={"lat": 36.2012, "lng": 37.1612}))
     assert [i["distance_m"] for i in near["items"]] == [0]
-    found = ok(world.client.get("/api/v1/listings", params={"q": "جديد", "governorate": "SY-HL"}))
+    found = ok(world.look("/listings", params={"q": "جديد", "governorate": "SY-HL"}))
     assert len(found["items"]) == 1
     assert refused(owner.request("PATCH", path, json={"lat": 36}), "VALIDATION_ERROR")
     assert refused(owner.request("PATCH", path, json={"name": None}), "VALIDATION_ERROR")
@@ -96,9 +104,9 @@ def test_staff_hand_over_under_their_own_name(world: World) -> None:
     owner, helper = world.person("عبد الرحمن"), world.person("يوسف")
     shop = owner.open_shop()
     path = f"/providers/{shop['id']}/members"
-    member = ok(owner.post(path, {"phone": helper.phone}), 201)
+    member = ok(owner.post(path, {"email": helper.email}), 201)
     assert (member["user_id"], member["role"]) == (str(helper.id), "staff")
-    ok(owner.post(path, {"phone": helper.phone}), 201)
+    ok(owner.post(path, {"email": helper.email}), 201)
     assert [m["role"] for m in helper.get(path)] == ["owner", "staff"]
 
     listing = helper.sell(shop["id"])
@@ -125,10 +133,10 @@ def test_what_staff_and_strangers_may_not_do(world: World) -> None:
     owner, helper, stranger = world.person(), world.person("يوسف"), world.person("غريب")
     shop = owner.open_shop()
     path = f"/providers/{shop['id']}"
-    ok(owner.post(path + "/members", {"phone": helper.phone}), 201)
+    ok(owner.post(path + "/members", {"email": helper.email}), 201)
     for person in (helper, stranger):
         refused(person.request("PATCH", path, json={"name": "إلي"}), "FORBIDDEN")
-        refused(person.post(path + "/members", {"phone": stranger.phone}), "FORBIDDEN")
+        refused(person.post(path + "/members", {"email": stranger.email}), "FORBIDDEN")
         refused(person.request("DELETE", f"{path}/members/{helper.id}"), "FORBIDDEN")
     refused(stranger.request("GET", path + "/members"), "FORBIDDEN")
     refused(owner.request("DELETE", f"{path}/members/{owner.id}"), "FORBIDDEN")
@@ -140,11 +148,11 @@ def test_what_staff_and_strangers_may_not_do(world: World) -> None:
 def test_a_household_is_not_a_business(world: World) -> None:
     giver = world.person("ليلى")
     home = giver.share()["provider"]["id"]
-    seen = ok(world.client.get(f"/api/v1/providers/{home}"))
+    seen = ok(world.look(f"/providers/{home}"))
     assert (seen["name"], seen["phone"], seen["address_note"]) == (None, None, None)
     assert seen["location"]["exact"] is False
     refused(giver.request("PATCH", f"/providers/{home}", json={"name": "بيت"}), "FORBIDDEN")
-    refused(giver.post(f"/providers/{home}/members", {"phone": giver.phone}), "FORBIDDEN")
+    refused(giver.post(f"/providers/{home}/members", {"email": giver.email}), "FORBIDDEN")
 
 
 def test_editing_a_shop_while_it_hands_over_never_deadlocks(world: World) -> None:

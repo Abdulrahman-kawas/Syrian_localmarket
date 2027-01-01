@@ -39,6 +39,8 @@ export interface ShellColors {
   danger: string;
   /** Darkens the screen behind a sheet. */
   scrim: string;
+  /** The gold stars in the name drawn as a picture. Nothing is said by them alone. */
+  star: string;
 }
 
 /** The street map, quiet enough that offers are the loudest thing on it. */
@@ -134,12 +136,17 @@ export interface OfferViewProps {
   spoken: string;
   onPress: () => void;
   title: string;
+  /** Distance, place, and how many times this giver has dealt. */
   where: string;
+  /** An admin has checked the giver: `TrustMark` stands before `where`. */
+  verified: boolean;
   /** Set only when the date is near. */
   expiry: string | null;
   /** `null`: a free meal. */
   price: { now: string; was: string; discount: string | null } | null;
   free: { tag: string; note: string };
+  /** For visitors, in place of a price: the discount, and that the price comes after signing in. */
+  hidden?: { discount: string | null; note: string };
   time: TimeLeftProps;
   image: Image | null;
   category: Category;
@@ -172,6 +179,8 @@ export interface ScreenHeaderProps {
   title: string;
   back?: { label: string; onPress: () => void };
   action?: ReactNode;
+  /** On a wide window the words keep to the column of the content below. */
+  column?: number;
 }
 
 export interface HomeHeaderProps {
@@ -189,6 +198,8 @@ export interface TabBarProps {
   tabs: { name: string; label: string; spoken: string; icon: IconName; badge: string | null }[];
   current: string;
   onPress: (name: string) => void;
+  /** On a wide window: a rail along the side instead of a bar below. */
+  rail: boolean;
 }
 
 export interface MainButtonProps {
@@ -243,6 +254,11 @@ export interface LookParts {
   TimeLeft: (props: TimeLeftProps) => ReactNode;
   FreeTag: (props: { text: string }) => ReactNode;
   DiscountTag: (props: { text: string }) => ReactNode;
+  /**
+   * Beside a name. "verified" is filled and has a check; "phone" is weaker: an outline with another drawing. The
+   * words next to it say the same, so it is hidden from screen readers.
+   */
+  TrustMark: (props: { kind: 'verified' | 'phone' }) => ReactNode;
   ScreenHeader: (props: ScreenHeaderProps) => ReactNode;
   HomeHeader: (props: HomeHeaderProps) => ReactNode;
   TabBar: (props: TabBarProps) => ReactNode;

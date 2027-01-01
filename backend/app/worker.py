@@ -1,7 +1,7 @@
 """The background process: ``python -m app.worker``.
 
-It ends claims and offers whose time is over, sends codes and push notifications, and
-sweeps away what nobody needs. The API checks every deadline itself, so a worker that is
+It ends claims and offers whose time is over, sends codes and push notifications, counts
+what the market shows, and sweeps away what nobody needs. The API checks every deadline itself, so a worker that is
 down delays messages but never lets a rule slip. Run as many as you like.
 """
 
@@ -16,10 +16,11 @@ from datetime import datetime, timedelta
 from types import FrameType
 from typing import Any
 
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import live
 from app.core import clock
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
@@ -34,11 +35,13 @@ from app.models import (
     Notice,
     PartySnapshot,
     RateHits,
+    SignInCode,
     User,
     WorkerBeat,
 )
 from app.reference import LIVE_STATES
-from app.services import jobs, lifecycle
+from app.services import jobs, lifecycle, market, paid, products, verification, waits
+from app.services.claims import AFTERWARDS
 
 logger = get_logger("app.worker")
 
@@ -134,6 +137,7 @@ def sweep(db: Session) -> dict[str, int]:
         "rate_hits": delete(RateHits).where(RateHits.expires_at < now),
         "notices": delete(Notice).where(Notice.created_at < now - KEEP_NOTICES),
         "codes": delete(AccountCode).where(AccountCode.created_at < now - KEEP_CODES),
+        "sign_in_codes": delete(SignInCode).where(SignInCode.created_at < now - KEEP_CODES),
         "sessions": delete(AuthSession).where(
             or_(
                 AuthSession.expires_at < now,
@@ -141,6 +145,22 @@ def sweep(db: Session) -> dict[str, int]:
             )
         ),
     }
+    steps["addresses"] = (
+        update(Claim)
+        .where(Claim.delivery.is_not(None), Claim.closed_at < now - AFTERWARDS)
+        .values(delivery=null())
+    )
+    # Numbers that were left for people who come, once nobody comes any more.
+    steps["numbers"] = (
+        update(Listing)
+        .where(
+            or_(Listing.keeper.is_not(None), Listing.contact_phone.is_not(None)),
+            Listing.pickup_end < now - AFTERWARDS,
+            Listing.qty_reserved == 0,
+        )
+        .values(keeper=null(), contact_phone=null())
+    )
+    steps["paid"] = paid.lapsed(now)
     if settings.custody_contact_days:
         steps["contacts"] = _forget_contacts(now - timedelta(days=settings.custody_contact_days))
     for name, statement in steps.items():
@@ -187,8 +207,15 @@ class Worker:
             (1, lambda db: send_due(db, self._pool)),
             (5, end_overdue_claims),
             (10, end_old_listings),
+            (10, waits.end_over),
             (10, beat),
+            (5, products.count_titles),
+            (30, products.carry_over),
+            (60, market.write_facts),
+            (600, verification.remind),
+            (600, paid.remind),
             (600, sweep),
+            (3600, market.close_months),
         ]
         self._next = [0.0] * len(self._duties)
 
@@ -208,10 +235,11 @@ class Worker:
 
     def run(self) -> None:
         logger.info("worker_started")
-        while not self.stopping.is_set():
-            self.step()
-            self.stopping.wait(max(0.0, min(min(self._next) - time.monotonic(), 1.0)))
-        self._pool.shutdown()
+        with live.from_afar():
+            while not self.stopping.is_set():
+                self.step()
+                self.stopping.wait(max(0.0, min(min(self._next) - time.monotonic(), 1.0)))
+            self._pool.shutdown()
         logger.info("worker_stopped")
 
     def stop(self, _signal: int, _frame: FrameType | None) -> None:

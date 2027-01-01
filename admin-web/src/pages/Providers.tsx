@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import { Act } from '../ui/Act';
 import { EventHistory } from '../ui/EventHistory';
 import { GovernorateFilter, SelectFilter, TextFilter, useFilter } from '../ui/Filters';
-import { Code, Facts, Governorate, More, State, Table } from '../ui/parts';
+import { Code, Facts, Governorate, More, State, Table, Verified } from '../ui/parts';
 import { usePages } from '../ui/usePages';
 
 export function ProvidersPage() {
@@ -44,6 +44,7 @@ export function ProvidersPage() {
               ),
             },
             { head: t('col.kind'), cell: (row) => word('kind', row.kind) },
+            { head: t('checks.verified'), cell: (row) => <Verified on={row.trust.verified} /> },
             { head: t('col.governorate'), cell: (row) => <Governorate code={row.governorate} /> },
             { head: t('col.phone'), cell: (row) => <Code>{row.phone}</Code> },
             { head: t('col.handovers'), className: 'number', cell: (row) => number(row.handovers_count) },
@@ -80,7 +81,16 @@ export function ProviderPage() {
           <bdi>{provider.name ?? word('kind', provider.kind)}</bdi>
         </h1>
         <Governorate code={provider.governorate} />
+        <Verified on={provider.trust.verified} />
         <div className="row end">
+          {provider.trust.verified && provider.kind !== 'individual' ? (
+            <Act
+              label="act.unverify"
+              body="act.unverify.body"
+              fields="reason"
+              run={({ reason }) => api.unverify('providers', id, reason)}
+            />
+          ) : null}
           <Act
             label={suspended ? 'act.unsuspend' : 'act.suspend'}
             body={suspended ? 'act.unsuspend.body' : 'act.suspend.body'}
@@ -100,6 +110,13 @@ export function ProviderPage() {
               {t('hit.user')}
             </Link>,
           ],
+          provider.verify_pending === true && [
+            t('nav.checks'),
+            <Link key="c" to="/checks">
+              {t('checks.waiting')}
+            </Link>,
+          ],
+          provider.verify_by !== null && [t('checks.verifyBy'), time(provider.verify_by)],
           provider.phone !== null && [t('col.phone'), <Code key="p">{provider.phone}</Code>],
           [t('col.handovers'), number(provider.handovers_count)],
           [t('col.since'), time(provider.member_since)],

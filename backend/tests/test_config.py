@@ -77,7 +77,9 @@ def test_a_missing_secret_is_named(name: str, app_env: str) -> None:
         ({"email_provider": "none"}, "EMAIL_PROVIDER"),
         ({"smtp_host": ""}, "SMTP_HOST is required by EMAIL_PROVIDER=smtp"),
         ({"storage_provider": "s3"}, "S3_BUCKET is required by STORAGE_PROVIDER=s3"),
-        ({"ai_provider": "anthropic"}, "AI_PROVIDER='anthropic' has no adapter"),
+        ({"ai_provider": "gemini"}, "AI_PROVIDER='gemini' has no adapter"),
+        ({"ai_provider": "anthropic"}, "ANTHROPIC_API_KEY is required by AI_PROVIDER=anthropic"),
+        ({"ai_provider": "openai", "openai_api_key": "k"}, "AI_MODEL is required by AI_PROVIDER"),
         ({"map_provider": "google"}, "MAP_PROVIDER='google' has no adapter"),
     ],
 )
@@ -107,6 +109,20 @@ def test_development_makes_its_own_secrets_once(tmp_path) -> None:
     assert "PROOF_PEPPER" in file.read_text()
 
 
+def test_given_secrets_need_no_file(tmp_path) -> None:
+    """A trial host wipes its disk at every restart, so nothing may live only there."""
+    file = tmp_path / "keys" / "local"
+    given = Settings(
+        app_env="development",
+        local_keys_file=str(file),
+        jwt_secret_key=FRESH["JWT_SECRET_KEY"],
+        proof_pepper=FRESH["PROOF_PEPPER"],
+        qr_signing_key=FRESH["QR_SIGNING_KEY"],
+    )
+    assert check_settings(given).proof_pepper == FRESH["PROOF_PEPPER"]
+    assert not file.parent.exists()
+
+
 # --- .env.example -------------------------------------------------------------
 def _example() -> tuple[dict[str, str], set[str]]:
     """The keys that work, and those with only a place (commented out)."""
@@ -127,8 +143,6 @@ def test_every_setting_is_documented_with_its_default() -> None:
 def test_places_kept_for_later() -> None:
     _, planned = _example()
     assert planned >= {
-        "ANTHROPIC_API_KEY",
-        "OPENAI_API_KEY",
         "GEMINI_API_KEY",
         "AZURE_OPENAI_API_KEY",
         "OLLAMA_URL",

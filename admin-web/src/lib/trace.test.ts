@@ -33,7 +33,7 @@ describe('householdOf', () => {
 
 describe('traceCsv', () => {
   const cells = (name: string) =>
-    traceCsv([event('published', { actor: { user_id: null, name, phone: '+963900000001' } })]);
+    traceCsv([event('published', { actor: { user_id: null, name, alias: null, phone: '+963900000001' } })]);
   it('starts with a byte order mark and one line per event', () => {
     const csv = traceCsv(homeTrace().events);
     expect(csv.startsWith('\uFEFFseq,occurred_at')).toBe(true);

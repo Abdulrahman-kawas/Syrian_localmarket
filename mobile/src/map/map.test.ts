@@ -1,6 +1,6 @@
-import type { MapPlace } from '@/api/types';
+import type { MapPlace, ShopPin } from '@/api/types';
 import { tokens } from '@/looks';
-import { boxAround, offsetKm, roundBox } from './geo';
+import { boxAround, metresBetween, offsetKm, roundBox, shopBox } from './geo';
 import { groupPins, offersIn, worldPoint } from './group';
 import { pinFeatures } from './pins';
 import { labelSpot, scatter } from './sketchPlan';
@@ -12,6 +12,7 @@ const place = (key: string, lat: number, lng: number, over: Partial<MapPlace> = 
   kind: 'provider',
   exact: true,
   name: key,
+  verified: false,
   provider_kind: 'bakery',
   listing_count: 1,
   free_count: 0,
@@ -62,6 +63,8 @@ describe('what the map is given', () => {
           place('home', HERE.lat + 0.0001, HERE.lng, { kind: 'home_area', name: null, free_count: 1 }),
         ],
         clusters: [],
+        shops: [],
+        unchecked: 'NEW',
         selected,
       },
       null,
@@ -78,6 +81,61 @@ describe('what the map is given', () => {
     const pins = properties(null, 20);
     expect(pins.map((pin) => pin?.image)).toEqual(['shop sale off 3', 'home free off 1']);
     expect(pins[0]?.name).toBe('shop');
+  });
+});
+
+describe('shops without an offer', () => {
+  const shop = (id: string, over: Partial<ShopPin> = {}): ShopPin => ({
+    id,
+    name: id,
+    kind: 'bakery',
+    verified: false,
+    address: null,
+    live_offers: 0,
+    lat: HERE.lat,
+    lng: HERE.lng,
+    ...over,
+  });
+  const drawn = (shops: ShopPin[], places: MapPlace[] = [], selected: string | null = null) =>
+    pinFeatures({ places, clusters: [], shops, unchecked: 'لسا ما توثّق', selected }, null, 18).features.map(
+      ({ properties }) => properties,
+    );
+  it('stand on the map small and grey, and in colour with an offer', () => {
+    expect(drawn([shop('a'), shop('b', { live_offers: 2 })])).toEqual([
+      expect.objectContaining({ image: 'spot idle off', name: 'a', order: 2 }),
+      expect.objectContaining({ image: 'spot live off', name: 'b', order: 1 }),
+    ]);
+    // Visitors are not told which one has something today.
+    expect(drawn([shop('a', { live_offers: null })])[0]?.image).toBe('spot idle off');
+  });
+  it('have one pin only when their offers have one', () => {
+    const pins = drawn([shop('a')], [place('a', HERE.lat, HERE.lng)]);
+    expect(pins.map((pin) => pin?.kind)).toEqual(['place']);
+  });
+  it('say beside the name that nobody checked them yet', () => {
+    const notes = drawn(
+      [shop('a'), shop('b', { verified: true })],
+      [
+        place('c', HERE.lat + 0.01, HERE.lng),
+        place('d', HERE.lat + 0.02, HERE.lng, { verified: true }),
+        place('e', HERE.lat + 0.03, HERE.lng, { kind: 'home_area', name: null }),
+      ],
+    ).map((pin) => [pin?.note]);
+    // Without the shadda: the engine draws it beside its letter.
+    expect(notes.flat()).toEqual(['لسا ما توثق', '', '', 'لسا ما توثق', '']);
+  });
+  it('are asked for by boxes that a short walk does not change, and that the server accepts', () => {
+    const near = shopBox(boxAround(HERE, 0.3));
+    const [w, s, e, n] = near;
+    expect(w <= HERE.lng && e >= HERE.lng && s <= HERE.lat && n >= HERE.lat).toBe(true);
+    expect(shopBox(boxAround({ lat: HERE.lat + 1e-5, lng: HERE.lng + 1e-5 }, 0.3))).toEqual(near);
+    const [west, south, east, north] = shopBox(boxAround(HERE, 40));
+    expect(east - west).toBeLessThanOrEqual(0.1 + 1e-9);
+    expect(north - south).toBeLessThanOrEqual(0.1 + 1e-9);
+    expect((east + west) / 2).toBeCloseTo(HERE.lng, 1);
+  });
+  it('are as far from each other as they are', () => {
+    expect(metresBetween(HERE, { lat: HERE.lat + 0.001, lng: HERE.lng })).toBeCloseTo(111, 0);
   });
 });
 
@@ -117,11 +175,34 @@ describe('requests and drawing', () => {
     const fonts = { regular: 'A', bold: 'B' };
     const style = (language: 'ar' | 'en') =>
       JSON.stringify(
-        mapStyle({ tiles: 'https://tiles.example/t.json', colors: tokens.map.light, language, fonts }),
+        mapStyle({
+          tiles: 'https://tiles.example/t.json',
+          colors: tokens.map.light,
+          language,
+          fonts,
+          accent: 'red',
+        }),
       );
     expect(style('ar')).toContain('["coalesce",["get","name:ar"]');
     expect(style('en')).toContain('["coalesce",["get","name:en"]');
     expect(style('ar')).not.toContain('glyphs');
-    expect(mapStyle({ tiles: null, colors: tokens.map.dark, language: 'ar', fonts }).layers).toHaveLength(1);
+    expect(
+      mapStyle({ tiles: null, colors: tokens.map.dark, language: 'ar', fonts, accent: 'red' }).layers,
+    ).toHaveLength(1);
+  });
+});
+
+describe('the mark of a checked shop', () => {
+  const images = (places: MapPlace[], zoom = 18) =>
+    pinFeatures({ places, clusters: [], shops: [], unchecked: '', selected: null }, null, zoom).features.map(
+      ({ properties }) => properties?.image,
+    );
+  it('stands on its own pin only', () => {
+    expect(images([place('a', 33.5, 36.2, { verified: true })])).toEqual(['shop sale off 1 checked']);
+    expect(images([place('a', 33.5, 36.2)])).toEqual(['shop sale off 1']);
+  });
+  it('is not lent to neighbours that share the pin', () => {
+    const [together] = images([place('a', 33.5, 36.2, { verified: true }), place('b', 33.50001, 36.2)], 12);
+    expect(together).toBe('shop sale off 2');
   });
 });

@@ -1,15 +1,28 @@
-import type { Card, Claim, Handover } from '@/api/types';
+import type { Card, Claim, Handover, Trust } from '@/api/types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
+export const trust = (over: Partial<Trust> = {}): Trust => ({
+  verified: false,
+  phone_confirmed: true,
+  alias: false,
+  deals: 12,
+  people: 9,
+  last_deal: 'week',
+  since: '2026-01-01T21:00:00Z',
+  badge: 'active',
+  ...over,
+});
+
 export const card = (over: Partial<Card> = {}): Card => ({
   id: id(1),
+  product_id: null,
   offer_type: 'sale',
   status: 'active',
   title: 'خبز تنّور، ربطة',
   category: 'bread',
   image: null,
-  provider: { id: id(2), name: 'فرن الأمل', kind: 'bakery' },
+  provider: { id: id(2), name: 'فرن الأمل', kind: 'bakery', verified: true, deals: 12 },
   area: { name_ar: 'باب توما', name_en: 'Bab Touma, Damascus' },
   governorate: 'SY-DI',
   price: '40.00',
@@ -27,6 +40,7 @@ export const card = (over: Partial<Card> = {}): Card => ({
   distance_m: 280,
   location_exact: true,
   within_radius: true,
+  paid_forward: false,
   ...over,
 });
 
@@ -50,7 +64,7 @@ export const freeCard = (over: Partial<Card> = {}): Card =>
     offer_type: 'free',
     title: 'مجدّرة',
     category: 'cooked',
-    provider: { id: id(3), name: null, kind: 'individual' },
+    provider: { id: id(3), name: null, kind: 'individual', verified: false, deals: 0 },
     price: null,
     original_price: null,
     discount_percent: null,
@@ -75,7 +89,13 @@ export const claim = (over: Partial<Claim> = {}): Claim => ({
   server_time: '2026-05-10T14:03:00Z',
   listing: freeCard(),
   provider: { id: id(3), name: null, kind: 'individual' },
-  counterparty: { first_name: 'ليلى', completed_count: 3, phone: null },
+  counterparty: {
+    first_name: 'ليلى',
+    completed_count: 3,
+    phone: null,
+    trust: trust(),
+    no_shows_90d: null,
+  },
   my_phone_shared: false,
   pickup: null,
   proof_kit: null,

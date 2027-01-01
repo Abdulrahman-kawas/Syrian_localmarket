@@ -28,6 +28,9 @@ _START = bytes(32)
 
 def _digest(salt: bytes, person: User | PartySnapshot) -> bytes:
     fields = [person.first_name, person.last_name, person.phone, person.email]
+    if person.alias is not None:
+        # Added only when there is one, so that every older snapshot keeps its digest.
+        fields.append(person.alias)
     text = json.dumps(fields, ensure_ascii=False, separators=(",", ":"))
     return hmac.new(salt, text.encode(), hashlib.sha256).digest()
 
@@ -53,6 +56,7 @@ def _party(db: Session, person: User | None) -> dict[str, str] | None:
             user_id=person.id,
             first_name=person.first_name,
             last_name=person.last_name,
+            alias=person.alias,
             phone=person.phone,
             email=person.email,
             salt=salt,

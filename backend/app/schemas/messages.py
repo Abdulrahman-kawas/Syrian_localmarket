@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.core.pages import Page
 from app.core.types import Ts
 from app.reference import ProviderKind
 from app.schemas.common import Out, text
@@ -15,6 +16,7 @@ from app.schemas.common import Out, text
 class ConversationIn(BaseModel):
     claim_id: uuid.UUID | None = None
     listing_id: uuid.UUID | None = None
+    wait_id: uuid.UUID | None = None
 
 
 class OtherSide(Out):
@@ -33,6 +35,7 @@ class ConversationOut(Out):
     last_message_at: Ts
     unread_count: int
     can_send: bool
+    closed_by: Literal["me", "them"] | None
 
 
 class MessageIn(BaseModel):
@@ -47,3 +50,12 @@ class MessageOut(Out):
     sender_name: str
     content: str
     created_at: Ts
+
+
+class Thread(Page[MessageOut]):
+    """A page of messages, and how the conversation stands."""
+
+    can_send: bool
+    closed_by: Literal["me", "them"] | None
+    # The last message the other side has seen. Numbers of messages grow with time.
+    read_to: uuid.UUID | None

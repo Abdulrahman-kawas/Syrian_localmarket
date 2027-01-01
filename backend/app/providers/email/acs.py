@@ -13,11 +13,12 @@ class AcsEmail:
         self._client = EmailClient.from_connection_string(connection_string)
         self._sender = sender
 
-    def send(self, to: str, subject: str, text: str) -> None:
+    def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
+        content = {"subject": subject, "plainText": text} | ({"html": html} if html else {})
         message = {
             "senderAddress": self._sender,
             "recipients": {"to": [{"address": to}]},
-            "content": {"subject": subject, "plainText": text},
+            "content": content,
         }
         try:
             self._client.begin_send(message).result(timeout=20)

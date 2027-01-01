@@ -22,9 +22,13 @@ EndReason = Literal[
     "safety_freeze",
     "admin_cancelled",
     "displaced_by_proof",
+    # With a shipping company (section 31): never given to it, or brought back.
+    "not_sent",
+    "returned",
 ]
 ProofMethod = Literal["qr", "live_tap", "live_type", "pickup_code", "attest", "legacy"]
-PickupPlace = Literal["premises", "door", "landmark"]
+# ``third``: somebody else keeps it and hands it over (section 25).
+PickupPlace = Literal["premises", "door", "landmark", "third"]
 ExpiryClass = Literal["best_before", "use_by"]
 Contains = Literal[
     "gluten", "milk", "egg", "nuts", "peanut", "sesame", "soy", "fish", "shellfish", "meat"
@@ -41,9 +45,12 @@ ReportKind = Literal[
     "wrong_person",
     "behaviour",
     "other",
+    "fake_business",
     "disputed_handover",
     "giver_absent_repeat",
     "late_proof_conflict",
+    "complaint",
+    "idea",
 ]
 ReportStatus = Literal["open", "reviewing", "resolved", "dismissed"]
 SyncResult = Literal["completed", "already_completed", "downgraded", "conflict", "rejected"]
@@ -67,7 +74,29 @@ NoticeType = Literal[
     "food_clear",
     "phone_moved",
     "message_new",
+    "verification_result",
+    "verify_reminder",
+    "paid_shop",
+    "paid_payer",
+    "wait_new",
+    "turn_ready",
+    "turn_over",
+    "shop_news",
+    "shipping",
 ]
+# Portions somebody pays for and somebody else takes (contract, section 23).
+PaidState = Literal["asked", "agreed", "sent", "received", "closed"]
+PaidEnd = Literal["declined", "cancelled", "lapsed", "returned"]
+PayService = Literal["sham_cash", "bank", "other"]
+PayWay = Literal["hand", "sham_cash", "bank", "other"]
+# A shop writes an invoice, a home a receipt.
+InvoiceType = Literal["invoice", "receipt"]
+InvoiceSide = Literal["seller", "buyer", "admin"]
+VoidReason = Literal["disputed", "returned"]
+VerificationState = Literal["pending", "verified", "rejected"]
+NameState = Literal["new", "linked", "ignored"]
+Badge = Literal["new", "active", "trusted"]
+ExportGroup = Literal["product", "category", "area", "day"]
 CustodyEventName = Literal[
     "published",
     "claimed",
@@ -90,6 +119,9 @@ CustodyEventName = Literal[
     "displaced",
     "late_proof_conflict",
     "withdrawn",
+    "shipping_changed",
+    "shipped",
+    "returned",
     "legacy",
 ]
 ProviderKind = Literal[

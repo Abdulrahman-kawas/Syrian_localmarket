@@ -24,6 +24,12 @@ export const localPhone = (phone: string): string => phone.replace(/^\+963/, '0'
 export const phoneText = (phone: string): string =>
   `\u2066${localPhone(phone).replace(/^(09\d{2}|0[1-5]\d)(\d{3})(\d{3,4})$/, '$1 $2 $3')}\u2069`;
 
+/** An address keeps its own direction inside an Arabic sentence. */
+export const isolate = (text: string): string => `\u2068${text}\u2069`;
+
+/** A long address breaks after its @, not in the middle of a word. For reading only. */
+export const breakable = (email: string): string => email.replace('@', '@\u200b');
+
 export const looksLikeEmail = (text: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text.trim());
 
 /** A typed amount: digits with an optional fraction, Arabic digits and separators included. */

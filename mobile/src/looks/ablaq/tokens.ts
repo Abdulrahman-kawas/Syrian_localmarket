@@ -24,6 +24,7 @@ const light: ShellColors = {
   urgent: '#8F4300',
   danger: '#9E1F2C',
   scrim: '#1D2528',
+  star: '#B98A1E',
 };
 const dark: ShellColors = {
   ground: '#1A1F22',
@@ -42,6 +43,7 @@ const dark: ShellColors = {
   urgent: '#F0B27A',
   danger: '#F3A5A5',
   scrim: '#0F1214',
+  star: '#D9AE4A',
 };
 
 /** a: deep stone. night: the same hue as text in the dark. m: pattern on a. b: the light stone beside it. */

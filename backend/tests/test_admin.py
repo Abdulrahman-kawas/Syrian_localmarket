@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
@@ -38,13 +39,12 @@ def test_every_admin_route_is_closed_to_others(world: World) -> None:
         if "/admin/" in path
         for method in methods
     ]
-    assert len(routes) == 17
+    assert len(routes) == 33
     person = world.person()
     for method, path in routes:
         real = path.removeprefix("/api/v1").replace("{action}", "hide")
         real = real.replace("{job_id}", "1")
-        for name in ("listing_id", "user_id", "provider_id", "report_id"):
-            real = real.replace(f"{{{name}}}", str(uuid.uuid4()))
+        real = re.sub(r"\{\w+_id\}", str(uuid.uuid4()), real)
         body = {"on": True, "kind": "food_clear", "status": "open", **WHY}
         params = {"q": "xx"}
         refused(person.request(method, real, json=body, params=params), "FORBIDDEN")
@@ -64,6 +64,7 @@ def test_overview_counts(world: World, travel) -> None:
     world.person("ريم").claim(giver.share())
     reported = giver.share()
     ok(receiver.post(f"/listings/{reported['id']}/report", {"kind": "other"}), 201)
+    ok(giver.post("/verifications", {}), 201)
     admin = world.admin()
     ok(admin.post(f"/admin/listings/{reported['id']}/freeze", WHY))
     seen = admin.get("/admin/overview")
@@ -82,6 +83,7 @@ def test_overview_counts(world: World, travel) -> None:
         "disputes_open": 0,
         "reports_open": 1,
         "listings_frozen": 1,
+        "verifications_pending": 1,
         "jobs_dead": 0,
         "worker_last_seen": None,
     }
@@ -280,12 +282,12 @@ def test_hide_and_unhide(world: World) -> None:
     listing = giver.share()
     path = f"/listings/{listing['id']}"
     assert ok(admin.post(f"/admin{path}/hide", WHY))["status"] == "hidden"
-    refused(world.client.get(f"/api/v1{path}"), "NOT_FOUND")
-    assert world.client.get("/api/v1/listings").json()["items"] == []
+    refused(world.look(path), "NOT_FOUND")
+    assert world.look("/listings").json()["items"] == []
     assert giver.get(path)["status"] == "hidden"
     refused(giver.request("PATCH", path, json={"status": "active"}), "LISTING_CLOSED")
     assert ok(admin.post(f"/admin{path}/unhide", WHY))["status"] == "active"
-    ok(world.client.get(f"/api/v1{path}"))
+    ok(world.look(path))
 
 
 # --- Suspending ---------------------------------------------------------------
@@ -332,11 +334,11 @@ def test_suspending_a_business(world: World) -> None:
     assert ok(admin.post(path, {"on": True, **WHY}))["status"] == "suspended"
     assert customer.see(claim)["end_reason"] == "admin_cancelled"
     refused(owner.post("/listings", offer(shop["id"])), "FORBIDDEN")
-    shown = {i["id"] for i in ok(world.client.get("/api/v1/listings"))["items"]}
+    shown = {i["id"] for i in ok(world.look("/listings"))["items"]}
     assert shown == {other["id"]}, "the owner's other shop goes on"
     refused(admin.post(f"/admin/listings/{listings[1]['id']}/unhide", WHY), "INVALID_STATE")
     ok(admin.post(path, {"on": False, **WHY}))
-    shown = {i["id"] for i in ok(world.client.get("/api/v1/listings"))["items"]}
+    shown = {i["id"] for i in ok(world.look("/listings"))["items"]}
     assert shown == {
         other["id"],
         listings[0]["id"],

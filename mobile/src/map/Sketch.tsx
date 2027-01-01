@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon';
 import { Press } from '@/components/Press';
 import { Txt } from '@/components/Txt';
 import { useI18n } from '@/i18n';
+import { parts } from '@/looks/parts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { border, radius, space } from '@/theme/tokens';
 import { offersIn } from './group';
@@ -101,10 +102,13 @@ export function Sketch({ places, center, centerName, selected, onPlace }: Sketch
               const name =
                 here.length > 1 ? count('map.places', here.length) : (here[0].name ?? t('map.homes'));
               const on = here.some((place) => place.key === selected);
+              const checked = here.length === 1 && here[0].verified;
               return (
                 <Press
                   key={key}
-                  aria-label={`${name}. ${count('map.offers', offers.all)}`}
+                  aria-label={[name, checked && t('trust.verified'), count('map.offers', offers.all)]
+                    .filter(Boolean)
+                    .join('. ')}
                   onPress={() => onPlace(here.map((place) => place.key))}
                   style={[
                     styles.pin,
@@ -126,6 +130,11 @@ export function Sketch({ places, center, centerName, selected, onPlace }: Sketch
                       color={free ? onSoft : onDeep}
                     />
                   )}
+                  {checked ? (
+                    <View style={styles.mark}>
+                      <parts.TrustMark kind="verified" />
+                    </View>
+                  ) : null}
                 </Press>
               );
             })}
@@ -181,5 +190,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  mark: { position: 'absolute', top: -7, end: -7 },
   north: { position: 'absolute', top: space.sm, end: space.md, alignItems: 'center', gap: 2 },
 });

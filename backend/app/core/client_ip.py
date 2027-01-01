@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import ipaddress
 
-from fastapi import Request
+from starlette.requests import HTTPConnection
 
 from app.core.config import settings
 
@@ -44,7 +44,7 @@ def resolve(peer: str | None, forwarded_for: list[str], hops: int) -> _Address |
     return _parse(chain[-hops]) or socket_address
 
 
-def client_address(request: Request) -> _Address | None:
+def client_address(request: HTTPConnection) -> _Address | None:
     return resolve(
         request.client.host if request.client else None,
         request.headers.getlist("x-forwarded-for"),
@@ -52,13 +52,13 @@ def client_address(request: Request) -> _Address | None:
     )
 
 
-def client_ip(request: Request) -> str | None:
+def client_ip(request: HTTPConnection) -> str | None:
     """Text form for the INET column, or None when there is no real address."""
     address = client_address(request)
     return str(address) if address else None
 
 
-def limiter_identity(request: Request) -> str:
+def limiter_identity(request: HTTPConnection) -> str:
     """What to count against: an IPv4 address, or the /64 one IPv6 subscriber owns."""
     address = client_address(request)
     if address is None:

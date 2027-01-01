@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import get_logger
@@ -20,11 +21,14 @@ STATUS: dict[str, int] = {
     "UNAUTHORIZED": 401,
     "INVALID_CREDENTIALS": 401,
     "REFRESH_INVALID": 401,
+    "GOOGLE_REFUSED": 401,
     "FORBIDDEN": 403,
     "NOT_VERIFIED": 403,
     "ACCOUNT_SUSPENDED": 403,
     "BLOCKED": 403,
     "CHAT_NOT_OPEN": 403,
+    "CHAT_CLOSED": 403,
+    "VERIFICATION_REQUIRED": 403,
     "NOT_FOUND": 404,
     "ALREADY_TAKEN": 409,
     "NOT_ENOUGH_LEFT": 409,
@@ -39,10 +43,19 @@ STATUS: dict[str, int] = {
     "AWAITING_GIVER": 409,
     "INVALID_STATE": 409,
     "ALREADY_COMPLETED": 409,
+    "ALREADY_SENT": 409,
     "HAS_LIVE_CLAIMS": 409,
+    "PAID_PORTIONS": 409,
+    "PAID_LIMIT": 409,
+    "SHOP_NOT_VERIFIED": 409,
+    "WAIT_LIMIT": 409,
+    "WAIT_FULL": 409,
+    "FOLLOW_LIMIT": 409,
     "LISTING_LIMIT": 409,
     "PHONE_TAKEN": 409,
     "EMAIL_TAKEN": 409,
+    "ALREADY_PENDING": 409,
+    "NAME_NEEDED": 409,
     "TAP_DISABLED": 409,
     "TYPE_DISABLED": 409,
     "PICKUP_CODE_DISABLED": 409,
@@ -59,10 +72,13 @@ STATUS: dict[str, int] = {
     "PAST_USE_BY": 422,
     "DISCOUNT_TOO_SMALL": 422,
     "COUNTRY_NOT_SUPPORTED": 422,
+    "ALIAS_NOT_ALLOWED": 422,
     "RATE_LIMITED": 429,
+    "ALIAS_TOO_SOON": 429,
     "INTERNAL_ERROR": 500,
     "FEATURE_OFF": 501,
     "SERVICE_UNAVAILABLE": 503,
+    "GOOGLE_UNREACHABLE": 503,
 }
 _BY_STATUS = {
     400: "BAD_REQUEST",
@@ -126,6 +142,12 @@ def register_error_handlers(app: FastAPI) -> None:
         first = exc.errors()[0] if exc.errors() else {}
         details = {"field": _field(first.get("loc", ())), "issue": first.get("msg", "invalid")}
         return JSONResponse(body("VALIDATION_ERROR", "Invalid input", details), 422)
+
+    @app.exception_handler(PoolTimeout)
+    async def _busy(_: Request, exc: PoolTimeout) -> JSONResponse:
+        logger.warning("no_free_connection")
+        busy = body("SERVICE_UNAVAILABLE", "Service unavailable")
+        return JSONResponse(busy, 503, headers={"Retry-After": "3"})
 
     @app.exception_handler(Exception)
     async def _unexpected(_: Request, exc: Exception) -> JSONResponse:

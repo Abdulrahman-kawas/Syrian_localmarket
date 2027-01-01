@@ -13,8 +13,7 @@ from app.core.errors import invalid
 from app.core.middleware import request_base
 from app.media.upload import StoredImage, file_name
 from app.models import Media, User
-from app.providers.storage import storage
-from app.providers.storage.local import URL_PREFIX
+from app.providers.storage import URL_PREFIX, storage
 
 
 def describe(media: Any) -> dict[str, Any]:

@@ -36,6 +36,7 @@ function Numbers({ overview, seenAt }: { overview: Overview; seenAt: number }) {
     ['overview.disputes', overview.disputes_open, '/reports?status=open&kind=disputed_handover'],
     ['overview.frozen', overview.listings_frozen, '/offers?status=frozen'],
     ['overview.jobs', overview.jobs_dead, '/jobs'],
+    ['overview.checks', overview.verifications_pending, '/checks'],
   ];
   const waiting = attention.filter(([, count]) => count > 0);
   const { worker_last_seen: worker } = overview;

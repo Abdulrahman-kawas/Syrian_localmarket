@@ -7,6 +7,9 @@ const BASALT = '#253035';
 // Printed by `eas init`. Push needs it; everything else works without.
 const projectId = process.env.EAS_PROJECT_ID;
 
+// Where the web build lives when it is not alone at its address, for example "/app". Empty: at the root.
+const baseUrl = process.env.EXPO_BASE_URL?.replace(/\/+$/, '');
+
 const config: ExpoConfig = {
   name: brand.name,
   slug: 'localmarket',
@@ -49,7 +52,7 @@ const config: ExpoConfig = {
     ],
   ],
   extra: projectId ? { eas: { projectId } } : undefined,
-  experiments: { typedRoutes: true, reactCompiler: true },
+  experiments: { typedRoutes: true, reactCompiler: true, ...(baseUrl ? { baseUrl } : {}) },
 };
 
 export default config;

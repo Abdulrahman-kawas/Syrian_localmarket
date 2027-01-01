@@ -169,7 +169,7 @@ def test_smtp(monkeypatch, security: str) -> None:
         user="app",
         password="secret",
         security=security,
-        sender="Forsa <no-reply@example.com>",
+        sender="Lamma <no-reply@example.com>",
     )
     service.send("layla@example.com", "رمز التسجيل: 123456", "رمزك:\n\n123456\n")
     log = _Smtp.log
@@ -185,6 +185,10 @@ def test_smtp(monkeypatch, security: str) -> None:
     assert message["To"] == "layla@example.com"
     assert str(make_header(decode_header(message["Subject"]))) == "رمز التسجيل: 123456"
     assert "123456" in message.get_payload(decode=True).decode()  # type: ignore[union-attr]
+    service.send("layla@example.com", "s", "رمزك 123456", "<p>رمزك <b>123456</b></p>")
+    both = email_package.message_from_bytes(log[-2].as_bytes())
+    kinds = [part.get_content_type() for part in both.walk()]
+    assert kinds == ["multipart/alternative", "text/plain", "text/html"]
 
 
 def test_smtp_errors_do_not_quote_addresses(monkeypatch) -> None:

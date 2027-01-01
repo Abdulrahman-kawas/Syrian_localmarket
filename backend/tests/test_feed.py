@@ -49,14 +49,12 @@ def crowd(clean_tables, client) -> list[Any]:
         )
 
 
-def _pages(client, limit: int = 50, **params: Any) -> list[dict[str, Any]]:
+def _pages(world, limit: int = 50, **params: Any) -> list[dict[str, Any]]:
     """Follow the cursor to the end."""
     items: list[dict[str, Any]] = []
     cursor = None
     for _ in range(200):
-        page = ok(
-            client.get("/api/v1/listings", params={**params, "limit": limit, "cursor": cursor})
-        )
+        page = ok(world.look("/listings", params={**params, "limit": limit, "cursor": cursor}))
         items += page["items"]
         assert page["has_more"] == (page["next_cursor"] is not None)
         cursor = page["next_cursor"]
@@ -69,8 +67,8 @@ def _km(row: Any) -> float:
     return distance_km(HERE["lat"], HERE["lng"], row.public_lat, row.public_lng)
 
 
-def test_nearest_returns_every_offer_once_in_order(client, crowd) -> None:
-    items = _pages(client, **HERE)
+def test_nearest_returns_every_offer_once_in_order(world, crowd) -> None:
+    items = _pages(world, **HERE)
     assert len(items) == len(crowd) and {i["id"] for i in items} == {str(r.id) for r in crowd}
     by_id = {str(r.id): r for r in crowd}
     kilometres = [_km(by_id[i["id"]]) for i in items]
@@ -80,14 +78,12 @@ def test_nearest_returns_every_offer_once_in_order(client, crowd) -> None:
 
 
 @pytest.mark.parametrize("limit", [1, 7, 20])
-def test_page_size_does_not_change_the_order(client, crowd, limit: int) -> None:
-    whole = [
-        i["id"] for i in ok(client.get("/api/v1/listings", params={**HERE, "limit": 50}))["items"]
-    ]
+def test_page_size_does_not_change_the_order(world, crowd, limit: int) -> None:
+    whole = [i["id"] for i in ok(world.look("/listings", params={**HERE, "limit": 50}))["items"]]
     pages: list[str] = []
     cursor = None
     while len(pages) < 40:
-        page = ok(client.get("/api/v1/listings", params={**HERE, "limit": limit, "cursor": cursor}))
+        page = ok(world.look("/listings", params={**HERE, "limit": limit, "cursor": cursor}))
         pages += [i["id"] for i in page["items"]]
         cursor = page["next_cursor"]
     assert pages[:40] == whole[:40]
@@ -109,10 +105,10 @@ def test_page_size_does_not_change_the_order(client, crowd, limit: int) -> None:
     ],
 )
 @pytest.mark.parametrize("sort", ["nearest", "discount"])
-def test_filters_with_a_position(client, crowd, params, keep, sort) -> None:
+def test_filters_with_a_position(world, crowd, params, keep, sort) -> None:
     wanted = {str(r.id) for r in crowd if keep(r)}
     assert wanted, "the data must contain a match"
-    found = [i["id"] for i in _pages(client, sort=sort, **HERE, **params)]
+    found = [i["id"] for i in _pages(world, sort=sort, **HERE, **params)]
     assert len(found) == len(set(found))
     if len(wanted) <= 1000 or sort == "nearest":
         assert set(found) == wanted
@@ -131,7 +127,7 @@ def test_filters_with_a_position(client, crowd, params, keep, sort) -> None:
         {"q": "فروج"},
     ],
 )
-def test_nothing_is_lost_when_a_walk_is_cut_short(client, crowd, monkeypatch, params) -> None:
+def test_nothing_is_lost_when_a_walk_is_cut_short(world, crowd, monkeypatch, params) -> None:
     """Rare offers lie beyond what one request looks at; the cursor goes on from there."""
     monkeypatch.setattr(feed, "_LOOKS", (20, 60))
     wanted = {
@@ -141,7 +137,7 @@ def test_nothing_is_lost_when_a_walk_is_cut_short(client, crowd, monkeypatch, pa
         and ("q" not in params or params["q"] in r.title)
     }
     assert wanted, "the data must contain a match"
-    found = [i["id"] for i in _pages(client, **HERE, **params)]
+    found = [i["id"] for i in _pages(world, **HERE, **params)]
     assert len(found) == len(set(found)) and set(found) == wanted
 
 
@@ -163,17 +159,17 @@ def test_rare_food_is_on_the_first_page(world: World, monkeypatch) -> None:
         ("newest", "created_at", True),
     ],
 )
-def test_sorts_by_time_within_a_governorate(client, crowd, sort, column, down) -> None:
+def test_sorts_by_time_within_a_governorate(world, crowd, sort, column, down) -> None:
     mine = [r for r in crowd if r.governorate == "SY-HL"]
     mine.sort(key=lambda r: (getattr(r, column), r.id), reverse=down)
     expected = [str(r.id) for r in mine]
-    assert [i["id"] for i in _pages(client, sort=sort, governorate="SY-HL")] == expected
+    assert [i["id"] for i in _pages(world, sort=sort, governorate="SY-HL")] == expected
     aleppo: dict[str, Any] = {"lat": ALEPPO[0], "lng": ALEPPO[1]}
-    assert [i["id"] for i in _pages(client, sort=sort, **aleppo)] == expected
+    assert [i["id"] for i in _pages(world, sort=sort, **aleppo)] == expected
 
 
-def test_without_a_position_it_is_damascus_ending_soon(client, crowd) -> None:
-    answer = ok(client.get("/api/v1/listings"))
+def test_without_a_position_it_is_damascus_ending_soon(world, crowd) -> None:
+    answer = ok(world.look("/listings"))
     assert {i["governorate"] for i in answer["items"]} == {"SY-DI"}
     ends = [i["pickup_end"] for i in answer["items"]]
     assert ends == sorted(ends) and answer["summary"] is None
@@ -181,27 +177,52 @@ def test_without_a_position_it_is_damascus_ending_soon(client, crowd) -> None:
     assert answer["items"][0]["within_radius"] is None
 
 
-def test_discount_puts_free_food_first_then_the_best_price(client, crowd) -> None:
-    items = _pages(client, sort="discount", **HERE)
+def test_discount_puts_free_food_first_then_the_best_price(world, crowd) -> None:
+    items = _pages(world, sort="discount", **HERE)
     percents = [100 if i["offer_type"] == "free" else i["discount_percent"] for i in items]
     assert percents == sorted(percents, reverse=True) and len(items) == 1000
 
 
-def test_summary_counts_what_is_within_the_radius(client, crowd) -> None:
+def test_all_of_syria_in_order(world, crowd) -> None:
+    for sort, column, down in (
+        ("ending_soon", "pickup_end", False),
+        ("newest", "created_at", True),
+    ):
+        every = sorted(((getattr(r, column), r.id) for r in crowd), reverse=down)
+        found = _pages(world, sort=sort, everywhere=True)
+        assert [i["id"] for i in found] == [str(key) for _, key in every]
+    assert len({i["governorate"] for i in found}) == 14
+    sweets = _pages(world, everywhere=True, category="sweets")
+    assert len(sweets) == len([r for r in crowd if r.category == "sweets"]) > 0
+
+
+def test_the_best_price_without_a_position(world, crowd) -> None:
+    def best(rows: list[Any]) -> list[str]:
+        pool = sorted(rows, key=lambda r: (r.pickup_end, r.id))[:1000]
+        rank = {r.id: -(100 if r.discount_percent is None else r.discount_percent) for r in pool}
+        pool.sort(key=lambda r: (rank[r.id], r.pickup_end, r.id))
+        return [str(r.id) for r in pool]
+
+    here = [r for r in crowd if r.governorate == "SY-HL"]
+    found = _pages(world, sort="discount", governorate="SY-HL")
+    assert [i["id"] for i in found] == best(here)
+    found = _pages(world, sort="discount", everywhere=True)
+    assert [i["id"] for i in found] == best(crowd)
+
+
+def test_summary_counts_what_is_within_the_radius(world, crowd) -> None:
     near = sorted((r for r in crowd if _km(r) <= 3), key=_km)
-    summary = ok(client.get("/api/v1/listings", params={**HERE, "radius_km": 3}))["summary"]
+    summary = ok(world.look("/listings", params={**HERE, "radius_km": 3}))["summary"]
     soon = [r for r in near[:100] if (r.pickup_end - clock.utcnow()).total_seconds() < 7200]
     assert summary == {
         "count": min(100, len(near)),
         "capped": len(near) >= 100,
         "closing_soon": len(soon),
     }
-    few = ok(client.get("/api/v1/listings", params={**HERE, "radius_km": 0.5, "sort": "newest"}))
+    few = ok(world.look("/listings", params={**HERE, "radius_km": 0.5, "sort": "newest"}))
     assert few["summary"]["count"] == len([r for r in crowd if _km(r) <= 0.5])
     second = ok(
-        client.get(
-            "/api/v1/listings", params={**HERE, "cursor": few["next_cursor"], "sort": "newest"}
-        )
+        world.look("/listings", params={**HERE, "cursor": few["next_cursor"], "sort": "newest"})
     )
     assert second["summary"] is None
 
@@ -213,7 +234,7 @@ def test_summary_counts_what_is_within_the_radius(client, crowd) -> None:
         ({"lat": 33.5}, "lng"),
         ({"lng": 36.2}, "lat"),
         ({"sort": "nearest"}, "sort"),
-        ({"sort": "discount"}, "sort"),
+        ({"sort": "nearest"}, "sort"),
         ({"radius_km": 200, **HERE}, "radius_km"),
         ({"q": "a"}, "q"),
         ({"cursor": "nonsense", **HERE}, "cursor"),
@@ -225,7 +246,7 @@ def test_summary_counts_what_is_within_the_radius(client, crowd) -> None:
     ],
 )
 def test_bad_questions(world: World, params, field) -> None:
-    answer = world.client.get("/api/v1/listings", params=params)
+    answer = world.look("/listings", params=params)
     assert refused(answer, "VALIDATION_ERROR")["field"] == field
 
 
@@ -233,7 +254,7 @@ def test_bad_questions(world: World, params, field) -> None:
 def test_odd_searches_are_harmless(world: World, q: str) -> None:
     world.person("ليلى").share()
     for extra in ({}, {"lat": DAMASCUS[0], "lng": DAMASCUS[1]}):
-        assert ok(world.client.get("/api/v1/listings", params={"q": q, **extra}))["items"] == []
+        assert ok(world.look("/listings", params={"q": q, **extra}))["items"] == []
 
 
 # --- Words --------------------------------------------------------------------
@@ -243,13 +264,13 @@ def test_rice_is_found_however_it_is_spelled(world: World, typed: str) -> None:
     giver.share(title="رز بفول")
     world.person("ريم").share(title="أرز بحليب")
     world.person("هدى").share(title="شوربة عدس")
-    found = ok(world.client.get("/api/v1/listings", params={"q": typed}))["items"]
+    found = ok(world.look("/listings", params={"q": typed}))["items"]
     assert {i["title"] for i in found} == {"رز بفول", "أرز بحليب"}
 
 
 def test_tomatoes_have_two_names(world: World) -> None:
     world.person("ليلى").share(title="بندورة بلدية")
-    found = ok(world.client.get("/api/v1/listings", params={"q": "طماطم"}))["items"]
+    found = ok(world.look("/listings", params={"q": "طماطم"}))["items"]
     assert len(found) == 1
 
 
@@ -257,9 +278,9 @@ def test_search_finds_the_shop_name_and_beginnings_of_words(world: World) -> Non
     owner = world.person("عبد الرحمن")
     owner.sell(owner.open_shop(name="فرن الياسمين")["id"], title="كعك")
     for typed in ("ياسمين", "الياس", "فرن كعك"):
-        found = ok(world.client.get("/api/v1/listings", params={"q": typed}))["items"]
+        found = ok(world.look("/listings", params={"q": typed}))["items"]
         assert [i["title"] for i in found] == ["كعك"], typed
-    assert not ok(world.client.get("/api/v1/listings", params={"q": "فرن بقلاوة"}))["items"]
+    assert not ok(world.look("/listings", params={"q": "فرن بقلاوة"}))["items"]
 
 
 # --- Particular offers --------------------------------------------------------
@@ -276,7 +297,7 @@ def test_ids_keep_their_order_and_show_ended_offers(world: World, travel) -> Non
         )
     asked = [second["id"], str(uuid.uuid4()), first["id"], gone["id"]]
     params = {"ids": ",".join(asked), "category": "fish"}
-    items = ok(world.client.get("/api/v1/listings", params=params))["items"]
+    items = ok(world.look("/listings", params=params))["items"]
     assert [(i["id"], i["status"]) for i in items] == [
         (second["id"], "active"),
         (first["id"], "expired"),
@@ -289,9 +310,7 @@ def test_offers_of_one_shop_whatever_its_governorate(world: World) -> None:
     mine = [owner.sell(shop["id"])["id"] for _ in range(3)]
     world.person("ليلى").share()
     for extra in ({}, HERE):
-        items = ok(
-            world.client.get("/api/v1/listings", params={"provider_id": shop["id"], **extra})
-        )["items"]
+        items = ok(world.look("/listings", params={"provider_id": shop["id"], **extra}))["items"]
         assert {i["id"] for i in items} == set(mine)
 
 
@@ -307,8 +326,14 @@ def test_what_a_card_says(world: World) -> None:
         expiry_class="best_before",
     )
     params = {"lat": 33.5228, "lng": 36.2765}
-    card = ok(world.client.get("/api/v1/listings", params=params))["items"][0]
-    assert card["provider"] == {"id": shop["id"], "name": "فرن الحي", "kind": "bakery"}
+    card = ok(world.look("/listings", params=params))["items"][0]
+    assert card["provider"] == {
+        "id": shop["id"],
+        "name": "فرن الحي",
+        "kind": "bakery",
+        "verified": False,
+        "deals": 0,
+    }
     assert (card["price"], card["original_price"], card["discount_percent"]) == (
         "47.90",
         "100.00",

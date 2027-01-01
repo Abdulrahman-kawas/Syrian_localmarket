@@ -17,8 +17,10 @@ import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
 import { DiscountTag, SakbehTag } from '@/components/Tag';
 import { courseState } from '@/components/timeCourse';
+import { TrustLine } from '@/components/TrustLine';
 import { Txt } from '@/components/Txt';
 import { useI18n } from '@/i18n';
+import { addressText } from '@/lib/address';
 import { errorText } from '@/i18n/errors';
 import { daysUntil } from '@/i18n/format';
 import { areaName, expiryIsNear, giverName, isHome } from '@/lib/describe';
@@ -27,17 +29,24 @@ import { callPhone, openDirections } from '@/lib/openOutside';
 import { requireAccount } from '@/lib/requireAccount';
 import { useNow } from '@/lib/useNow';
 import { usePosition } from '@/state/position';
+import { useUser } from '@/state/session';
 import { GovernorateScope, useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
+import { useColumn } from '@/theme/wide';
+import { VisitorOffer } from '@/visitor/VisitorOffer';
 
 export default function ListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return useUser() ? <Member id={id} /> : <VisitorOffer id={id} />;
+}
+
+function Member({ id }: { id: string }) {
   const { t } = useI18n();
   const at = usePosition((s) => s.at);
   const query = useListing(id, at ?? undefined);
   if (!query.data) {
     return (
-      <Screen title={t('listing.title')}>
+      <Screen flush title={t('listing.title')}>
         <Loading error={query.error} onRetry={() => void query.refetch()} />
       </Screen>
     );
@@ -70,6 +79,7 @@ function Offer({
   const course = courseState(start, end, now);
   const place = giverName(listing, i18n);
   const area = areaName(listing.area, i18n);
+  const address = addressText(listing.address, listing.address_note, i18n);
   const distance =
     listing.distance_m === null ? null : i18n.distance(listing.distance_m, !listing.location_exact);
   const expired = listing.expiry_date !== null && daysUntil(listing.expiry_date, now) < 0;
@@ -121,13 +131,17 @@ function Offer({
         <Facts
           facts={[
             {
+              label: t('listing.giver'),
+              value: (
+                <>
+                  <Txt variant="bodyBold">{i18n.list([place.includes(kind) ? null : kind, place])}</Txt>
+                  <TrustLine trust={listing.trust} />
+                </>
+              ),
+            },
+            {
               label: t('listing.where'),
-              value: i18n.list([
-                home || place.includes(kind) ? null : kind,
-                place,
-                home ? null : area,
-                distance,
-              ]),
+              value: i18n.list([home ? t('common.home', { area }) : area, distance]),
             },
             {
               label: t('listing.pickup'),
@@ -154,7 +168,7 @@ function Offer({
               value: moment(new Date(listing.cooked_at), now),
             },
             listing.storage_note !== null && { label: t('listing.storage'), value: listing.storage_note },
-            listing.address_note !== null && { label: t('claim.address'), value: listing.address_note },
+            address !== '' && { label: t('claim.address'), value: address },
           ]}
         />
         {listing.description ? <Txt>{listing.description}</Txt> : null}
@@ -178,7 +192,8 @@ function Offer({
 }
 
 function Photos({ listing }: { listing: Listing }) {
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const width = useColumn();
   // A photo earns the space; a drawing does not. On a small phone the facts must show without scrolling.
   const share = listing.images.length ? 0.36 : 0.22;
   const frame = { width, height: Math.round(Math.min(300, width * 0.62, height * share)) };

@@ -64,9 +64,9 @@ MARKET = (
     ),
 )
 SAKBEH = (
+    Food("رز أصفر ببصل مقلي", "cooked", quantity=2),
     Food("مجدرة برغل", "cooked", quantity=3, contains=GLUTEN, description="مع سلطة ولبن."),
     Food("شوربة عدس", "cooked", quantity=4, description="سخنة، جيب وعاء معك."),
-    Food("رز وبازلا", "cooked", quantity=2, contains=("meat",)),
     Food("محشي كوسا", "cooked", quantity=3, contains=("meat",)),
     Food("فاصوليا بزيت", "cooked", quantity=2),
     Food("ملوخية ورز", "cooked", quantity=3, contains=("meat",)),
@@ -92,7 +92,7 @@ REGIONS: dict[str, Region] = {
             "حلويات الميدان",
             (
                 Food("بقلاوة مشكلة", "sweets", 900, 600, "كيلو", 12, ("gluten", "nuts", "milk")),
-                Food("نمورة", "sweets", 300, 170, "كيلو", 10, ("gluten", "milk")),
+                Food("كنافة بالجبن", "sweets", 450, 270, "كيلو", 10, ("gluten", "milk")),
             ),
         ),
     ),
@@ -106,14 +106,14 @@ REGIONS: dict[str, Region] = {
             "مشاوي الزبداني",
             (
                 Food("فروج مشوي", "meat", 750, 480, "فروج", 9, ("meat",)),
-                Food("بطاطا وحمص وسلطة", "cooked", 200, 110, "وجبة", 14, ("sesame",)),
+                Food("شاورما مع سلطة", "cooked", 260, 150, "وجبة", 14, ("gluten", "meat")),
             ),
         ),
         Shop(
             "farm",
             "مزرعة المشمش",
             (
-                Food("مربى مشمش", "packaged", 350, 220, "مرطبان", 30, best_before_days=120),
+                Food("مربى مشمش", "packaged", 350, 220, "مرطبان", 30, best_before_days=12),
                 Food("جوز بلدي", "snacks", 1100, 780, "كيلو", 12, ("nuts",)),
             ),
         ),
@@ -158,7 +158,7 @@ REGIONS: dict[str, Region] = {
             "حلويات الديك الجني",
             (
                 Food("حلاوة الجبن", "sweets", 600, 380, "كيلو", 10, ("milk", "gluten")),
-                Food("قمر الدين", "snacks", 240, 150, "لفة", 20, best_before_days=60),
+                Food("قمر الدين", "snacks", 240, 150, "لفة", 20, best_before_days=9),
             ),
         ),
     ),
@@ -237,7 +237,7 @@ REGIONS: dict[str, Region] = {
             "farm",
             "معصرة صافيتا",
             (
-                Food("زيت زيتون بكر", "pantry", 1600, 1250, "لتر", 25, best_before_days=300),
+                Food("زيت زيتون بكر", "pantry", 1600, 1250, "لتر", 25, best_before_days=20),
                 Food("زيتون أخضر مرصوص", "pantry", 280, 170, "كيلو", 30),
             ),
         ),
@@ -260,7 +260,7 @@ REGIONS: dict[str, Region] = {
             "مونة سلقين",
             (
                 Food("تين مجفف", "snacks", 420, 270, "كيلو", 20),
-                Food("دبس رمان", "pantry", 380, 240, "قنينة", 25, best_before_days=200),
+                Food("دبس رمان", "pantry", 380, 240, "قنينة", 25, best_before_days=14),
             ),
         ),
     ),
@@ -316,7 +316,7 @@ REGIONS: dict[str, Region] = {
             "كليجة الدير",
             (
                 Food("كليجة بالتمر", "sweets", 380, 230, "كيلو", 22, ("gluten", "milk")),
-                Food("تمر البوكمال", "fruit", 450, 300, "كيلو", 35, best_before_days=150),
+                Food("تمر البوكمال", "fruit", 450, 300, "كيلو", 35, best_before_days=11),
             ),
         ),
     ),
@@ -338,7 +338,7 @@ REGIONS: dict[str, Region] = {
             "مستودع القمح",
             (
                 Food("برغل خشن", "pantry", 180, 120, "كيلو", 200, GLUTEN, None, None, 200),
-                Food("عدس أحمر", "pantry", 260, 180, "كيلو", 150, best_before_days=250),
+                Food("عدس أحمر", "pantry", 260, 180, "كيلو", 150, best_before_days=18),
             ),
         ),
     ),
@@ -382,7 +382,7 @@ REGIONS: dict[str, Region] = {
             "بساتين ظهر الجبل",
             (
                 Food("تفاح جبلي", "fruit", 150, 85, "كيلو", 120),
-                Food("دبس عنب", "pantry", 330, 220, "مرطبان", 24, best_before_days=240),
+                Food("دبس عنب", "pantry", 330, 220, "مرطبان", 24, best_before_days=15),
             ),
         ),
     ),
@@ -405,8 +405,8 @@ REGIONS: dict[str, Region] = {
             "farm",
             "كروم الجولان",
             (
-                Food("مربى كرز", "packaged", 390, 250, "مرطبان", 26, best_before_days=180),
-                Food("عسل جبلي", "pantry", 1800, 1400, "كيلو", 10, best_before_days=360),
+                Food("مربى كرز", "packaged", 390, 250, "مرطبان", 26, best_before_days=10),
+                Food("عسل جبلي", "pantry", 1800, 1400, "كيلو", 10, best_before_days=21),
             ),
         ),
     ),
@@ -430,3 +430,31 @@ FACTORY = Food(
     "مكان ناشف",
     45,
 )
+
+# The photographs of the website, for the food they really show. The rest has no picture,
+# as with real offers: a wrong one would be worse than none.
+PHOTOS = {
+    "خبز عربي، ربطة": "bread",
+    "خبز مبارح للي بدو": "bread",
+    "بندورة بلدية": "tomatoes",
+    "لبنة ومكدوس": "labneh",
+    "رز أصفر ببصل مقلي": "rice",
+    "بقلاوة مشكلة": "sweets",
+    "كنافة بالجبن": "kunafa",
+    "شاورما مع سلطة": "wrap",
+    "جبنة بلدية": "cheese",
+    "بيض بلدي": "eggs",
+    "مربى كرز": "jam",
+}
+
+# What people look for, folded as the app folds it, and how often there is none.
+SEARCHES = {
+    "مكدوس": 0.9,
+    "سكر": 0.8,
+    "حليب": 0.6,
+    "زيت": 0.5,
+    "تمر": 0.4,
+    "رز": 0.3,
+    "جبنه": 0.2,
+    "خبز": 0.05,
+}

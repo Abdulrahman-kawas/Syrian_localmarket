@@ -15,6 +15,10 @@ How the app shows where food is. Code: `mobile/src/map/`. Data: `GET /map`, `GET
 
 The change to the sketch is automatic: after 9 seconds without the engine or its tiles, or on an error. One button tries the street map again. The sketch is no error screen: a person can still see that the bakery is 400 m to the north and open it.
 
+### The 14 governorates
+
+Visitors get a third one that needs neither tiles nor engine: the outlines of the governorates with the number of offers in each (`SyriaMap.tsx`, 5 KB in the app). `scripts/build-syria.mjs` makes them from the backend's own boundary file (geoBoundaries, CC BY 4.0, named under the map). Damascus is drawn as a circle, because its real outline is too small for a finger. The same numbers stand as buttons below, so nobody has to hit a shape.
+
 ## Street map
 
 - MapLibre runs inside a DOM component (`MapCanvas.tsx`): a web view on phones, a plain element on the web. No native map library and no key are needed.
@@ -42,6 +46,7 @@ Tiles must be vector tiles in the OpenMapTiles schema. A change needs no new app
 - Pins that would cover each other on the screen become one pin with the sum (`group.ts`). It is worked out again at every quarter step of zoom, so they come apart on the way in. No offer is lost: a test checks that at five zoom levels.
 - Colour is never the only sign: homes, shops, free food and sales differ in shape and in a word.
 - A pin opens a panel with its offers. A pin of several places names how many places it holds. Lists of more than 50 say that more is in the list view.
+- A verified shop has a small square with a tick on the corner of its own pin, on the map and on the sketch, and the word in its panel. A pin that several places share never carries it. "Verified only" asks the server for `verified=true`.
 - Names of towns step aside for pins.
 
 ## Near me
@@ -54,6 +59,20 @@ Tiles must be vector tiles in the OpenMapTiles schema. A change needs no new app
 ## Picking a place
 
 `pick-place` moves the map under a fixed mark and saves the middle. It works on the street map; without one, "my place now" fills the point.
+
+The website and the app ask `GET /geo/address` for what lies there and offer the names of the streets as buttons.
+
+## Names of streets
+
+The server knows them from its own table, so nobody else learns where a person stands. Fill it once, and again when there is newer data:
+
+```sh
+cd backend
+python -m app.geo.streets ../website/streets          # the fourteen cities, nothing to download
+python -m app.geo.streets syria-latest.osm.pbf        # the whole country, from Geofabrik; needs: pip install osmium
+```
+
+The street of every shop that is verified is learned as well. Without any import the website reads the names from the tiles of the map.
 
 ## Checks
 

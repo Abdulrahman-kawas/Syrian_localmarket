@@ -19,10 +19,18 @@ from sqlalchemy.orm import Session
 from app.core import clock, proof
 from app.core.errors import AppError
 from app.core.types import ts
-from app.models import Claim, HandoverEventRow, HandoverPresence, Listing, Provider, User
+from app.models import (
+    Carrier,
+    Claim,
+    HandoverEventRow,
+    HandoverPresence,
+    Listing,
+    Provider,
+    User,
+)
 from app.reference import LIVE_STATES
 from app.schemas.claims import HandoverEvent, SyncEvent
-from app.services import custody, lifecycle, providers
+from app.services import custody, invoices, lifecycle, providers, trust
 from app.services.claims import (
     CODE_TRIES,
     CODE_TRIES_BEFORE_LOCK,
@@ -41,6 +49,7 @@ ABSENT_AFTER = timedelta(seconds=25)
 PIN_LIFETIME = timedelta(seconds=120)
 CODE_LOCK = timedelta(minutes=15)
 CONFIRM_WINDOW = timedelta(hours=24)
+SHIPPED_WINDOW = timedelta(hours=72)  # a company brought it, or should have (section 31)
 SYNC_WINDOW = timedelta(hours=72)
 FUTURE_SLACK = timedelta(minutes=2)
 
@@ -107,6 +116,7 @@ def tiles(db: Session, claim_id: uuid.UUID, user: User) -> dict[str, Any]:
     claim = _claim_for(db, claim_id, user, "giver")
     now = clock.utcnow()
     _require_reserved(claim, now)
+    _require_here(claim, "giver")
 
     def answer(state: str, **extra: Any) -> dict[str, Any]:
         db.commit()
@@ -138,6 +148,10 @@ class Verdict:
     strength: int = 0
     by_delegate: bool = False
     error: AppError | None = None
+
+
+# The giver said that the company has it and the receiver that they got it: both have spoken.
+ARRIVED = Verdict("attest", strength=2)
 
 
 def _judge(db: Session, claim: Claim, event: HandoverEvent, at: datetime, *, live: bool) -> Verdict:
@@ -236,38 +250,54 @@ def _require_reserved(claim: Claim, now: datetime) -> None:
         raise AppError("HOLD_EXPIRED")
     if claim.state != "reserved":
         raise AppError("INVALID_STATE", state=claim.state)
-    if claim.due_at and claim.due_at <= now:
+    if claim.due_at and claim.due_at <= now and claim.sent_at is None:
         raise AppError("HOLD_EXPIRED")
+
+
+def _require_here(claim: Claim, side: str) -> None:
+    """Once a company has it, only its receiver can say that it arrived."""
+    if claim.sent_at and side == "giver":
+        raise AppError("ALREADY_SENT")
 
 
 def _complete(
     db: Session,
     listing: Listing,
     claim: Claim,
-    actor: User,
+    actor: User | None,
     side: str,
     verdict: Verdict,
     *,
     occurred_at: datetime,
     distance_m: int | None,
+    keeper: bool = False,
 ) -> None:
-    """Held units become handed ones. The caller settled that they are there."""
+    """Held units become handed ones. The caller settled that they are there. ``keeper``:
+    whoever keeps it for the giver did this, on their own page (section 25). Without an
+    ``actor`` nobody did: a company has had it for so long that it must have arrived."""
     now = clock.utcnow()
-    if claim.state == "reserved":
-        listing.qty_reserved -= claim.quantity
-    listing.qty_handed += claim.quantity
+    sent = claim.sent_at is not None
+    if not sent:  # otherwise they were handed to the company
+        if claim.state == "reserved":
+            listing.qty_reserved -= claim.quantity
+        listing.qty_handed += claim.quantity
     claim.state, claim.end_reason, claim.due_at = "completed", None, None
     claim.method, claim.strength = verdict.method, verdict.strength
     claim.by_delegate = verdict.by_delegate
     claim.occurred_at, claim.completed_at, claim.closed_at = occurred_at, now, now
     claim.distance_m = distance_m
-    giver = actor if side == "giver" else lifecycle.household_giver(db, listing)
-    claim.handed_by = giver.id if giver else None
+    if sent:
+        giver = db.get(User, claim.handed_by) if claim.handed_by else None
+    else:
+        giver = actor if side == "giver" else lifecycle.household_giver(db, listing)
+        claim.handed_by = giver.id if giver else None
     lifecycle.refresh_status(listing)
-    attested = verdict.method == "attest"
+    attested = verdict.method == "attest" and verdict.strength < 2
     if attested:
         claim.confirm_side = "receiver" if side == "giver" else "giver"
-        claim.confirm_by = now + CONFIRM_WINDOW
+        claim.confirm_by = now + (SHIPPED_WINDOW if sent else CONFIRM_WINDOW)
+    elif verdict.method == "attest":
+        claim.confirmed_at = now
     custody.record(
         db,
         listing,
@@ -281,22 +311,44 @@ def _complete(
         by_delegate=verdict.by_delegate,
         distance_m=distance_m,
         occurred_at=occurred_at,
+        **({"keeper": True} if keeper else {}),
     )
     others = [claim.claimant_id] if side == "giver" else member_ids(db, listing.provider_id)
-    notify(
-        db,
-        others,
-        "attest_needs_confirm" if attested else "handover_done",
-        claim_id=claim.id,
-        listing_id=listing.id,
-        title=listing.title,
-        until=ts(claim.confirm_by) if claim.confirm_by else None,
-    )
+    if keeper:
+        others += member_ids(db, listing.provider_id)
+    if actor is None:
+        from app.services import shipping  # it needs the claims, which need this module
+
+        assert claim.carrier_id
+        shipping.tell(db, listing, claim, others, db.get_one(Carrier, claim.carrier_id), "ask")
+    else:
+        notify(
+            db,
+            others,
+            "attest_needs_confirm" if attested else "handover_done",
+            claim_id=claim.id,
+            listing_id=listing.id,
+            title=listing.title,
+            until=ts(claim.confirm_by) if claim.confirm_by else None,
+        )
     db.flush()
+    if verdict.strength >= 2:
+        trust.count(db, claim)
     db.execute(
         update(Provider)
         .where(Provider.id == listing.provider_id)
         .values(handovers_count=Provider.handovers_count + 1)
+    )
+    invoices.for_handover(db, listing, claim)
+
+
+def presume(db: Session, listing: Listing, claim: Claim) -> None:
+    """Nobody has heard of a parcel for a week: it is written down on the word of the giver,
+    and its receiver can still say no."""
+    assert claim.sent_at
+    verdict = Verdict("attest", strength=1)
+    _complete(
+        db, listing, claim, None, "giver", verdict, occurred_at=claim.sent_at, distance_m=None
     )
 
 
@@ -348,14 +400,32 @@ def finish(db: Session, claim_id: uuid.UUID, user: User, event: HandoverEvent) -
     side = side_of(db, claim, user)
     if side == "receiver" and event.method != "attest":
         raise AppError("FORBIDDEN", "The giver finishes the handover")
+    settle(db, listing, claim, user, side, event)
+    return view(db, claim, user)
+
+
+def settle(
+    db: Session,
+    listing: Listing,
+    claim: Claim,
+    user: User,
+    side: str,
+    event: HandoverEvent,
+    *,
+    keeper: bool = False,
+) -> None:
+    """Judge what was presented just now, and finish the handover if it is good."""
     before = _earlier(db, user, event)
     if before:
         if before.code:
             raise AppError(before.code, **before.details)
-        return view(db, claim, user)
+        return
     now = clock.utcnow()
     _require_reserved(claim, now)
+    _require_here(claim, side)
     verdict = _judge(db, claim, event, now, live=True)
+    if claim.sent_at and event.method == "attest":
+        verdict = ARRIVED
     if verdict.error:
         _note_failure(db, listing, claim, user, verdict)
         _remember(db, user, event, claim, "rejected", verdict.error)
@@ -370,10 +440,10 @@ def finish(db: Session, claim_id: uuid.UUID, user: User, event: HandoverEvent) -
         verdict,
         occurred_at=now,
         distance_m=distance_to_pickup(listing, event.device_location),
+        keeper=keeper,
     )
     _remember(db, user, event, claim, "completed", None)
     db.commit()
-    return view(db, claim, user)
 
 
 def confirm(
@@ -392,8 +462,10 @@ def confirm(
         claim.handed_by = user.id
     if agree:
         claim.strength, claim.confirmed_at = 2, now
+        trust.count(db, claim)
     else:
         claim.disputed_at = now
+        invoices.void(db, "disputed", claim_id=claim.id)
         other = (
             claim.claimant_id
             if side == "giver"
@@ -490,6 +562,8 @@ def _settle_event(
     now = clock.utcnow()
     if claim.state == "completed":
         return "already_completed", None
+    if claim.sent_at and side == "giver":
+        return "rejected", AppError("ALREADY_SENT")
     if event.method == "live_tap":
         issue = "tiles only work online"
         return "rejected", AppError("VALIDATION_ERROR", field="method", issue=issue)
@@ -511,7 +585,7 @@ def _settle_event(
         blocked = _make_room(db, listing, claim, user, verdict, event)
         if blocked:
             return blocked, verdict.error
-    final = verdict
+    final = ARRIVED if claim.sent_at else verdict
     if verdict.error:
         # A wrong number, yet the giver says it happened: ask the receiver.
         final = Verdict("attest", strength=1)

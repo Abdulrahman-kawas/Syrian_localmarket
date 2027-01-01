@@ -8,16 +8,30 @@ import { Button } from '@/components/Button';
 import { Empty } from '@/components/Empty';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
+import { SignInFirst } from '@/components/SignInFirst';
 import { Txt } from '@/components/Txt';
 import { useI18n } from '@/i18n';
-import { noticeTarget, oncePerChat } from '@/lib/noticeTarget';
+import { noticeTarget, noticeText, oncePerChat } from '@/lib/noticeTarget';
 import { useNow } from '@/lib/useNow';
+import { useUser } from '@/state/session';
 import { parts } from '@/looks/parts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 
 export default function NoticesScreen() {
-  const { t, moment } = useI18n();
+  const { t } = useI18n();
+  return useUser() ? (
+    <Notices />
+  ) : (
+    <Screen flush title={t('me.notices')}>
+      <SignInFirst title="me.notices" body="auth.needed" next="/notices" />
+    </Screen>
+  );
+}
+
+function Notices() {
+  const i18n = useI18n();
+  const { t, moment } = i18n;
   const { colors, soft } = useTheme();
   const now = useNow();
   const list = useNotices();
@@ -51,10 +65,7 @@ export default function NoticesScreen() {
           <View style={styles.line}>
             {notice.read ? null : <View style={[styles.mark, { backgroundColor: soft }]} />}
             <Txt variant={notice.read ? 'body' : 'bodyBold'} style={styles.text}>
-              {t(`notice.${notice.type}`, {
-                title: notice.data.title ?? '',
-                name: notice.data.name ?? '',
-              })}
+              {noticeText(notice, i18n)}
             </Txt>
           </View>
           <Txt variant="meta" color={colors.inkSoft}>

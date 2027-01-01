@@ -61,7 +61,13 @@ jobs:
       - run: docker compose exec -T api python -m app.db.demo
       - name: The feed has offers and the admin web answers
         run: |
-          curl -fsS 'http://localhost:8000/api/v1/listings?lat=33.51&lng=36.29' | jq -e '.items | length > 0'
+          api=http://localhost:8000/api/v1
+          curl -fsS "$api/public/offers" | jq -e '.items | length > 0'
+          curl -fsS --json '{"email": "layla@example.com"}' $api/auth/email/start |
+            jq -e '{email: "layla@example.com", code: .dev_code}' > code.json
+          token=$(curl -fsS --json @code.json $api/auth/email/verify | jq -er .access_token)
+          curl -fsS -H "Authorization: Bearer $token" "$api/listings?lat=33.51&lng=36.29" |
+            jq -e '.items | length > 0'
           curl -fsS -o /dev/null http://localhost:5173/
       - if: failure()
         run: docker compose logs --tail 200

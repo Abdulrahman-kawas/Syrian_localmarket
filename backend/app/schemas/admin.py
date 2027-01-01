@@ -48,6 +48,7 @@ class Overview(Out):
     disputes_open: int
     reports_open: int
     listings_frozen: int
+    verifications_pending: int
     jobs_dead: int
     worker_last_seen: Ts | None
     by_governorate: list[GovernorateCount]
@@ -68,6 +69,8 @@ class AdminUser(Out):
     id: uuid.UUID
     first_name: str
     last_name: str
+    alias: str | None
+    verified: bool
     phone: str | None
     phone_verified: bool
     email: str | None
@@ -103,6 +106,7 @@ class AdminReport(Out):
     kind: ReportKind
     status: ReportStatus
     note: str | None
+    contact: str | None
     images: list[Image]
     reporter: AdminUser | None
     claim_id: uuid.UUID | None
@@ -141,6 +145,7 @@ class Notified(Out):
 class Person(Out):
     user_id: uuid.UUID | None
     name: str
+    alias: str | None
     phone: str | None
 
 

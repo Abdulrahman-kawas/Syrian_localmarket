@@ -17,20 +17,40 @@ from app.reference import (
     TilesState,
 )
 from app.schemas.catalog import Card
-from app.schemas.common import DeviceLocation, Out, ProviderRef, text
+from app.schemas.common import (
+    Address,
+    ClaimDeliveryOut,
+    DeliveryTo,
+    DeviceLocation,
+    Keeper,
+    Out,
+    ProviderRef,
+    Trust,
+    text,
+)
+from app.schemas.invoices import InvoiceRef
+from app.schemas.shipping import ShippingOut, ShippingTo
 
 
 class Counterparty(Out):
     first_name: str | None
     completed_count: int
     phone: str | None
+    trust: Trust
+    # For the giver, while they decide.
+    no_shows_90d: int | None
 
 
 class Pickup(Out):
     place: PickupPlace
     lat: float
     lng: float
+    address: Address | None
     address_note: str | None
+    # The number the giver left for whoever comes.
+    phone: str | None
+    # Somebody else hands it over.
+    keeper: Keeper | None
 
 
 class ProofKit(Out):
@@ -78,9 +98,14 @@ class ClaimOut(Out):
     counterparty: Counterparty
     my_phone_shared: bool
     pickup: Pickup | None
+    delivery: ClaimDeliveryOut | None
+    # When a company brings it.
+    shipping: ShippingOut | None
     proof_kit: ProofKit | None
     proof: ProofState
     handover: Handover | None
+    # When something was paid for it.
+    invoice: InvoiceRef | None
     conversation_id: uuid.UUID | None
     can_report_until: Ts | None
 
@@ -88,6 +113,8 @@ class ClaimOut(Out):
 class ClaimIn(BaseModel):
     listing_id: uuid.UUID
     quantity: int = Field(default=1, ge=1, le=60_000)
+    delivery: DeliveryTo | None = None
+    shipping: ShippingTo | None = None
 
 
 class CancelIn(BaseModel):

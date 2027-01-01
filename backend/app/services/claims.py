@@ -6,9 +6,10 @@ import secrets
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select, text, tuple_, update
+from sqlalchemy import and_, case, delete, func, or_, select, text, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.core import clock, proof
@@ -16,13 +17,24 @@ from app.core.config import settings
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
 from app.core.pages import decode_cursor, encode_cursor, page
+from app.core.text import normalize_phone
 from app.core.types import ts
 from app.geo import distance_km
-from app.models import Claim, Conversation, Listing, Provider, User
+from app.models import Carrier, Claim, Conversation, Invoice, Listing, Provider, User, Wait
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.claims import ClaimIn, ReportIn
 from app.schemas.common import DeviceLocation
-from app.services import blocks, cards, custody, lifecycle, media, providers
+from app.services import (
+    blocks,
+    cards,
+    carriers,
+    custody,
+    invoices,
+    lifecycle,
+    media,
+    providers,
+    trust,
+)
 from app.services.notices import member_ids, notify
 
 MAX_LIVE = 3
@@ -55,7 +67,9 @@ def obstacle(db: Session, user: User, listing: Listing, *, quantity: int) -> App
 
 def _personal_obstacle(db: Session, user: User, listing: Listing, now: datetime) -> AppError | None:
     mine = db.execute(
-        select(Claim.id, Claim.is_free, Claim.state, Claim.listing_id, Claim.quantity)
+        select(
+            Claim.id, Claim.is_free, Claim.state, Claim.listing_id, Claim.quantity, Claim.sent_at
+        )
         .where(
             Claim.claimant_id == user.id,
             or_(
@@ -66,7 +80,8 @@ def _personal_obstacle(db: Session, user: User, listing: Listing, now: datetime)
         .order_by(Claim.id.desc())
     ).all()
     here = [row for row in mine if row.listing_id == listing.id]
-    live = [row for row in mine if row.state in LIVE_STATES]
+    # What a company is bringing waits for nobody, so it keeps nobody from the next one.
+    live = [row for row in mine if row.state in LIVE_STATES and row.sent_at is None]
     free = listing.offer_type == "free"
     if here and free:
         return AppError("ALREADY_CLAIMED", claim_id=str(here[0].id))
@@ -173,10 +188,40 @@ def create(
     db.refresh(user)
     if listing.offer_type == "free" and data.quantity != 1:
         raise invalid("quantity", "one portion per person")
+    carrier, to = _way(db, listing, data)
     problem = obstacle(db, user, listing, quantity=data.quantity)
     if problem:
         db.commit()  # keeps whatever just expired
         raise problem
+    claim = reserve(
+        db,
+        listing,
+        user,
+        quantity=data.quantity,
+        delivery=to,
+        carrier=carrier,
+        key=key,
+        device_id=device_id,
+    )
+    db.commit()
+    return view(db, claim, user)
+
+
+def reserve(
+    db: Session,
+    listing: Listing,
+    user: User,
+    *,
+    quantity: int,
+    delivery: dict[str, Any] | None = None,
+    carrier: Carrier | None = None,
+    key: uuid.UUID | None = None,
+    device_id: uuid.UUID | None = None,
+    turn: bool = False,
+) -> Claim:
+    """Nothing stands in the way any more. The caller holds the locks on the person and on
+    the listing, and commits. ``turn``: they waited in line for it, so they are told, and a
+    turn that came while nobody was looking is no broken promise (section 24)."""
     now = clock.utcnow()
     free = listing.offer_type == "free"
     claim = Claim(
@@ -189,8 +234,11 @@ def create(
         device_id=device_id,
         is_free=free,
         unit_no=free_unit(db, listing) if free else None,
-        quantity=data.quantity,
-        total_price=None if listing.price is None else listing.price * data.quantity,
+        quantity=quantity,
+        total_price=_total(listing, quantity, delivery),
+        delivery=delivery,
+        carrier_id=carrier.id if carrier else None,
+        no_show_excused=turn,
         created_at=now,
     )
     if listing.auto_accept:
@@ -198,14 +246,29 @@ def create(
     else:
         claim.state = "awaiting_giver"
         claim.accept_by = claim.due_at = lifecycle.accept_deadline(listing, now)
+    if carrier:
+        lifecycle.in_time(claim, carriers.last_day_out(listing, carrier))
     db.add(claim)
     db.flush()
     _continue_talk(db, claim)
+    db.execute(delete(Wait).where(Wait.listing_id == listing.id, Wait.user_id == user.id))
     listing.qty_reserved += claim.quantity
     lifecycle.refresh_status(listing)
     giver = lifecycle.household_giver(db, listing)
-    custody.record(db, listing, "claimed", claim=claim, actor=user, giver=giver, receiver=user)
-    if giver and claim.accepted_at:
+    detail: dict[str, Any] = {"from_line": True} if turn else {}
+    if carrier:
+        detail["company"] = carrier.name_ar
+    custody.record(
+        db,
+        listing,
+        "claimed",
+        claim=claim,
+        actor=None if turn else user,
+        giver=giver,
+        receiver=user,
+        **detail,
+    )
+    if giver and claim.accepted_at and carrier is None:
         custody.record(db, listing, "address_released", claim=claim, giver=giver, receiver=user)
     notify(
         db,
@@ -214,11 +277,60 @@ def create(
         claim_id=claim.id,
         listing_id=listing.id,
         title=listing.title,
-        name=user.first_name,
+        name=user.shown_name,
         until=ts(claim.accept_by) if claim.accept_by else None,
     )
-    db.commit()
-    return view(db, claim, user)
+    if turn:
+        notify(
+            db,
+            [user.id],
+            "turn_ready",
+            **_about(claim, listing),
+            state=claim.state,
+            until=ts(claim.hold_expires_at) if claim.hold_expires_at else None,
+        )
+    return claim
+
+
+def _way(
+    db: Session, listing: Listing, data: ClaimIn
+) -> tuple[Carrier | None, dict[str, Any] | None]:
+    """How it gets to them: with a company, brought by the giver, or they come for it."""
+    from app.services import shipping  # it needs this module itself
+
+    if data.shipping is None:
+        return None, _delivery(listing, data)
+    if data.delivery is not None:
+        raise invalid("shipping", "either the giver brings it or a company does")
+    return shipping.order(db, listing, data.shipping)
+
+
+def _delivery(listing: Listing, data: ClaimIn) -> dict[str, Any] | None:
+    """Where the giver brings it, checked. None when it is picked up."""
+    if data.delivery is None:
+        if listing.delivery and not listing.delivery["pickup"]:
+            raise invalid("delivery", "this offer is only brought to an address")
+        return None
+    if listing.delivery is None:
+        raise invalid("delivery", "this offer is only picked up")
+    address = data.delivery.address
+    if not (address.street or address.landmark):
+        raise invalid("delivery.address", "a street or something near it")
+    phone = normalize_phone(data.delivery.phone)
+    if phone is None:
+        raise invalid("delivery.phone", "not a phone number")
+    return {
+        "address": {name: value or None for name, value in address.model_dump().items()},
+        "phone": phone,
+        "fee": listing.delivery["fee"],
+    }
+
+
+def _total(listing: Listing, quantity: int, delivery: dict[str, Any] | None) -> Decimal | None:
+    """What is paid by hand: the goods, and the way when it is brought."""
+    goods = (listing.price or Decimal(0)) * quantity
+    way = Decimal(delivery["fee"]) if delivery else Decimal(0)
+    return None if listing.price is None and not way else goods + way
 
 
 def _continue_talk(db: Session, claim: Claim) -> None:
@@ -265,7 +377,7 @@ def side_of(db: Session, claim: Claim, user: User) -> str:
     return "giver"
 
 
-def _open(db: Session, claim_id: uuid.UUID, user: User) -> tuple[Listing, Claim, str]:
+def opened(db: Session, claim_id: uuid.UUID, user: User) -> tuple[Listing, Claim, str]:
     """Lock a claim for a change, after ending it if its time is over."""
     listing, claim = lifecycle.locked_claim(db, claim_id)
     side = side_of(db, claim, user)
@@ -286,7 +398,7 @@ def _about(claim: Claim, listing: Listing) -> dict[str, object]:
 
 # --- The giver answers --------------------------------------------------------
 def _awaiting(db: Session, claim_id: uuid.UUID, user: User) -> tuple[Listing, Claim]:
-    listing, claim, _ = _open(db, claim_id, user)
+    listing, claim, _ = opened(db, claim_id, user)
     providers.require_member(db, claim.provider_id, user)
     if claim.state == "expired" and claim.end_reason == "giver_silent":
         raise AppError("HOLD_EXPIRED")
@@ -301,7 +413,11 @@ def accept(db: Session, claim_id: uuid.UUID, user: User) -> dict[str, Any]:
     lifecycle.start_hold(listing, claim, clock.utcnow())
     receiver = lifecycle.receiver_of(db, claim)
     custody.record(db, listing, "accepted", claim=claim, actor=user, giver=user, receiver=receiver)
-    custody.record(db, listing, "address_released", claim=claim, giver=user, receiver=receiver)
+    if claim.carrier_id:
+        carrier = db.get_one(Carrier, claim.carrier_id)
+        lifecycle.in_time(claim, carriers.last_day_out(listing, carrier))
+    else:
+        custody.record(db, listing, "address_released", claim=claim, giver=user, receiver=receiver)
     notify(
         db,
         [claim.claimant_id],
@@ -325,30 +441,37 @@ def decline(db: Session, claim_id: uuid.UUID, user: User) -> dict[str, Any]:
         tell=[claim.claimant_id],
         notice="claim_declined",
     )
+    lifecycle.next_in_line(db, listing)
     db.commit()
     return view(db, claim, user)
 
 
 # --- Either side --------------------------------------------------------------
 def cancel(db: Session, claim_id: uuid.UUID, user: User, reason: str | None) -> dict[str, Any]:
-    listing, claim, side = _open(db, claim_id, user)
+    listing, claim, side = opened(db, claim_id, user)
     if side == "giver" and len(reason or "") < 2:
         raise invalid("reason", "tell the other person why, in 2 to 200 characters")
     if claim.state not in LIVE_STATES:
         raise _wrong_state(claim)
+    if claim.sent_at:
+        raise AppError("ALREADY_SENT")
     tell = [claim.claimant_id] if side == "giver" else member_ids(db, listing.provider_id)
     detail = {"note": reason} if reason else {}
     lifecycle.cancel(db, listing, claim, f"{side}_cancelled", actor=user, tell=tell, **detail)
-    if side == "receiver" and claim.accepted_at and listing.provider_kind == INDIVIDUAL:
+    learned = claim.accepted_at and claim.carrier_id is None
+    if side == "receiver" and learned and listing.provider_kind == INDIVIDUAL:
         lifecycle.note_address_harvest(db, user.id)
+    lifecycle.next_in_line(db, listing)
     db.commit()
     return view(db, claim, user)
 
 
 def share_phone(db: Session, claim_id: uuid.UUID, user: User, on: bool) -> dict[str, Any]:
-    listing, claim, side = _open(db, claim_id, user)
+    listing, claim, side = opened(db, claim_id, user)
     if claim.state not in (*LIVE_STATES, "completed"):
         raise _wrong_state(claim)
+    if on and user.phone is None:
+        raise invalid("phone", "add your phone number first")
     if side == "receiver":
         claim.receiver_phone_shared = on
     elif on:
@@ -374,11 +497,11 @@ def giver_absent(
     db: Session, claim_id: uuid.UUID, user: User, where: DeviceLocation | None
 ) -> dict[str, Any]:
     """The receiver stands at the door and nobody is there. Never a strike for them."""
-    listing, claim, side = _open(db, claim_id, user)
+    listing, claim, side = opened(db, claim_id, user)
     if side != "receiver":
         raise AppError("FORBIDDEN")
     now = clock.utcnow()
-    if claim.state != "reserved" or now < listing.pickup_start:
+    if claim.state != "reserved" or now < listing.pickup_start or claim.carrier_id:
         raise _wrong_state(claim)
     givers = member_ids(db, listing.provider_id)
     lifecycle.cancel(
@@ -421,7 +544,7 @@ def distance_to_pickup(listing: Listing, where: DeviceLocation | None) -> int | 
 
 # --- Reports ------------------------------------------------------------------
 def report(db: Session, claim_id: uuid.UUID, user: User, data: ReportIn) -> dict[str, Any]:
-    listing, claim, side = _open(db, claim_id, user)
+    listing, claim, side = opened(db, claim_id, user)
     now = clock.utcnow()
     if data.kind == "ill" and (side != "receiver" or claim.state != "completed"):
         raise _wrong_state(claim)
@@ -536,6 +659,8 @@ def views(db: Session, claims: list[Claim], user: User) -> list[dict[str, Any]]:
     named = {c.claimant_id for c in claims} | {p.owner_id for p in owners.values()}
     named |= {i for c in claims for i in (c.handed_by, c.giver_phone_of) if i}
     people = rows_by_id(User, named)
+    sending = {c.carrier_id for c in claims if c.carrier_id}
+    companies = rows_by_id(Carrier, sending) if sending else {}
     pickups = {
         row.claimant_id: row.done
         for row in db.execute(
@@ -557,6 +682,14 @@ def views(db: Session, claims: list[Claim], user: User) -> list[dict[str, Any]]:
             )
         )
     }
+    paid_for = [c.id for c in claims if c.state == "completed" and c.total_price]
+    sheets = invoices.refs(db, Invoice.claim_id, paid_for)
+    asking = {c.claimant_id for c in claims if c.claimant_id != user.id}
+    takers = trust.of_takers(db, [people[person_id] for person_id in asking])
+    absences = trust.no_shows(
+        db,
+        {c.claimant_id for c in claims if c.claimant_id != user.id and c.state == "awaiting_giver"},
+    )
     return [
         _view(
             claim,
@@ -566,7 +699,11 @@ def views(db: Session, claims: list[Claim], user: User) -> list[dict[str, Any]]:
             provider=owners[claim.provider_id],
             people=people,
             pickups=pickups.get(claim.claimant_id, 0),
+            taker=takers.get(claim.claimant_id),
+            absences=absences.get(claim.claimant_id, 0),
             conversation_id=talks.get((claim.listing_id, claim.claimant_id)),
+            invoice=sheets.get(claim.id),
+            carrier=companies[claim.carrier_id] if claim.carrier_id else None,
         )
         for claim in claims
     ]
@@ -581,10 +718,16 @@ def _view(
     provider: Provider,
     people: dict[uuid.UUID, User],
     pickups: int,
+    taker: dict[str, Any] | None,
+    absences: int,
     conversation_id: uuid.UUID | None,
+    invoice: dict[str, Any] | None,
+    carrier: Carrier | None,
 ) -> dict[str, Any]:
     now = clock.utcnow()
     receiving = claim.claimant_id == user.id
+    waiting = claim.state == "reserved" and claim.sent_at is None
+    to = _brought_to(claim, now, receiving=receiving)
     return {
         "id": claim.id,
         "record_no": claim.record_no,
@@ -604,13 +747,19 @@ def _view(
         "counterparty": (
             _giver_side(claim, provider, people)
             if receiving
-            else _receiver_side(claim, people, pickups)
+            else {
+                **_receiver_side(claim, people, pickups),
+                "trust": taker,
+                "no_shows_90d": absences if claim.state == "awaiting_giver" else None,
+            }
         ),
         "my_phone_shared": (
             claim.receiver_phone_shared if receiving else claim.giver_phone_of == user.id
         ),
         "pickup": _pickup(claim, listing, now),
-        "proof_kit": _proof_kit(claim) if receiving and claim.state == "reserved" else None,
+        "delivery": to and {name: to[name] for name in ("address", "phone", "fee")},
+        "shipping": _shipping(claim, listing, carrier, to) if carrier else None,
+        "proof_kit": _proof_kit(claim) if receiving and waiting else None,
         "proof": {
             "tap_allowed": not claim.tap_used,
             "type_attempts_left": max(0, TYPE_TRIES - claim.type_fails),
@@ -622,6 +771,7 @@ def _view(
             ),
         },
         "handover": _handover(claim, people, now, receiving=receiving),
+        "invoice": invoice,
         "conversation_id": conversation_id,
         "can_report_until": claim.closed_at + AFTERWARDS if claim.closed_at else None,
     }
@@ -638,9 +788,11 @@ def _giver_side(claim: Claim, provider: Provider, people: dict[uuid.UUID, User])
         phone = people[claim.giver_phone_of].phone
     released = home and claim.accepted_at is not None
     return {
-        "first_name": people[provider.owner_id].first_name if released else None,
+        "first_name": people[provider.owner_id].shown_name if released else None,
         "completed_count": provider.handovers_count,
         "phone": phone,
+        "trust": trust.of_provider(provider, people[provider.owner_id]),
+        "no_shows_90d": None,
     }
 
 
@@ -648,15 +800,46 @@ def _receiver_side(claim: Claim, people: dict[uuid.UUID, User], pickups: int) ->
     person = people[claim.claimant_id]
     shared = claim.receiver_phone_shared and _still_connected(claim)
     return {
-        "first_name": person.first_name,
+        "first_name": person.shown_name,
         "completed_count": pickups,
         "phone": person.phone if shared else None,
     }
 
 
+def _brought_to(claim: Claim, now: datetime, *, receiving: bool) -> dict[str, Any] | None:
+    """The receiver's address is lent for the delivery, not given away. Before agreeing, a
+    home sees the street, to know how far it is, and neither the door nor the number."""
+    over = claim.closed_at is not None and claim.closed_at + AFTERWARDS <= now
+    if not claim.delivery or over or not _still_connected(claim):
+        return None
+    if receiving or claim.accepted_at:
+        return claim.delivery
+    near = {**claim.delivery["address"], "building": None, "floor": None}
+    return {**claim.delivery, "address": near, "phone": None, "name": None}
+
+
+def _shipping(
+    claim: Claim, listing: Listing, carrier: Carrier, to: dict[str, Any] | None
+) -> dict[str, Any]:
+    kept: dict[str, Any] = to or {"governorate": None, "town": None, "office": False, "name": None}
+    there = kept["governorate"]
+    return {
+        "carrier": carriers.view(carrier),
+        "governorate": there,
+        "town": kept["town"],
+        "office": kept["office"],
+        "name": kept["name"],
+        "fee_from": carriers.fee_from(carrier, listing.governorate, there),
+        "sent_at": claim.sent_at,
+        "ref": claim.sent_ref,
+    }
+
+
 def _pickup(claim: Claim, listing: Listing, now: datetime) -> dict[str, Any] | None:
-    """A home's address is lent for the pickup, not given away."""
-    if listing.provider_kind == INDIVIDUAL:
+    """A private address is lent for the pickup, not given away."""
+    if listing.private_place:
+        if claim.carrier_id:
+            return None  # a company fetches it, and nobody else needs to know from where
         recent = claim.completed_at is not None and claim.completed_at + AFTERWARDS > now
         if claim.state != "reserved" and not (claim.state == "completed" and recent):
             return None
@@ -664,7 +847,14 @@ def _pickup(claim: Claim, listing: Listing, now: datetime) -> dict[str, Any] | N
         "place": listing.pickup_place,
         "lat": listing.lat,
         "lng": listing.lng,
+        "address": listing.address,
         "address_note": listing.address_note,
+        "phone": listing.contact_phone,
+        "keeper": (
+            {"name": listing.keeper["name"], "phone": listing.keeper["phone"]}
+            if listing.keeper
+            else None
+        ),
     }
 
 
@@ -692,6 +882,10 @@ def code_attempts_left(claim: Claim, now: datetime) -> int:
     return max(0, limit - claim.code_fails)
 
 
+def _colleague(person: User) -> str:
+    return person.alias or f"{person.first_name} {person.last_name}".strip()
+
+
 def _handover(
     claim: Claim, people: dict[uuid.UUID, User], now: datetime, *, receiving: bool
 ) -> dict[str, Any] | None:
@@ -705,7 +899,7 @@ def _handover(
         "by_delegate": bool(claim.by_delegate),
         "occurred_at": claim.occurred_at,
         "completed_at": claim.completed_at,
-        "handed_by_name": f"{handler.first_name} {handler.last_name}".strip() if handler else None,
+        "handed_by_name": _colleague(handler) if handler else None,
         "needs_my_confirmation": waiting
         and claim.confirm_side == ("receiver" if receiving else "giver"),
         "confirm_by": claim.confirm_by if claim.confirm_side else None,

@@ -43,11 +43,7 @@ def process_upload(raw: bytes, declared_content_type: str, media_id: uuid.UUID) 
     and refused before anything is decoded, so a tiny file cannot unpack into gigabytes.
     Only pixels are carried over: location, camera and every other metadata is dropped.
     """
-    if len(raw) > settings.max_upload_size_bytes:
-        raise AppError("FILE_TOO_LARGE", max_mb=settings.max_upload_size_mb)
-    if not raw or declared_content_type not in _FORMATS:
-        raise AppError("UNSUPPORTED_MEDIA", "Send a JPEG, PNG or WebP image")
-
+    _check(raw, declared_content_type)
     versions = _shrink(_decode(raw))
     try:
         for size, image in versions.items():
@@ -58,6 +54,22 @@ def process_upload(raw: bytes, declared_content_type: str, media_id: uuid.UUID) 
     largest = versions[SIZES[0]]
     red, green, blue = versions[SIZES[-1]].resize((1, 1), Image.Resampling.BOX).tobytes()
     return StoredImage(largest.width, largest.height, f"#{red:02x}{green:02x}{blue:02x}")
+
+
+def small_copy(raw: bytes, declared_content_type: str) -> bytes:
+    """A small, clean JPEG to send to an outside service. Nothing is stored, and where and
+    with what the picture was taken stays here."""
+    _check(raw, declared_content_type)
+    image = _decode(raw)
+    image.thumbnail((SIZES[1], SIZES[1]), Image.Resampling.LANCZOS, reducing_gap=2.0)
+    return _encode(image, "JPEG")
+
+
+def _check(raw: bytes, declared_content_type: str) -> None:
+    if len(raw) > settings.max_upload_size_bytes:
+        raise AppError("FILE_TOO_LARGE", max_mb=settings.max_upload_size_mb)
+    if not raw or declared_content_type not in _FORMATS:
+        raise AppError("UNSUPPORTED_MEDIA", "Send a JPEG, PNG or WebP image")
 
 
 def _decode(raw: bytes) -> Image.Image:
@@ -112,9 +124,9 @@ def _shrink(image: Image.Image) -> dict[int, Image.Image]:
     return versions
 
 
-def _encode(image: Image.Image) -> bytes:
+def _encode(image: Image.Image, kind: str = "WEBP") -> bytes:
     # Rebuilt from pixels alone, so no metadata can ride along in `info`.
     clean = Image.frombytes("RGB", image.size, image.tobytes())
     buffer = io.BytesIO()
-    clean.save(buffer, "WEBP", quality=_QUALITY, method=4)
+    clean.save(buffer, kind, quality=_QUALITY, **({"method": 4} if kind == "WEBP" else {}))
     return buffer.getvalue()

@@ -9,6 +9,8 @@ from app.core.config import settings
 
 # Names are random and files never change, so every cache may keep them for ever.
 IMMUTABLE = "public, max-age=31536000, immutable"
+# Below this path the API serves the files that ``local`` and ``database`` keep.
+URL_PREFIX = "/media"
 
 
 class Storage(Protocol):
@@ -41,6 +43,10 @@ def storage() -> Storage:
             container=settings.azure_storage_container,
             public_base_url=settings.media_public_base_url,
         )
+    if settings.storage_provider == "database":
+        from app.providers.storage.database import DatabaseStorage
+
+        return DatabaseStorage(settings.media_public_base_url)
     from app.providers.storage.local import LocalStorage
 
     return LocalStorage(settings.local_media_root, settings.media_public_base_url)

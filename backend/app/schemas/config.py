@@ -19,6 +19,16 @@ class Features(Out):
     whatsapp: bool
     email: bool
     ai: bool
+    delivery: bool
+    shipping: bool
+
+
+class SignIn(Out):
+    """Which ways in are on (contract 18.1)."""
+
+    google_client_id: str | None
+    email: bool
+    password: bool
 
 
 class MapSource(Out):
@@ -51,6 +61,7 @@ class ConfigOut(Out):
     app: AppInfo
     server_time: Ts
     features: Features
+    sign_in: SignIn
     map: MapSource
     qr_public_keys: list[PublicKey]
     supported_countries: list[str]

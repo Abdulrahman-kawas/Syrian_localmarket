@@ -19,9 +19,11 @@ export type EndReason =
   | 'listing_withdrawn'
   | 'safety_freeze'
   | 'admin_cancelled'
-  | 'displaced_by_proof';
+  | 'displaced_by_proof'
+  | 'not_sent'
+  | 'returned';
 export type ProofMethod = 'qr' | 'live_tap' | 'live_type' | 'pickup_code' | 'attest' | 'legacy';
-export type PickupPlace = 'premises' | 'door' | 'landmark';
+export type PickupPlace = 'premises' | 'door' | 'landmark' | 'third';
 export type ExpiryClass = 'best_before' | 'use_by';
 export type SyncResult = 'completed' | 'already_completed' | 'downgraded' | 'conflict' | 'rejected';
 export type TilesState = 'receiver_absent' | 'syncing' | 'ready' | 'disabled';
@@ -93,7 +95,13 @@ export const CLAIM_REPORT_KINDS = [
   'other',
 ] as const;
 export type ClaimReportKind = (typeof CLAIM_REPORT_KINDS)[number];
-export const LISTING_REPORT_KINDS = ['not_food', 'not_as_described', 'behaviour', 'other'] as const;
+export const LISTING_REPORT_KINDS = [
+  'not_food',
+  'not_as_described',
+  'fake_business',
+  'behaviour',
+  'other',
+] as const;
 export type ListingReportKind = (typeof LISTING_REPORT_KINDS)[number];
 
 export const NOTICE_TYPES = [
@@ -115,6 +123,15 @@ export const NOTICE_TYPES = [
   'food_clear',
   'phone_moved',
   'message_new',
+  'verification_result',
+  'verify_reminder',
+  'paid_shop',
+  'paid_payer',
+  'wait_new',
+  'turn_ready',
+  'turn_over',
+  'shop_news',
+  'shipping',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 
@@ -141,6 +158,26 @@ export interface Area {
   name_en: string;
 }
 
+/** What may be known about somebody before dealing with them. `deals` and `people` of a giver count only gifts and sales. */
+export interface Trust {
+  verified: boolean;
+  phone_confirmed: boolean;
+  /** The name shown is not the real one. */
+  alias: boolean;
+  deals: number;
+  people: number;
+  last_deal: 'week' | 'month' | 'older' | null;
+  since: Ts;
+  badge: 'new' | 'active' | 'trusted';
+}
+export interface Product {
+  id: Uuid;
+  name_ar: string;
+  name_en: string;
+  category: Category;
+  unit_label: string | null;
+}
+
 export interface Card {
   id: Uuid;
   offer_type: OfferType;
@@ -148,9 +185,12 @@ export interface Card {
   title: string;
   category: Category;
   image: Image | null;
-  provider: { id: Uuid; name: string | null; kind: ProviderKind };
+  product_id: Uuid | null;
+  provider: { id: Uuid; name: string | null; kind: ProviderKind; verified: boolean; deals: number };
   area: Area;
   governorate: GovernorateCode;
+  /** Of a shop. A home's comes with the reservation. */
+  street?: string | null;
   price: Money | null;
   original_price: Money | null;
   discount_percent: number | null;
@@ -166,8 +206,51 @@ export interface Card {
   distance_m: number | null;
   location_exact: boolean;
   within_radius: boolean | null;
+  /** Somebody else has paid for it: a gift with a price behind it (section 23). */
+  paid_forward: boolean;
+}
+/** The parts of an address. A home's are as private as its exact point. */
+export interface Address {
+  quarter: string | null;
+  street: string | null;
+  building: string | null;
+  floor: string | null;
+  landmark: string | null;
+}
+/** A shop as it stands on the map, with or without an offer today. */
+export interface ShopPin extends Point {
+  id: Uuid;
+  name: string;
+  kind: ProviderKind;
+  verified: boolean;
+  address: Address | null;
+  /** null: only members see it. */
+  live_offers: number | null;
+}
+export interface StreetNear {
+  name_ar: string;
+  name_en: string | null;
+  distance_m: number;
+}
+/** What lies under a point: its streets, nearest first, and the shops around it. */
+export interface GeoAddress {
+  supported: boolean;
+  governorate: GovernorateCode | null;
+  place: Area | null;
+  quarter: string | null;
+  streets: StreetNear[];
+  near: { id: Uuid; name: string; kind: ProviderKind; distance_m: number }[];
+}
+export interface GeoHit extends Point {
+  type: 'place' | 'street' | 'shop';
+  id: string;
+  name_ar: string;
+  name_en: string | null;
+  area: Area;
+  governorate: GovernorateCode;
 }
 export interface Listing extends Card {
+  trust: Trust;
   description: string | null;
   storage_note: string | null;
   contains: Contains[];
@@ -175,6 +258,8 @@ export interface Listing extends Card {
   images: Image[];
   location: Point & { exact: boolean };
   pickup_place: PickupPlace;
+  /** null: this offer's address is not for this reader, or was typed as one line before. */
+  address: Address | null;
   address_note: string | null;
   phone: string | null;
   hold_minutes: number | null;
@@ -184,11 +269,15 @@ export interface Listing extends Card {
   auto_accept: boolean;
   my_claim: { id: Uuid; state: ClaimState } | null;
   claim_block: { code: string; until: Ts | null } | null;
+  /** Who waits for an offer that is reserved (section 24). Null while nobody has to wait. */
+  line?: { waiting: number; place: number | null; until: Ts | null; can_join: boolean } | null;
 }
 export interface OwnerCard extends Card {
   quantity_reserved: number;
   quantity_handed: number;
   live_claims: number;
+  /** In line for it (section 24). */
+  waiting?: number;
 }
 export interface FeedPage extends Page<Card> {
   summary: { count: number; capped: boolean; closing_soon: number } | null;
@@ -200,6 +289,7 @@ export interface Provider {
   kind: ProviderKind;
   governorate: GovernorateCode;
   area: Area;
+  address: Address | null;
   address_note: string | null;
   photo: Image | null;
   phone: string | null;
@@ -208,6 +298,25 @@ export interface Provider {
   member_since: Ts;
   location: Point & { exact: boolean };
   my_role: MemberRole | null;
+  trust: Trust;
+  /** For the people who work there: until when it may publish without having been checked. */
+  verify_by: Ts | null;
+  verify_pending: boolean | null;
+}
+export interface Verification {
+  id: Uuid;
+  /** Null: about the person, not about a shop. */
+  provider_id: Uuid | null;
+  state: 'pending' | 'verified' | 'rejected';
+  reason: string | null;
+  submitted_at: Ts;
+  decided_at: Ts | null;
+}
+export interface VerificationInput {
+  provider_id?: Uuid;
+  register_no?: string;
+  note?: string;
+  media_ids?: Uuid[];
 }
 export interface Member {
   user_id: Uuid;
@@ -221,6 +330,11 @@ export interface Me {
   id: Uuid;
   first_name: string;
   last_name: string;
+  /** Shown to everybody in place of the first name. */
+  alias: string | null;
+  /** Null: a new alias may be set now. */
+  alias_change_from: Ts | null;
+  verified: boolean;
   phone: string | null;
   phone_verified: boolean;
   email: string | null;
@@ -243,10 +357,8 @@ export interface Tokens {
   refresh_token: string;
   user: Me;
 }
-export type Channel = 'email' | 'whatsapp';
+/** The same answer whether or not the address has an account. */
 export interface CodeSent {
-  user_id: Uuid;
-  channel: Channel;
   expires_in: number;
   resend_after: number;
   dev_code: string | null;
@@ -285,9 +397,32 @@ export interface Claim {
   server_time: Ts;
   listing: Card;
   provider: { id: Uuid; name: string | null; kind: ProviderKind };
-  counterparty: { first_name: string | null; completed_count: number; phone: string | null };
+  counterparty: {
+    first_name: string | null;
+    completed_count: number;
+    phone: string | null;
+    trust: Trust;
+    /** Only for the giver, and only while the request waits for an answer. */
+    no_shows_90d: number | null;
+  };
   my_phone_shared: boolean;
-  pickup: (Point & { place: PickupPlace; address_note: string | null }) | null;
+  pickup:
+    | (Point & {
+        place: PickupPlace;
+        address: Address | null;
+        address_note: string | null;
+        /** The number the giver left for whoever comes (section 25). */
+        phone?: string | null;
+        /** Somebody else hands it over. */
+        keeper?: { name: string; phone: string | null } | null;
+      })
+    | null;
+  /** A company brings it (section 31). Chosen on the website only, so far. */
+  shipping?: {
+    carrier: { name_ar: string; name_en: string; phone: string | null };
+    sent_at: Ts | null;
+    ref: string | null;
+  } | null;
   proof_kit: ProofKit | null;
   proof: {
     tap_allowed: boolean;
@@ -335,6 +470,8 @@ export interface Config {
   app: { name_ar: string; name_en: string; min_version: string };
   server_time: Ts;
   features: { push: boolean; whatsapp: boolean; email: boolean; ai: boolean };
+  /** Only what is on may be offered. `password` is for the admin web and never shown here. */
+  sign_in: { google_client_id: string | null; email: boolean; password: boolean };
   map: {
     provider: 'openfreemap' | 'selfhosted' | 'maptiler' | 'none';
     tilejson_url: string | null;
@@ -374,15 +511,9 @@ export interface Coverage {
   country_name_en: string | null;
   governorate: GovernorateCode | null;
 }
-export interface Place extends Point {
-  id: Uuid;
-  name_ar: string;
-  name_en: string;
-  governorate: GovernorateCode;
-}
-
 export interface ListingInput {
   provider_id?: Uuid;
+  product_id?: Uuid;
   offer_type: OfferType;
   title: string;
   category: Category;
@@ -404,7 +535,7 @@ export interface ListingInput {
   hold_minutes?: number;
   lat?: number;
   lng?: number;
-  address_note?: string;
+  address?: Address;
   pickup_place?: 'door' | 'landmark';
   auto_accept?: boolean;
 }
@@ -416,8 +547,8 @@ export interface ProviderInput {
   kind: ProviderKind;
   lat: number;
   lng: number;
+  address: Address;
   /** Null empties it. */
-  address_note?: string | null;
   phone?: string | null;
   phone_public?: boolean;
   photo_media_id?: Uuid | null;
@@ -433,15 +564,43 @@ export interface FeedFilters {
   category?: Category;
   provider_kind?: ProviderKind;
   provider_id?: Uuid;
+  verified?: true;
   ids?: string;
   sort?: 'nearest' | 'ending_soon' | 'newest' | 'discount';
 }
-export type MapFilters = Pick<FeedFilters, 'offer_type' | 'category' | 'q'>;
+/** What a visitor sees of an offer. No price, no giver, no place more exact than a quarter: that is for members. */
+export interface Teaser {
+  id: Uuid;
+  offer_type: OfferType;
+  title: string;
+  category: Category;
+  image: Image | null;
+  governorate: GovernorateCode;
+  area: Area;
+  discount_percent: number | null;
+  expiry_date: string | null;
+  expiry_class: string | null;
+  pickup_end: Ts;
+}
+export type TeaserFilters = Pick<FeedFilters, 'governorate' | 'category' | 'offer_type'>;
+export interface TeaserPage {
+  items: Teaser[];
+  /** Counts up to 1,000, and then `capped` is true. */
+  total: number;
+  capped: boolean;
+}
+/** Offers in every governorate, for the visitor's map. */
+export interface PublicMap {
+  items: { governorate: GovernorateCode; offers: number; free: number }[];
+  total: number;
+}
+export type MapFilters = Pick<FeedFilters, 'offer_type' | 'category' | 'q' | 'verified'>;
 export interface MapPlace extends Point {
   key: string;
   kind: 'provider' | 'home_area';
   exact: boolean;
   name: string | null;
+  verified: boolean;
   provider_kind: ProviderKind;
   listing_count: number;
   free_count: number;
@@ -470,6 +629,14 @@ export interface Conversation {
   last_message_at: Ts;
   unread_count: number;
   can_send: boolean;
+  /** Somebody switched off their chat. What is reserved between the two can still be talked about. */
+  closed_by: 'me' | 'them' | null;
+}
+/** A page of messages, and how the conversation stands. */
+export interface Thread extends Page<Message> {
+  can_send: boolean;
+  closed_by: 'me' | 'them' | null;
+  read_to: Uuid | null;
 }
 export interface Message {
   id: Uuid;
@@ -489,6 +656,23 @@ export interface Notice {
     title?: string;
     name?: string;
     until?: Ts;
+    /** `verification_result`, `verify_reminder`, `shop_news`. */
+    provider_id?: Uuid;
+    /** `verification_result`: verified or rejected. `paid_shop`, `paid_payer`: what happened.
+     * `turn_ready`: reserved, or awaiting_giver at a home. */
+    state?: string;
+    /** Paid for somebody else (section 23). `left`: portions that nobody has taken yet. */
+    paid_id?: Uuid;
+    left?: number;
+    /** The answer to a request to move a verified shop. Its mark stays either way. */
+    move?: boolean;
+    reason?: string;
+    days_left?: number;
+    /** `shop_news` (section 29): how many offers the shop has put up; `listing_id` is the newest. */
+    count?: number;
+    /** `shipping` (section 31): who brings it. */
+    company_ar?: string;
+    company_en?: string;
   };
   read: boolean;
   created_at: Ts;

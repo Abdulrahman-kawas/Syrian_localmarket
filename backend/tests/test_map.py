@@ -32,9 +32,9 @@ def crowd(clean_tables, client) -> list[Any]:
         return list(connection.execute(text("SELECT * FROM listings")).all())
 
 
-def _view(client, bbox: str, zoom: float, **params: Any) -> dict[str, Any]:
-    answer = client.get("/api/v1/map", params={"bbox": bbox, "zoom": zoom, **params})
-    assert answer.headers.get("cache-control") == "max-age=30"
+def _view(world, bbox: str, zoom: float, **params: Any) -> dict[str, Any]:
+    answer = world.look("/map", params={"bbox": bbox, "zoom": zoom, **params})
+    assert answer.headers.get("cache-control") == "private, max-age=30"
     return dict(ok(answer))
 
 
@@ -43,9 +43,9 @@ def _inside(row: Any, bbox: str) -> bool:
     return bool(s <= row.public_lat <= n and w <= row.public_lng <= e)
 
 
-def test_far_out_every_offer_is_in_one_cluster(client, crowd) -> None:
+def test_far_out_every_offer_is_in_one_cluster(world, crowd) -> None:
     for zoom in (0, 3, 5, 6, 7.4, 8, 9, 10):
-        answer = _view(client, "34,31,44,39", zoom)
+        answer = _view(world, "34,31,44,39", zoom)
         assert answer["mode"] == "clusters" and answer["places"] == []
         assert sum(c["count"] for c in answer["clusters"]) == len(crowd), zoom
         free = sum(r.offer_type == "free" for r in crowd)
@@ -55,7 +55,7 @@ def test_far_out_every_offer_is_in_one_cluster(client, crowd) -> None:
             assert west < cluster["lng"] < east and south < cluster["lat"] < north
 
 
-def test_zooming_in_never_loses_an_offer(client, crowd) -> None:
+def test_zooming_in_never_loses_an_offer(world, crowd) -> None:
     rng = random.Random(4)
     for _ in range(25):
         spot = rng.choice(crowd)
@@ -64,7 +64,7 @@ def test_zooming_in_never_loses_an_offer(client, crowd) -> None:
         box = f"{w},{s},{w + 2 * size},{s + 1.6 * size}"
         zoom = {0.004: 16, 0.02: 14, 0.1: 11, 0.5: 9}[size]
         wanted = [r for r in crowd if _inside(r, box)]
-        answer = _view(client, box, zoom)
+        answer = _view(world, box, zoom)
         if answer["mode"] == "places":
             assert sum(p["listing_count"] for p in answer["places"]) == len(wanted)
             assert len(answer["places"]) <= 300
@@ -74,14 +74,14 @@ def test_zooming_in_never_loses_an_offer(client, crowd) -> None:
             assert all(whole.holds(c["lat"], c["lng"]) for c in answer["clusters"])
 
 
-def test_filters_apply_to_clusters_and_places(client, crowd) -> None:
+def test_filters_apply_to_clusters_and_places(world, crowd) -> None:
     fish = [r for r in crowd if r.category == "fish"]
-    answer = _view(client, "34,31,44,39", 6, category="fish")
+    answer = _view(world, "34,31,44,39", 6, category="fish")
     found = sum(c["count"] for c in answer["clusters"]) + sum(
         p["listing_count"] for p in answer["places"]
     )
     assert found == len(fish)
-    free = _view(client, DAMASCUS_BOX, 12, offer_type="free", q="كبة")
+    free = _view(world, DAMASCUS_BOX, 12, offer_type="free", q="كبة")
     wanted = [
         r for r in crowd if r.offer_type == "free" and "كبة" in r.title and _inside(r, DAMASCUS_BOX)
     ]
@@ -97,7 +97,7 @@ def test_one_pin_per_shop_and_one_per_household_cell(world: World) -> None:
     ]
     first = world.person("ليلى").share(lat=33.5001, lng=36.3001)
     second = world.person("ريم").share(lat=33.5003, lng=36.3004)
-    answer = _view(world.client, DAMASCUS_BOX, 13)
+    answer = _view(world, DAMASCUS_BOX, 13)
     assert answer["mode"] == "places" and answer["clusters"] == []
     pins = {p["kind"]: p for p in answer["places"]}
     assert len(answer["places"]) == 2
@@ -112,9 +112,7 @@ def test_one_pin_per_shop_and_one_per_household_cell(world: World) -> None:
     assert homes["provider_kind"] == "individual"
     assert (homes["listing_count"], homes["free_count"], homes["from_price"]) == (2, 2, None)
     assert set(homes["listing_ids"]) == {first["id"], second["id"]}
-    listed = world.client.get(
-        "/api/v1/listings", params={"ids": ",".join(homes["listing_ids"])}
-    ).json()
+    listed = world.look("/listings", params={"ids": ",".join(homes["listing_ids"])}).json()
     assert len(listed["items"]) == 2
 
 
@@ -123,28 +121,28 @@ def test_a_place_lists_at_most_twenty_offers(world: World) -> None:
     shop = owner.open_shop(kind="wholesaler")
     for _ in range(22):
         owner.sell(shop["id"])
-    place = _view(world.client, DAMASCUS_BOX, 13)["places"][0]
+    place = _view(world, DAMASCUS_BOX, 13)["places"][0]
     assert place["listing_count"] == 22 and len(place["listing_ids"]) == 20
 
 
 def test_claimed_and_blocked_offers_leave_the_map(world: World) -> None:
     giver, receiver = world.person("ليلى"), world.person()
     listing = giver.share()
-    assert len(_view(world.client, DAMASCUS_BOX, 13)["places"]) == 1
+    assert len(_view(world, DAMASCUS_BOX, 13)["places"]) == 1
     receiver.claim(listing)
     offers_map.cache.clear()
-    assert _view(world.client, DAMASCUS_BOX, 13)["places"] == []
+    assert _view(world, DAMASCUS_BOX, 13)["places"] == []
 
 
 @pytest.mark.parametrize(
     "bbox", ["1,2,3", "a,b,c,d", "36,33,35,34", "36,34,37,33", "-200,0,0,10", "nan,1,2,3", ""]
 )
-def test_bad_boxes(client, clean_tables, bbox: str) -> None:
-    answer = client.get("/api/v1/map", params={"bbox": bbox, "zoom": 10})
+def test_bad_boxes(world, bbox: str) -> None:
+    answer = world.look("/map", params={"bbox": bbox, "zoom": 10})
     assert refused(answer, "VALIDATION_ERROR")["field"] == "bbox"
 
 
-def test_the_whole_world_at_street_zoom_stays_cheap(client, crowd) -> None:
-    answer = _view(client, "-180,-90,180,90", 20)
+def test_the_whole_world_at_street_zoom_stays_cheap(world, crowd) -> None:
+    answer = _view(world, "-180,-90,180,90", 20)
     assert sum(c["count"] for c in answer["clusters"]) == len(crowd)
     assert len(answer["clusters"]) <= 48 * 16

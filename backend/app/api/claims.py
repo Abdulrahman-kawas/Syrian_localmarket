@@ -26,7 +26,8 @@ from app.schemas.claims import (
     TilesOut,
 )
 from app.schemas.common import Created
-from app.services import claims, handover
+from app.schemas.shipping import SentIn, ShippingTo
+from app.services import claims, handover, shipping
 
 router = APIRouter(tags=["claims"])
 
@@ -68,6 +69,22 @@ def decline(claim_id: uuid.UUID, user: Caller, db: Db) -> Any:
 @router.post("/claims/{claim_id}/cancel", response_model=ClaimOut)
 def cancel(claim_id: uuid.UUID, user: Caller, db: Db, data: CancelIn | None = None) -> Any:
     return claims.cancel(db, claim_id, user, data.reason if data else None)
+
+
+# --- With a shipping company (section 31) ---------------------------------------
+@router.put("/claims/{claim_id}/shipping", response_model=ClaimOut)
+def put_shipping(claim_id: uuid.UUID, data: ShippingTo, user: Caller, db: Db) -> Any:
+    return shipping.change(db, claim_id, user, data)
+
+
+@router.post("/claims/{claim_id}/sent", response_model=ClaimOut)
+def post_sent(claim_id: uuid.UUID, user: Caller, db: Db, data: SentIn | None = None) -> Any:
+    return shipping.sent(db, claim_id, user, data.ref if data else None)
+
+
+@router.post("/claims/{claim_id}/returned", response_model=ClaimOut)
+def post_returned(claim_id: uuid.UUID, user: Caller, db: Db) -> Any:
+    return shipping.returned(db, claim_id, user)
 
 
 @router.post("/claims/{claim_id}/share-phone", response_model=ClaimOut)

@@ -19,7 +19,7 @@ from app.reference import CATEGORIES, GovernorateCode
 from app.schemas.catalog import CategoryOut, CoverageOut, GovernorateOut, PlaceOut
 from app.schemas.common import Latitude, Longitude
 from app.schemas.config import ConfigOut
-from app.services import claims, lifecycle, listings
+from app.services import claims, lifecycle, listings, sign_in
 
 router = APIRouter(tags=["reference"])
 
@@ -74,6 +74,13 @@ def get_config(response: Response) -> Any:
             "whatsapp": settings.whatsapp_provider != "none",
             "email": settings.email_provider != "none",
             "ai": settings.ai_provider != "none",
+            "delivery": True,
+            "shipping": settings.shipping,
+        },
+        "sign_in": {
+            "google_client_id": next(iter(settings.google_client_ids), None),
+            "email": sign_in.email_is_on(),
+            "password": settings.password_sign_in == "all",
         },
         "map": _map(),
         "qr_public_keys": [

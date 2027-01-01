@@ -35,9 +35,9 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 |---|---|
 | 400 | `BAD_REQUEST` |
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `REFRESH_INVALID` |
-| 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN` |
+| 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN`, `CHAT_CLOSED` {by: "me"\|"them"} (section 28) |
 | 404 | `NOT_FOUND` |
-| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until} |
+| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23), `WAIT_LIMIT` {max}, `WAIT_FULL` {max}, `FOLLOW_LIMIT` {max} (section 29), `ALREADY_SENT` (section 31) |
 | 410 | `HOLD_EXPIRED`, `TILES_EXPIRED`, `CODE_EXPIRED` |
 | 413, 415 | `FILE_TOO_LARGE` {max_mb}, `UNSUPPORTED_MEDIA` |
 | 422 | `VALIDATION_ERROR` {field, issue}, `WRONG_CODE` {method, attempts_left}, `QR_INVALID`, `QR_OTHER_CLAIM` {claim_id}, `PAST_USE_BY`, `DISCOUNT_TOO_SMALL` {min_percent}, `COUNTRY_NOT_SUPPORTED` {country_code, country_name_ar, country_name_en} |
@@ -51,20 +51,20 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | `offer_type` | `sale`, `free` (`free` is shown as سكبة / Sakbeh) |
 | `listing_status` | `active`, `reserved` (nothing left but some held), `sold_out`, `paused`, `expired`, `frozen` (food safety), `hidden` (moderation), `withdrawn` |
 | `claim_state` | `awaiting_giver`, `reserved`, `completed`, `cancelled`, `expired` |
-| `end_reason` | `receiver_cancelled`, `giver_cancelled`, `giver_declined`, `giver_silent`, `receiver_no_show`, `giver_absent`, `listing_withdrawn`, `safety_freeze`, `admin_cancelled`, `displaced_by_proof` |
+| `end_reason` | `receiver_cancelled`, `giver_cancelled`, `giver_declined`, `giver_silent`, `receiver_no_show`, `giver_absent`, `listing_withdrawn`, `safety_freeze`, `admin_cancelled`, `displaced_by_proof`, `not_sent`, `returned` (section 31) |
 | `proof_method` | `qr`, `live_tap`, `live_type`, `pickup_code`, `attest`, `legacy` (migrated rows only) |
 | `proof_strength` | integers 1, 2, 3 |
-| `pickup_place` | `premises` (businesses), `door`, `landmark` (individuals) |
+| `pickup_place` | `premises` (businesses), `door`, `landmark` (individuals), `third` (somebody else keeps it, section 25) |
 | `expiry_class` | `best_before`, `use_by` |
 | `contains` | `gluten`, `milk`, `egg`, `nuts`, `peanut`, `sesame`, `soy`, `fish`, `shellfish`, `meat` |
 | `member_role` | `owner`, `staff` |
 | `user_role` | `user`, `admin` |
-| `report_kind` | `ill`, `smell`, `mould`, `not_as_described`, `not_food`, `wrong_person`, `behaviour`, `other`; system-made: `disputed_handover`, `giver_absent_repeat`, `late_proof_conflict` |
+| `report_kind` | `ill`, `smell`, `mould`, `not_as_described`, `not_food`, `wrong_person`, `behaviour`, `other`; system-made: `disputed_handover`, `giver_absent_repeat`, `late_proof_conflict`; about the service (section 21): `complaint`, `idea` |
 | `report_status` | `open`, `reviewing`, `resolved`, `dismissed` |
 | `sync_result` | `completed`, `already_completed`, `downgraded`, `conflict`, `rejected` |
 | `tiles_state` | `receiver_absent`, `syncing`, `ready`, `disabled` |
-| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new` |
-| `custody_event` | `published`, `claimed`, `accepted`, `declined`, `address_released`, `phone_shared`, `cancelled`, `expired`, `proof_failed`, `handed_over`, `attested`, `confirmed`, `disputed`, `giver_absent`, `reported`, `frozen`, `unfrozen`, `takers_notified`, `displaced`, `late_proof_conflict`, `withdrawn`, `legacy` |
+| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new`, `paid_shop`, `paid_payer`, `wait_new` (giver), `turn_ready`, `turn_over` (section 23), `shop_news` (section 29), `shipping` (section 31) |
+| `custody_event` | `published`, `claimed`, `accepted`, `declined`, `address_released`, `phone_shared`, `cancelled`, `expired`, `proof_failed`, `handed_over`, `attested`, `confirmed`, `disputed`, `giver_absent`, `reported`, `frozen`, `unfrozen`, `takers_notified`, `displaced`, `late_proof_conflict`, `withdrawn`, `legacy`, `shipping_changed`, `shipped`, `returned` |
 
 **`provider_kind`** (slug, Arabic, English)
 
@@ -179,7 +179,7 @@ Visibility of `pickup`: businesses, always. Individuals: `null` until `accepted_
 
 ```ts
 Config { app: { name_ar, name_en, min_version }, server_time: Ts,
-  features: { push: bool, whatsapp: bool, email: bool, ai: bool },
+  features: { push: bool, whatsapp: bool, email: bool, ai: bool, delivery: bool /* section 20 */, shipping: bool /* section 31 */ },
   map: { provider: "openfreemap"|"selfhosted"|"maptiler"|"none", tilejson_url: string|null, glyphs_url: string|null, attribution: string },
   qr_public_keys: [{ kid: int, key: string /* base64url, 32 bytes */ }],
   supported_countries: ["SY"], default_governorate: "SY-DI",
@@ -206,6 +206,7 @@ Config { app: { name_ar, name_en, min_version }, server_time: Ts,
 | PUT `/users/me/device` | U | `{platform:"android"\|"ios", token}` | 204; 501 when push is off |
 | GET `/users/me/notices` | U | `cursor?, limit?` | Page of `{id: Uuid, type: notice_type, data: {claim_id?, listing_id?, conversation_id?, title?, name?, until?}, read: bool, created_at}` |
 | POST `/users/me/notices/read` | U | `{up_to_id}` | 204 |
+| GET, PATCH `/users/me/alerts` · PUT, DELETE `/users/me/alerts/shops/{provider_id}` | U | section 29 | 200 `Alerts` |
 | GET `/blocks` | U | | `[{id, first_name, created_at}]` |
 | POST `/blocks` | U | `{claim_id}` or `{conversation_id}` | 201 `{id}`: blocks the other person both ways for claims and messages |
 | DELETE `/blocks/{id}` | U | | 204 |
@@ -264,8 +265,8 @@ ListingInput {
 | Sale discount | `price <= original_price * 0.90`, else `DISCOUNT_TOO_SMALL`. `discount_percent = floor((1 - price/original_price) * 100)` |
 | Free quantity | individual 1 to 10, business 1 to 500 |
 | Sale quantity | individual 1 to 20, business 1 to 60000 |
-| Pickup window (until section 15 is built) | `pickup_end` in the future and after `pickup_start`. Individuals: `pickup_start` within 24 h from now and window at most 24 h. Businesses: `pickup_end` within 7 days from now |
-| Expired food | `use_by` before today in Damascus, or `pickup_end` later than the end of the `use_by` day: `PAST_USE_BY`. `best_before` may be past |
+| Pickup window (15.0) | `pickup_end` in the future and after `pickup_start`. Homes and businesses alike: `pickup_start` at most 14 days from now, `pickup_end` at most 30 days from now, and at most 48 h after `cooked_at` |
+| Expiry date | `expiry_date` before today in Damascus, or `pickup_end` later than the end of that day: `PAST_USE_BY`, for `use_by` and `best_before` alike |
 | Cooked food | `cooked_at` required when an individual posts `category: cooked`; at most 24 h ago |
 | Live listings | individual: 2 until the first completed handover, then 5 (`LISTING_LIMIT`). Business: 500 |
 | Location | outside Syria: `COUNTRY_NOT_SUPPORTED`. A business listing uses the provider's point; `lat/lng` are ignored |
@@ -273,7 +274,7 @@ ListingInput {
 
 There is no `copies` and no `batch_id`. **A listing is the batch.** Twelve meals are one listing with `quantity: 12`, one card, one custody chain.
 
-**`GET /listings` query:** `lat, lng` (both or none), `radius_km` 0.5 to 100 (default 10), `governorate`, `q` (min 2 characters), `offer_type`, `category`, `provider_kind`, `provider_id`, `ids` (comma list, max 50, ignores every other filter), `max_price`, `sort=nearest|ending_soon|newest|discount`, `limit`, `cursor`.
+**`GET /listings` query:** `lat, lng` (both or none), `radius_km` 0.5 to 100 (default 10), `governorate`, `q` (min 2 characters), `offer_type`, `category`, `provider_kind`, `provider_id`, `ids` (comma list, max 50, ignores every other filter), `max_price`, `sort=nearest|ending_soon|newest|discount`, `everywhere`, `limit`, `cursor`. Without `governorate` and position it is Damascus; `everywhere=true` means all of Syria. `nearest` needs `lat, lng`; `discount` without them looks at the thousand offers that close first.
 
 - Default sort: `nearest` when lat/lng are given, else `ending_soon`. `nearest` and `discount` need lat/lng. `ending_soon` and `newest` need `governorate` or lat/lng (from which the governorate is taken); with neither, `SY-DI`.
 - Only `status=active` with `pickup_end > now` is returned (`ids` returns any status except `hidden` and `withdrawn`). Nearest does **not** cut at the radius: it sets `within_radius:false`. `discount` ranks the 1,000 nearest.
@@ -607,19 +608,21 @@ def qr_text(tok: bytes, lk: bytes, step: int) -> str:
 
 | Method, path | Auth | Request | Response |
 |---|---|---|---|
-| POST `/conversations` | U | `{claim_id}` or `{listing_id}` | 201 `Conversation` (200 if it exists) |
+| POST `/conversations` | U | `{claim_id}`, `{listing_id}` or, for a business, `{wait_id}` (section 24) | 201 `Conversation` (200 if it exists) |
 | GET `/conversations` | U | cursor | Page of `Conversation`, newest message first |
-| GET `/conversations/{id}/messages` | member | `cursor?` (older) or `after={message_id}` (newer) | Page of `Message`, newest first |
+| GET `/conversations/{id}/messages` | member | `cursor?` (older) or `after={message_id}` (newer) | `Thread`: a page of `Message`, newest first, and how the conversation stands |
 | POST `/conversations/{id}/messages` | member | `{client_id: Uuid, content: string 1-1000}` | 201 `Message`; same `client_id` returns the same message |
 | POST `/conversations/{id}/read` | member | | 204 |
 
 ```ts
 Conversation { id, listing_id, listing_title: string, claim_id: Uuid|null, role: "receiver"|"giver",
                with: { name: string, kind: provider_kind|null }, last_message: string|null, last_message_at: Ts,
-               unread_count: int, can_send: bool }
+               unread_count: int, can_send: bool, closed_by: "me"|"them"|null }
 Message { id, client_id, mine: bool, sender_name: string, content: string, created_at: Ts }
+Thread = Page of Message & { can_send: bool, closed_by: "me"|"them"|null,
+                             read_to: Uuid|null /* the last message the other side has seen */ }
 ```
-One conversation per listing and receiver; every active member of the provider sees the giver side. By `listing_id` it opens only for businesses; for an individual it opens by `claim_id` once the claim was accepted, else `CHAT_NOT_OPEN`. `can_send` ends 48 h after the claim closes. Receivers see the business name as sender, never the staff member's. No sockets: an open thread polls every 5 s with `after`.
+One conversation per listing and receiver; every active member of the provider sees the giver side. By `listing_id` it opens only for businesses; for an individual it opens by `claim_id` once the claim was accepted, else `CHAT_NOT_OPEN`. `can_send` ends 48 h after the claim closes. Receivers see the business name as sender, never the staff member's. The website hears of new messages at once (section 28); the app asks every 5 s with `after`.
 
 **Polling everywhere** (foreground only): claim in `awaiting_giver` 5 s; giver's open claims 10 s; other open claims 15 s; `/users/me` for badges 60 s and on resume.
 
@@ -671,6 +674,9 @@ Trace       { listing: Card, status: listing_status, pickup: { lat, lng, address
 | presence, tiles | 60 per min per claim |
 | `POST /listings` / `POST /media` | 30 / 60 per hour per user |
 | messages | 60 per 10 min per user |
+| `POST /complaints` | 5 per hour per user, 30 per hour per IP without an account |
+| `POST /paid` | 10 per day per user |
+| `POST /listings/draft`, `POST /ask` | see sections 22 and 30; each is counted apart |
 | anonymous and other reads | 300 per min per IP, 600 per min per user |
 
 Counters live in Postgres (`RATE_LIMIT_ENABLED=false` in tests). Client IP is the entry `TRUSTED_PROXY_HOPS` from the right of `X-Forwarded-For`; with 0 hops it is the socket address. Default 0 in development, 1 in production.
@@ -686,12 +692,12 @@ MAP_PROVIDER=openfreemap            # openfreemap (default, no key) | selfhosted
 MAP_TILEJSON_URL=                   # selfhosted: URL of our own TileJSON
 MAP_GLYPHS_URL=                     # selfhosted: .../{fontstack}/{range}.pbf
 PROOF_PEPPER=  QR_SIGNING_KEY=  QR_SIGNING_KID=1      # 64 hex characters each; generated by  python -m app.keys
-APP_NAME_AR=فرصة  APP_NAME_EN=Forsa  MIN_APP_VERSION=1.0.0
+APP_NAME_AR=لمّة  APP_NAME_EN=Lamma  MIN_APP_VERSION=1.0.0
 FREE_COOLDOWN_HOURS=20  FREE_COOLDOWN_WAIVER_MINUTES=30
 EMAIL_PROVIDER=none|smtp|acs   WHATSAPP_PROVIDER=none|acs   PUSH_PROVIDER=none|expo|azure_nh   STORAGE_PROVIDER=local|s3|azure
-AI_PROVIDER=none   GEOCODER_PROVIDER=builtin   ROUTING_PROVIDER=none
+AI_PROVIDER=none|anthropic|openai   GEOCODER_PROVIDER=builtin   ROUTING_PROVIDER=none
 ```
-Adapters that ship working in v1 are the values above. Every other key in A's list (Anthropic, OpenAI, Gemini, Azure OpenAI, Ollama, Google Maps, Nominatim, OSRM, OpenRouteService, Resend, Meta WhatsApp, FCM, APNs, Sentry, Application Insights) stays in `.env.example`, commented with "F/T/P" and "adapter: planned". Choosing a planned adapter makes startup fail with a clear sentence. `openfreemap`: TileJSON `https://tiles.openfreemap.org/planet/latest`, glyphs `https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf`. `maptiler`: URLs built with `MAPTILER_API_KEY`. Both use the OpenMapTiles schema, so one style of ours serves all.
+Adapters that ship working in v1 are the values above. Every other key in A's list (Gemini, Azure OpenAI, Ollama, Google Maps, Nominatim, OSRM, OpenRouteService, Resend, Meta WhatsApp, FCM, APNs, Sentry, Application Insights) stays in `.env.example`, commented with "F/T/P" and "adapter: planned". Choosing a planned adapter makes startup fail with a clear sentence. `openfreemap`: TileJSON `https://tiles.openfreemap.org/planet/latest`, glyphs `https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf`. `maptiler`: URLs built with `MAPTILER_API_KEY`. Both use the OpenMapTiles schema, so one style of ours serves all.
 
 Production refuses to start when any of these is missing, default, public (section 9) or `*`: `DATABASE_URL`, `JWT_SECRET_KEY`, `PROOF_PEPPER`, `QR_SIGNING_KEY`, `ALLOWED_HOSTS`, `CORS_ORIGINS`. In development they are generated once into `.env.local-keys` (git-ignored) if empty, and `CORS_ORIGINS` defaults to `http://localhost:5173`, `http://localhost:8081`, `http://localhost:19006`.
 
@@ -701,9 +707,11 @@ Clients: `EXPO_PUBLIC_API_URL` (mobile), `VITE_API_URL` (admin), both including 
 
 `python -m app.db.demo` (refused in production, repeatable): at least 10 live listings in each of the 14 governorates, sale and free, with real food names in Arabic; password for all accounts `demo12345`:
 
+Each account also has a proven e-mail address: `layla@`, `samia@`, `abdulrahman@`, `yusuf@`, `samer@`, `admin@example.com`.
+
 | Phone | Who |
 |---|---|
-| +963900000000 | admin (`admin@localmarket.dev`, password from `SEED_ADMIN_PASSWORD`, compose: `admin12345`) |
+| +963900000000 | admin (`admin@example.com`, password from `SEED_ADMIN_PASSWORD`, compose: `admin12345`) |
 | +963900000001 | ليلى, household in Damascus with one live sakbeh |
 | +963900000002 | سامية, receiver in Damascus with one accepted, open claim on ليلى's second sakbeh |
 | +963900000003 | عبد الرحمن, owner of a bakery in Aleppo, with one staff member |
@@ -712,7 +720,7 @@ Clients: `EXPO_PUBLIC_API_URL` (mobile), `VITE_API_URL` (admin), both including 
 
 Seeded `places`: at least 120 towns and city quarters with Arabic and English names; a test proves each lies inside its governorate or within 5 km of it.
 
-Removed from the API, tables kept only if old data needs them: `/products`, `/sellers`, `/qr`, `/search`, `/maps`, `/delivery`, `/reviews`, `/complaints`, `/notifications`, subscriptions, `PUT /users/me/location`. Not in v1, do not build screens or stubs for them: reviews, "tell me when free", nearby alerts, AI drafts, in-app routing, swapped handover direction, partial handover.
+Removed from the API, tables kept only if old data needs them: `/products`, `/sellers`, `/qr`, `/search`, `/maps`, `/delivery` (delivery came back in another form, section 20), `/reviews`, `/complaints`, `/notifications`, subscriptions, `PUT /users/me/location`. Not in v1, do not build screens or stubs for them: reviews, "tell me when free", nearby alerts, AI drafts, in-app routing, swapped handover direction, partial handover.
 
 ## 14. Trust, aliases, product names, market data (added 30 Dec 2026)
 
@@ -750,7 +758,7 @@ Trust {
 - `Me` also gains `verified: boolean` and `alias_change_from: Ts|null` (`null` = a new alias may be set now).
 - The real name stays required at sign-up, is stored with every handover, and is shown to admins beside the alias in search, trace and reports: `AdminUser` gains `alias: string|null, verified: boolean`, people in a trace are `{user_id, name, alias, phone}`, search titles read "Real Name (alias)". **An alias never hides anyone from the record.**
 - Whoever sees an alias is told so (`Trust.alias`).
-- Refused with 422 `ALIAS_NOT_ALLOWED` `{reason: "digits"|"link"|"role"|"business"}`: digits in a row of 5 or more, links and `@`, words that claim a role (admin, support, verified, the app's name, in both languages), and the name of a verified business (compared after the usual Arabic folding).
+- Refused with 422 `ALIAS_NOT_ALLOWED` `{reason: "digits"|"link"|"role"|"business"|"rude"}`: digits in a row of 5 or more, links and `@`, words that claim a role (admin, support, verified, the app's name, in both languages), the name of a verified business (compared after the usual Arabic folding), and insults in both languages (`app/services/rude.py`), also with letters drawn out, with signs between them, or with digits in their place. Whole words count, so that names and places that only contain such letters stay free. No list is complete: reports are there for the rest.
 - Removing an alias is always allowed. A new one can be set 30 days after the last one was set: 429 `ALIAS_TOO_SOON` `{until}`.
 - Businesses have no alias. Their real name and exact point are what the map shows.
 
@@ -770,8 +778,8 @@ Trust {
 - **Business:** a phone and at least one picture of its front or sign. Uploaded pictures have public addresses, so the app says plainly not to photograph papers; a register number is typed and only admins see it.
 - **Person:** optional, no pictures accepted (`media_ids` gives 422). An admin contacts the person and decides. Identity papers are never stored. A verified person who changes the real first or last name loses the mark.
 - **Not at first, but in the end.** A new business may publish at once and is shown as not verified. `Provider.verify_by: Ts|null` (members and admins only) is `created_at + BUSINESS_VERIFY_GRACE_DAYS` (default 30, `0` = before the first offer, `-1` = never). After it, publishing or resuming an offer, raising the stock or quantity of a live one, or making its `pickup_end` later gives 403 `VERIFICATION_REQUIRED` `{provider_id, verify_by}`; offers already live run to their end and claims on them are honoured. `Provider.verify_pending: boolean|null` (members and admins only, else `null`) says that a request waits for an answer. Reminder notices `verify_reminder` 14, 7 and 1 day before. While a request is pending the deadline does not bite. Businesses that exist when this ships count from that day.
-- Changing name, kind, or the point by more than 200 m removes the mark and gives 14 days to be checked again. So does `unverify`.
-- Notices: `verification_result` `{provider_id?, name?, state: "verified"|"rejected", reason?}` (no `provider_id` = it is about the person) and `verify_reminder` `{provider_id, name, days_left: int, verify_by: Ts}`.
+- Changing name or kind removes the mark and gives 14 days to be checked again. So does `unverify`. Moving the point is asked first (19.2).
+- Notices: `verification_result` `{provider_id?, name?, state: "verified"|"rejected", reason?, move?: true}` (no `provider_id` = it is about the person; `move` = the answer to a request to move, 19.2, and the mark stays either way) and `verify_reminder` `{provider_id, name, days_left: int, verify_by: Ts}`.
 - Listing report kinds gain `fake_business`, for listings of a business only (422 on a home).
 
 ### 14.4 Product names
@@ -836,26 +844,27 @@ Insights { rows: int,           // offers that ended in the range
 35. The export of a group with 4 givers shows only `other`, and neither `other`, nor two exports subtracted, nor one grouping subtracted from another shows that group; a giver with one very large handover among many small ones is not shown either; the database columns of both fact tables and of `market_groups` hold no id of a person, provider or listing.
 36. The load test of item 15 still passes with trust on every card, and so does the map with `verified=true`.
 
-## 15. Nothing is thrown away: the giver's days, falling prices, and animals at the end (rewritten 30 Dec 2026)
+## 15. Everything has its use: a lower price close to the expiry date, the giver's dates, and animals at the end (rewritten 30 Dec 2026)
 
 **What the owner wants, in short.** Most food that is thrown away was still good a day, three days or a week before. Whoever has it, a home, a shop or a factory, offers it in time: **the giver decides from which day to which day**, and whether to sell it for less, at cost, or give it away. What comes in makes up for part of the loss. What people can no longer eat goes to animals, quickly, also through somebody who collects it from everybody. Nothing is left to throw away. **The product is about days and about where the food goes next, not about counting what is left.** Built after section 18. Where this section and an earlier one differ, this one wins.
 
 ### 15.0 From which day to which day, and nobody has to count
 
-- Homes and businesses alike: `pickup_start` from now to 14 days ahead, `pickup_end` at most 30 days after publishing. This replaces the 24 hours for homes and the 7 days for businesses in section 6. What the food itself allows still limits it: the `use_by` day, `cooked` food 48 hours after `cooked_at`, and the days of 17.2.
+- Homes and businesses alike: `pickup_start` from now to 14 days ahead, `pickup_end` at most 30 days ahead. **Built** (the rest of 15 is not yet). What the food itself allows still limits it: the `use_by` day, `cooked` food 48 hours after `cooked_at`, and the days of 17.2.
 - `daily_hours?: {from: "HH:MM", to: "HH:MM"}` when an offer lasts longer than a day: the food is handed over within these hours. `Card.open_now: bool`.
 - The form asks three things, in this order: **what is it, from when until when, and how** (reduced, at cost, free, for animals). The days are pressed, not typed: today, tomorrow, 3 days, a week, or two days on a calendar. Everything else has a value already and sits under "more".
 - `quantity` is no longer required. Without it the offer is **open**: `quantity_available: null`, no number anywhere, and it stands until the giver presses "it is gone" (`POST /listings/{id}/gone` (G) → `Listing`: no new claims; the giver then keeps or cancels each held claim, reason `ran_out`). A free offer from a home without a quantity is one thing for one person (`quantity: 1`).
 - Lists, maps and teasers never show how many are left. The page of one offer does, only when the giver typed a number.
 - An offer that starts later is seen by others from its first day on. The giver sees it as planned.
 
-### 15.1 The price falls by itself, if the giver wants
+### 15.1 The price is lowered when the expiry date comes close
 
-- `ListingInput` (sale) gains `price_steps?: [{at: Ts, price: Money}]` (max 10, times rising between `pickup_start` and `pickup_end`, prices falling) and `then_free_at?: Ts` (after the last step, at least 30 min before `pickup_end`). The form offers "cheaper every day", "at cost on the last day" and "free on the last day" as one press each.
-- **The price of a claim is fixed when it is made** and is worked out from the steps and the server's clock, never from the stored column, so nobody pays an old price because a job ran late. The worker updates `price` and `discount_percent` for the feed within 60 s of each step.
-- `then_free_at`: the worker ends the sale listing and opens a **new free listing** with what is left, one portion per person, `continued_from: Uuid`. Units already held stay with the sale. `Trace` shows both as one story.
-- Only the owner sees the coming steps (`OwnerCard.price_steps`, `then_free_at`). Everybody else sees the price now, and `Card.price_was: Money|null` when it fell in the last 24 h. Showing the next step would teach people to wait.
-- Editing steps with live claims is allowed: it cannot touch what is already claimed.
+This is what the project is for: a product comes close to the end of its shelf life, so its price goes down and it reaches somebody while it is good.
+
+- **The giver sets the price.** Nothing falls by itself and no screen shows a ladder of days. (An earlier draft let the price fall step by step; the owner took it out on 30 December 2026.)
+- Every card, page and teaser shows the **expiry date** when it is known, the old price and the new one. The offer runs from one date to another (15.0), and an offer for people never ends after its expiry date.
+- The notice `expiry_soon` (15.6) asks the giver in time whether to lower the price or give the product away.
+- `price` can be changed while the offer is live. **The price of a claim is the one at which it was made**: a change never touches what is already reserved.
 
 ### 15.2 At cost
 
@@ -876,7 +885,14 @@ Insights { rows: int,           // offers that ended in the range
 
 ### 15.4 For animals
 
-- `ListingInput.purpose?: "people"|"animals"` (default `people`), **for homes as well**: dry bread and vegetable peelings come mostly from kitchens. Listings with `animals` never appear in the food feed, map or search; only with `purpose=animals`, on a screen of their own. Every card, page, claim and receipt says "مو للأكل البشري / Not for people".
+**Decided by the owner on 1 Jan 2027, and stronger than what stands below and in 15.7:** feed comes from **restaurants, hotels and factories**. There is much of it in one place, so it is worth somebody's trip to take it or to carry it on. Homes and small shops do not offer feed, because nobody drives out for a bag of bread.
+
+- `purpose=animals` is accepted from `restaurant`, `hotel` and `factory` only, everybody else gets 403 `FEED_GIVERS_ONLY`. Bakeries, warehouses and event halls have large amounts too; **whether they join is the owner's decision.**
+- The weight is required (`unit_kg` x quantity), with a smallest amount `FEED_MIN_KG`. Proposed: 50. **Also the owner's decision.**
+- `vehicle` says what is needed to fetch it. A taker writes whether they come themselves or somebody carries it for them.
+- The notice `to_animals` goes to these three kinds only. At a home or a small shop an offer simply ends with its date.
+
+- `ListingInput.purpose?: "people"|"animals"` (default `people`), from the kinds named above. Listings with `animals` never appear in the food feed, map or search; only with `purpose=animals`, on a screen of their own. Every card, page, claim and receipt says "مو للأكل البشري / Not for people".
 - `feed_kind`: `bread, grain, produce, dairy, bakery_waste, other`. The giver confirms `no_mould`, `no_packaging`, `no_meat`; all three are required (`FEED_NOT_CONFIRMED`).
 - **One press at the end.** When an offer for people ends with something left, or its date passes, the giver gets the notice `to_animals` `{listing_id, title}` ("خلص وقتها. للحيوانات؟"). One press and the three confirmations open a feed listing with everything filled in (`POST /listings/{id}/to-animals` → 201 `Listing`, `continued_from`). It is never opened without a person, because somebody has to look whether there is mould. Not offered for `meat`, `fish` and `cooked`, nor for anything the table of 15.3 refuses.
 - A listing for people can become feed. **Never the other way.**
@@ -893,19 +909,19 @@ Insights { rows: int,           // offers that ended in the range
 
 ```ts
 ShelfItem { id, provider_id, product: Product|null, title, category, unit_label, unit_kg, original_price, image: Image|null, contains, storage_note,
-            purpose, days: int /* 1-30 */, daily_hours: {from, to}|null, steps: [{minutes_before_end: int, percent_off: int}], then_free_minutes: int|null,
+            purpose, days: int /* 1-30 */, daily_hours: {from, to}|null, percent_off: int|null,
             remind: {days: int[] /* 0-6 */, at: "HH:MM"}|null, active: boolean }
 ```
 
 - GET, POST `/providers/{id}/shelf`; PATCH, DELETE `/shelf/{id}` (G). Any listing can be saved to the shelf. Homes have one too.
 - POST `/shelf/{id}/publish` `{quantity?, pickup_start?, pickup_end?, expiry_date?, expiry_class?, cooked_at?}` → 201 `Listing`: an offer in two taps.
 - `remind` sends the notice `shelf_reminder` ("في شي رح ينكب اليوم؟"). **Nothing is ever published without a person confirming it**: a listing for food that is not there wastes somebody's trip.
-- GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every giver, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent.
+- GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every giver, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent; `from_price` is null without an account, because visitors see no price (18.2).
 - `Listing.expiry_date` known: on the day that lies as many days before it as the giver chose (`providers.remind_before_days`, 1 to 14, default 3) the notice `expiry_soon` asks whether to lower the price, give it away, or leave it.
 
-### 15.7 The collector: from many kitchens to one farm
+### 15.7 The collector: from a few large kitchens to one farm
 
-Somebody with a cart or a van collects from everybody and brings it to people who keep animals.
+Somebody with a van takes feed from restaurants, hotels and factories and brings it to people who keep animals. One place is already one trip; a round over several is possible, not expected.
 
 - `provider_kind` gains `feed_collector` جامع علف / Feed collector. `farm` stays. Anybody may take feed; no papers are asked for.
 - **Tell me when there is some:** PUT `/providers/{id}/feed-wants` `{kinds: feed_kind[], radius_km: 1-50, active: bool}` (G). A new feed listing in reach sends the notice `feed_nearby` `{count, listing_ids}`, at once for the first and then at most every 15 minutes. Old bread has no time to wait.
@@ -919,9 +935,9 @@ Somebody with a cart or a van collects from everybody and brings it to people wh
 
 ### 15.9 Acceptance, added to the list
 
-37. With the worker stopped, a claim after a step's time still gets the lower price.
-38. At `then_free_at` the remaining units become one free listing, held units stay paid, and one trace shows both.
-39. No response to anybody but the giver's members shows a coming step.
+37. Changing the price of a live offer leaves every claim that was already made at its own price.
+38. An offer for people cannot be published or edited to end after its expiry date.
+39. A visitor, too, sees the expiry date of every offer that has one.
 40. Every cell of the table in 15.3 has a test; feed never appears without `purpose=animals`, over every route that lists or counts offers.
 41. Feed cannot become food by any edit, shelf item or continuation.
 42. A bulk free lot goes to one verified charity; a person without one is refused; ordinary free meals behave as before.
@@ -929,13 +945,14 @@ Somebody with a cart or a van collects from everybody and brings it to people wh
 44. From a saved shelf item to a live offer in two taps, measured on the screen.
 45. One product shows the offers of several givers, nearest and cheapest.
 46. `/impact` equals a count made by hand over the demo data.
-64. A home offers a tin for a week, cheaper every day and free on the last, without typing a quantity: what, days, how, publish.
+64. A home offers a tin that expires in two weeks, from one date to another, for less, without typing a quantity: what, expiry date, dates, how, publish.
 65. An open offer takes claims from many people at once without a lost or doubled one, stops at "gone", and no response invents a number for it.
 66. No list, map or teaser holds a count of what is left.
 67. An offer that ends with something left asks its giver once, and one press with the three confirmations puts it on the feed map. Nothing gets there without a person.
 68. A round over 12 places makes 12 claims, or fewer with the reason for each one missing; two collectors who press together never hold the same place.
 69. The trace of a feed lot from a collector names every kitchen it came from, and a report on one of them warns the farm.
 70. A farm in reach hears of new dry bread within a minute.
+71a. A home or a grocery cannot offer feed, and neither can a restaurant below the smallest amount.
 
 ## 16. Medicines, through pharmacies (added 30 Dec 2026)
 
@@ -1033,7 +1050,7 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 | Method, path | Auth | Request | Response |
 |---|---|---|---|
 | POST `/auth/google` | - | `{credential: string /* Google ID token */, first_name?, last_name?, locale}` | 200 `Tokens` |
-| POST `/auth/email/start` | - | `{email, locale}` | 202 `{expires_in: 600, resend_after: 60, dev_code: string\|null}`, the same answer whether or not the address is known |
+| POST `/auth/email/start` | - | `{email, locale}` | 202 `{expires_in: 600, resend_after: 60, dev_code: string\|null, button: bool}`, the same answer whether or not the address is known |
 | POST `/auth/email/verify` | - | `{email, code, first_name?, last_name?, locale, credential?: string}` | 200 `Tokens` |
 
 - The first time makes the account, afterwards it opens the same one: the account is found by its **proven address**, whichever way in was used. There is no password and no separate sign-up.
@@ -1044,10 +1061,12 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 - **Google vouches for an address** only when it ends in `@gmail.com` (or `@googlemail.com`) or the token has `hd`, as Google's own guide says. For every other address the mailbox may belong to somebody else by now, so an unknown `sub` with one is answered with 401 `GOOGLE_REFUSED` `{reason: "use_email", email: string}`, and so is a second `sub` for an account that has one. The client then shows the e-mail field with that address in it.
 - `/auth/email/verify` takes the refused `credential` along: when it is genuine, its address is the one the code just proved, the account has no `sub` yet and no other account has this one, the `sub` is stored, and the next time one press is enough. In every other case it is ignored, and the code alone decides.
 - **Code:** 6 digits, 10 minutes, resend after 60 s. 5 codes a day and 5 wrong tries for an address **from one network**, and 15 codes a day and 15 wrong tries for one code from all networks together, so that nobody can shut a person out by using up their codes. Answers as in section 5: 429 `RATE_LIMITED`, 422 `WRONG_CODE`, 410 `CODE_EXPIRED`.
+- **One press** (added 1 Jan 2027). The website shows e-mail as a button like Google's, and one that remembers the address which got in last from this browser. The e-mail has a button, too, next to the six digits: `{SITE_URL}/account.html#go={base64url(code + address)}`. What follows the `#` never reaches a server, and the page takes it out of the address bar at once; then it sends the usual `/auth/email/verify`. In the browser that asked for the e-mail within the last 10 minutes this signs in by itself, and the page that was waiting goes on, too. Anywhere else the page names the account and asks for one more press: so a program that looks through e-mails does not use up the code, and nobody lands in an account only by opening a link. `button` says whether the e-mail has one. It needs `SITE_URL` and a mail service; without `SITE_URL` the e-mail has only the code, because an address that a request names must never end up in an e-mail.
 - `Config` gains `sign_in: { google_client_id: string|null, email: bool, password: bool }`. A client shows only what is on. Google may be slow or closed in Syria, so its script is loaded after the page and the e-mail field never waits for it.
-- **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to: `PATCH /users/me` takes `phone: string|null`, stored as not proven (`phone_verified: false`); 409 `PHONE_TAKEN` when it is the proven number of somebody else. A business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`.
+- **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to: `PATCH /users/me` takes `phone: string|null`, stored as not proven (`phone_verified: false`); 409 `PHONE_TAKEN` when it is the proven number of somebody else. A business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`, exactly one, and finds only the account that **proved** it: anybody can type somebody else's number. `POST /claims/{id}/share-phone` without a number of one's own gives `VALIDATION_ERROR` `{field: "phone"}`.
 - **Password:** `PASSWORD_SIGN_IN=admins|all`, `admins` by default and `all` in `docker-compose.yml` for the example accounts. With `admins`, `/auth/signup`, `/auth/resend`, `/auth/verify` and `/auth/password/*` give 501 `FEATURE_OFF` `{feature: "password"}`, and `/auth/login` works for administrators alone; anybody else gets 401 `INVALID_CREDENTIALS`, the same as for a wrong password, so that nobody learns who is one. Accounts that have only a phone number cannot get in then. `DELETE /users/me` takes `{password}` or, for an account without one, `{code}` from `/auth/email/start`.
-- Example accounts get addresses `layla@example.com`, `samia@example.com` and so on. In development the code is in `dev_code`, so they can be tried without any mail service.
+- Example accounts get addresses `layla@example.com`, `samia@example.com` and so on. In development the code is in `dev_code`, so they can be tried without any mail service. It is null for the address of an administrator, also there: on a trial server everybody knows that address. Administrators use their password.
+- The first administrator is made with `python -m app.make_admin ADDRESS`, which prints a new password.
 
 ### 18.2 What a visitor sees
 
@@ -1061,13 +1080,13 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 
 ```ts
 Teaser { id: Uuid, offer_type, title: string, category: string, image: Image|null, governorate: string,
-         area: Area, discount_percent: int|null, pickup_end: Ts }
+         area: Area, discount_percent: int|null, expiry_date: string|null, expiry_class: string|null, pickup_end: Ts }
 ```
 
 - A teaser holds **no price, no name of a giver, no distance, no point and no quantity**. That is what signing in is for, and it keeps the market's data from being copied by a program that never signed in.
 - The title is the giver's own words. Runs of 5 or more digits are cut out of it, as in 14.4, so that it carries no phone number; a short price that somebody types into a title stays.
-- `area` is the town or quarter for a business, and the governorate alone for a home.
-- `Cache-Control: public, max-age=60, stale-while-revalidate=300`, no cookies, so that a CDN answers nearly all visitors. The server keeps the counts of `/public/map` for 60 s.
+- `area` is the governorate alone, for homes and businesses alike: next to the map of shops (19.2) a quarter would tell whose offer it is (the owner's decision of 30 Dec 2026).
+- `Cache-Control: public, max-age=60, stale-while-revalidate=300`, no cookies, so that a CDN answers nearly all visitors. The server keeps its answers for 60 s as well.
 - `total` counts at most 1,000 and then says `capped: true`.
 - Offers of a business past its verification date (14.3: not while a request is pending) and medicines are never in a teaser.
 
@@ -1100,6 +1119,7 @@ Address { quarter: string|null /* حي, 60 */, street: string|null /* 80 */, bui
 
 - `POST` and `PATCH /providers` take `address?: Address`; `Provider.address: Address|null`; `Claim.pickup.address` and `Listing.address` likewise. At least one of `street` and `landmark` is required for a new shop, because many Syrian streets have no name on any sign. `address_note` stays for old clients and is then written by the server from the parts, in this order: street, building, floor, landmark, quarter.
 - A home gives the same parts with an offer. **They are treated like the exact point:** never public, released only through the claim (section 6, household privacy).
+- An older client that sends `address_note` alone still works; the parts are then `null`, because they would say something else.
 - Runs of 5 or more digits are refused in every part (`VALIDATION_ERROR`), so that no phone number ends up in an address.
 
 ### 19.2 Putting a shop on the map
@@ -1115,20 +1135,22 @@ Address { quarter: string|null /* حي, 60 */, street: string|null /* 80 */, bui
 | GET `/shops/on-street` | - | `street`, `lat, lng` | `{items: ShopPin[]}`: the shops of that street within 1.5 km, in the order one walks past them |
 
 ```ts
-ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boolean, address: Address|null, live_offers: int }
+ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boolean, address: Address|null, live_offers: int|null }
 ```
 
+   `live_offers` is `null` for visitors without an account: which shop has something today is shown after signing in, as with offers (18.4).
+
 3. The streets under the pin are offered as buttons. The person presses one or types another; the rest of the address is typed.
-4. If a shop of a like name stands within 40 m, the page asks "is this yours?" before making a second one, and leads to its verification (14.3) instead.
+4. If a shop of a like name stands within 40 m, the page asks "is this yours?" before making a second one, and leads there instead: somebody of that shop's team to its verification (14.3), anybody else to the shop's page, which says that whoever opened it can add them under Staff and that a false shop can be reported. There is no route for taking over a shop.
 
 - **A shop stands on the map from the moment it is made, also without an offer today**: small and grey without one, in colour with one. Not verified: "لسا ما توثّق" beside the name, exactly as in 14.3. A home is never a `ShopPin`.
-- Moving the pin of a verified shop by more than 100 m opens a verification request; until it is answered the old point stays public.
-- `GET /shops*` hold no phone number, no owner and no figures, and are limited to 60 requests a minute per network, so that the list of shops cannot simply be copied.
+- Moving the pin of a verified shop by more than 100 m opens a verification request; until it is answered the old point stays public and the mark stays (this replaces the 200 m in 14.3). Such a row of `GET /admin/verifications` carries `move: {from: {lat, lng}, to: {lat, lng}, distance_m: int, address: Address|null} | null`, `null` for an ordinary request; `/decide` works as before: approving takes the new point and address, refusing keeps the old ones. `verify_pending` is true meanwhile for the shop's own people.
+- `GET /shops*` hold no phone number, no owner and no figures, and are limited to 60 requests a minute, so that the list of shops cannot simply be copied: per network for visitors, per account for whoever is signed in, because a whole town may share the address of its mobile network. When a view holds more than 300, those nearest to its middle are given.
 
 ### 19.3 Where street names come from
 
-- Table `geo_streets (id, name_ar, name_en, name_key, governorate, area, geom LineString 4326, source 'osm'|'shops', uses int)` with GiST on `geom` and trigram on `name_key`. `GET /geo/address` and `/geo/search` read only our own database: no outside service, no limit, no person's position sent to anybody.
-- `python -m app.geo.streets FILE` fills it from an OpenStreetMap extract of Syria (`.osm.pbf` or `.osm.xml`; Geofabrik offers one), names in `name:ar`, `name`, `name:en`. It can be run again. Pieces of one street are joined. The source is named on the map and in the documents: "© OpenStreetMap contributors", ODbL.
+- Table `geo_streets (id, name_ar, name_en, name_key, governorate, area, geom MultiLineString 4326, source 'osm'|'shops', uses int)` with GiST on `geom` and trigram on both names, folded. `GET /geo/address` and `/geo/search` read only our own database: no outside service, no limit, no person's position sent to anybody.
+- `python -m app.geo.streets FILE` fills it from an OpenStreetMap extract of Syria (`.osm.pbf` or `.osm.xml`; Geofabrik offers one), names in `name:ar`, `name`, `name:en`. `FILE` may also be the folder `website/streets`: the fourteen cities the website brings along, so a trial needs no download. It can be run again. Pieces of one street are joined. The source is named on the map and in the documents: "© OpenStreetMap contributors", ODbL.
 - **The map learns.** When a shop is verified and its street is not known there, the name is stored with `source = 'shops'` as a short line at that point, and is offered to the neighbours from then on. A name typed by an unverified shop is offered to nobody.
 - Without any import everything still works: the client then reads the street names from the map's own tiles (`transportation_name` under the pin).
 
@@ -1147,3 +1169,412 @@ ShopPin { id: Uuid, name: string, kind: provider_kind, lat, lng, verified: boole
 74. A shop without an offer is on the map; a second one of the same name within 40 m asks first.
 75. A verified shop moved by 150 m keeps its public point until an administrator agrees.
 76. The street import run twice gives the same table; an extract in XML with 3 streets is part of the tests.
+
+## 20. Brought to the address, paid by hand (added 30 Dec 2026)
+
+Asked for by the owner: whoever sees an offer can talk to the seller, reserve it, or have it sent to their home, and pays by hand outside the app. The seller brings it, or somebody they send. **There are no couriers, no tracking and no payment here.** Built on the server and on the website; the mobile app has no button for it yet.
+
+- `ListingInput.delivery?: {pickup: bool = true, fee: Money = "0"} | null`: the giver also brings it. `pickup: false`: only that. Homes and businesses alike, for sale and for free. It can be edited like the price: not while somebody holds a claim.
+- `Card.delivers: bool`, `Teaser.delivers: bool`, `Listing.delivery: {pickup, fee} | null`. A visitor sees that it is brought, not for how much.
+- `POST /claims` takes `delivery?: {address: {street?, building?, floor?, landmark?}, phone}`. `VALIDATION_ERROR` with `field`: `delivery` (the offer is only picked up, or only brought), `delivery.address` (neither a street nor something near it), `delivery.phone`.
+- `Claim.total_price` = price × quantity + fee. A gift with a fee costs the fee.
+- `Claim.delivery: {address, phone, fee} | null`, for the receiver and the giving side only. A home that has not agreed yet sees street and landmark, and neither building, floor nor phone. Nobody sees it once the claim is cancelled or 48 hours after the handover, and the worker clears it from the database then. Deleting an account clears it at once.
+- The proof at the door is the same as in the shop: the live number, the QR code or the pickup code (section 8).
+- On the website the giver finds the requests under "my offers": agree or decline, address and phone, a message, and the receiver's number typed in at the door.
+- `GET /config` → `features.delivery: true`. A page that talks to an older server leaves the choice out.
+
+### 20.1 Acceptance, added to the list
+
+77. A shop with a fee of 25: two pieces cost two prices and 25; both sides see address and phone, a stranger sees neither.
+78. An offer that is only picked up refuses an address; one that is only brought refuses a claim without.
+79. A home sees the door and the phone only after it has agreed.
+80. 49 hours after the claim closed there is no address in the database.
+
+## 21. Writing to us (added 1 Jan 2027)
+
+Asked for by the owner: a place for complaints, and WhatsApp, Instagram and Facebook beside it.
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/complaints` | - or U | `{kind: "complaint"\|"idea", note: 3-2000, contact?: 120}` | 201 `{id}` |
+
+- It works without an account. Whoever is signed in is known; a visitor may leave an e-mail or a number in `contact`, and need not.
+- It is a `Report` without claim or listing: it stands in `/admin/reports` with the others, is settled the same way, and touches nobody's badge. `AdminReport` gains `contact: string|null`, which no other answer holds.
+- A complaint about one offer or one handover is better told there (`/listings/{id}/report`, `/claims/{id}/report`): only then is it clear what it is about.
+- The addresses of the three pages stand in `website/market/config.js` (`SOCIAL`). An empty one is shown as "soon", without a link.
+
+### 21.1 Acceptance, added to the list
+
+81. A visitor writes, an administrator reads it with the contact and settles it; nobody else can read it.
+
+## 22. An offer written from its photograph (added 1 Jan 2027)
+
+Asked for by the owner. **Off until a key is set** (`AI_PROVIDER`, `AI_MODEL` and the key, `.env.example` section 9); until then the website shows the button locked, with "soon".
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/listings/draft` | U | multipart `file`, `lang: "ar"\|"en"` | `{found: bool, title: string\|null, category: string\|null, description: string\|null}` |
+
+- It only fills in what the giver would type, and the giver reads and changes it. **It never says anything about a date, a price or whether food is safe**, and it never publishes.
+- `found: false` when there is no product to be seen. 501 `FEATURE_OFF` without a key, 503 `SERVICE_UNAVAILABLE` when the service does not answer.
+- The service gets the picture, made small and without the place where it was taken, and the language. Nothing about the person, the shop or the place. The picture is not kept by this call.
+- `GET /config` → `features.ai` tells the clients whether the button is open.
+- Each person and the whole installation have a daily limit, so that a bill cannot run away (`core/rate_limit.py`).
+
+### 22.1 Acceptance, added to the list
+
+82. Without a key the button is locked and the route answers 501.
+83. Whatever the service answers, no date, price or statement about safety reaches the form, and only a category of ours does.
+
+## 23. Paid for somebody else (added 1 Jan 2027)
+
+Asked for by the owner: bread, milk, yoghurt or anything else, in any shop, paid for by one person and taken as a gift by another. **The money goes from the payer to the shop directly** (Sham Cash, a bank, by hand) and never through Lamma.
+
+```ts
+Paid { id, side: "payer"|"shop", state, end_reason, provider: {id, name, kind}, payer_name: string|null /* shop only */, listing_id: Uuid|null, title, category,
+       quantity, amount: Money|null, currency: "SYP", note, sent_way, sent_ref, pay_to: PayAccount[]|null, phone: string|null,
+       gift: {id, status, pickup_end}|null, taken: int, needs_dates: bool, due_at, created_at, received_at }
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| POST `/paid` | payer | `{listing_id, quantity}` from an offer with a price, or `{provider_id, title, category, quantity}` for anything else; `note?`. 1 to 100 portions, 5 open requests at most (`PAID_LIMIT`) |
+| GET `/paid?side=payer\|shop`, `/paid/{id}` | both | what each side may see |
+| POST `/paid/{id}/price` | shop | `{amount}` for all portions together → `agreed` |
+| POST `/paid/{id}/sent` | payer | `{way, reference?}`: "I have paid" → `sent` |
+| POST `/paid/{id}/missing` | shop | nothing has arrived yet → back to `agreed` |
+| POST `/paid/{id}/received` | shop | **only now it counts as paid**: a free offer for everybody goes up by itself → `received` |
+| POST `/paid/{id}/again` | shop | portions nobody took in time go up once more |
+| POST `/paid/{id}/close` | both | declines, cancels, or says that the money went back |
+
+- States `asked` → `agreed` → `sent` → `received`, or `closed` with `declined`, `cancelled`, `lapsed`, `returned`. The shop has 3 days to answer, the payer 7 days to pay.
+- **Only verified shops** (`SHOP_NOT_VERIFIED`), because somebody sends them money without coming by.
+- `PATCH /providers/{id}` gains `pay_to: {service: "sham_cash"|"bank"|"other", label?, account, holder?}[]` (4 at most), changed by the shop, seen by its members and by a payer from the price until the money arrived. Something that looks like a card number is refused, and no password is ever asked for.
+- **The offer is an ordinary gift**: one portion for one person, the same number at the door, the same record. `Card.paid_forward: true` marks it. Who paid is never shown to anybody but the shop, and who took is never shown to the payer: they see how many were taken.
+- Notices `paid_shop` and `paid_payer` `{paid_id, title, name, state, left?}`. The shop is reminded once when the time of the offer ends and portions are left.
+- **Not known yet:** whether Sham Cash or any bank lets a shop be told of a payment by itself. Until then the shop looks into its own account and presses "arrived". **What the law asks of this is for the law firm.**
+
+### 23.1 Acceptance, added to the list
+
+84. No offer is called paid before the shop pressed "arrived".
+85. A payer never learns who took a portion, and a taker never learns who paid.
+86. An account number is seen by the shop and by a payer who has an agreed price, and by nobody else.
+87. Portions that are left when the offer ends are not lost: the shop is told, and puts them up again with one press.
+
+## 24. In line for what is reserved (added 1 Jan 2027)
+
+Asked for by the owner: a shop tells a second person "it is reserved until then, and if nobody comes it is yours", sees how many reserved and who they are, and talks to them; they can write to the shop as well. **Whoever is first in line gets what comes back, by itself. Nobody has to be online for it.**
+
+```ts
+Line { waiting: int, place: int|null /* mine, from 1 */, until: Ts|null /* of the reservation that ends first */, can_join: bool }
+InLine { id, place: int, first_name /* the name people see */, since, trust: Trust, conversation_id: Uuid|null, can_write: bool }
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/listings?held=true` | U | the offers that are reserved right now, with the same filters, the one that closes first on top; `summary` is null |
+| POST `/listings/{id}/wait` | U | joins the line → 201 `Line`. Twice changes nothing. While the offer is free: 409 `INVALID_STATE` {state: "active"}, reserve it instead |
+| DELETE `/listings/{id}/wait` | U | leaves it → 204 |
+| GET `/listings/waiting` | U | `{items: [{listing: Card, line: Line}]}`: what I wait for |
+| GET `/listings/{id}/waits` | giver | `{items: InLine[]}`, the first on top |
+| POST `/conversations` `{wait_id}` | business | writes first to somebody in line. A home gets `CHAT_NOT_OPEN`: there both talk once the giver has agreed (section 10) |
+
+- `Listing.line` is null while nobody has to wait. `OwnerCard.waiting` counts the line beside `live_claims`.
+- **When something comes back** (not collected in time, cancelled, declined, or the giver adds portions or edits the offer) the server reserves **one portion** for the first in line in the same transaction. The usual rules hold: a home still has to agree, and the limits for reserving count (section 7). Whoever may not reserve at that moment keeps the place, and the next one gets it.
+- Such a reservation is never counted as a missed pickup: it may have come while nobody was looking.
+- One person stands in 5 lines at most (`WAIT_LIMIT`), one offer has 30 places (`WAIT_FULL`). An offer that is only brought to an address has no line, because the address would be missing when the turn comes.
+- The line ends with the offer: sold out, over, stopped or withdrawn. Everybody who still waits is told.
+- Blocking, suspending and deleting an account take the person out of the line.
+- Notices: `wait_new` `{listing_id, title, name}` to the giver; `turn_ready` `{claim_id, listing_id, title, state: "reserved"|"awaiting_giver", until?}`; `turn_over` `{listing_id, title}`.
+- **The website** shows the reserved offers under the others to whoever is signed in, the place in line on the page of the offer and in "my pickups", to the giver "reservations and line" for every offer, and all conversations in "my messages" (`offers.html#chats`) with the number of unread ones. The app knows the notices and the errors, but has no pages for it yet.
+
+### 24.1 Acceptance, added to the list
+
+88. A reservation that is not collected is the first person's in line within seconds, without anybody pressing anything.
+89. Nobody in line learns who the others are; they learn how many.
+90. Two people are never given the same portion, also when a reservation ends while somebody reserves.
+91. A home and the people in its line cannot write to one another before the home has agreed.
+
+## 25. A third place, a street, and a phone number (added 1 Jan 2027)
+
+Asked for by the owner: the product does not have to wait at the giver's home or be brought. It may be **with somebody else**: a neighbour, a relative, another shop. The address should say more than the governorate, and a phone number may be left, or not.
+
+```ts
+KeeperIn { name: 2-60, phone?: string|null }              // who keeps it
+ListingInput  += { pickup_place?: "door"|"landmark"|"third", keeper?: KeeperIn, contact_phone?: string|null }
+Listing       += { keeper: {name, phone, link}|null, contact_phone: string|null }   // both only for the giver
+Claim.pickup  += { phone: string|null, keeper: {name, phone}|null }                 // for whoever reserved
+Card          += { street: string|null }                  // of a shop; a home's or a third place's comes with the reservation
+```
+
+- **`third` and `keeper` go together**, one without the other is a 422. `lat`, `lng` and an address or a note are needed, as for a home. A business may use it too: then this one offer is somewhere else, and the shop's own street is not shown for it.
+- **A third place is as private as a home**: a point moved by some hundred metres, the quarter, and nothing else until there is a reservation. The address, the keeper's name and both numbers come with it and go again 48 hours after the pickup time.
+- **The keeper needs no account.** The giver sends them `offers.html#keep={link}`. Whoever has the link is the keeper; it opens this one offer and nothing else, and it ends when the giver names somebody else, takes the offer down, or 48 hours after the end.
+- `contact_phone` belongs to the offer, not to the account. It is never on a card, never on the page of the offer, and only whoever reserved sees it.
+- The worker clears the keeper and the number of an offer 48 hours after its end, and deleting the account clears them at once.
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/keeper/{link}` | the link | `{title, image, giver_name, keeper_name, unit_label, pickup_start, pickup_end, status, handed, people: [{claim_id, first_name, quantity, total_price, until}]}`. Never a phone number, an address or a last name. Unknown or ended: 404 |
+| POST `/keeper/{link}/handover` | the link | `{client_event_id, claim_id, number}`: the four digits that change, or the six of the pickup code. The same rules, limits and record as in section 8, with `keeper: true` in the audit line. Answers with the page |
+
+### 25.1 Acceptance, added to the list
+
+92. Without a reservation nobody learns the address, the keeper or a number, neither from a card, a pin, the page of the offer, nor from a refusal.
+93. A handover by the keeper is the same record as any other, and the giver and the receiver are told.
+94. A link of one offer opens no other one, and the link before a change opens nothing.
+
+## 26. Units, and how much less (added 1 Jan 2027)
+
+- `unit_label` says what one portion is: a kilo, a litre, a bundle, a box, or whatever the giver types (30 characters). The website offers a list that fits the kind of food and counts properly in both languages ("3 kilos", "5 bundles"). The server still stores what was written, so an unknown unit is shown as "3 × 5 kg bag".
+- `POST /paid` takes `unit_label` as well, and so does what comes of it.
+- **How much less**: 20 to 100 percent at a tap, or typed. The website works out the price from the usual price, or the percent from both prices; what was typed last wins. 100 percent is a gift. The server is sent both prices, as before, and computes the percent itself (section 15.1).
+- `market_facts.unit` keeps only words from a fixed list. A part of a unit ("half a kilo") is left out there, because it would be counted as a whole one.
+
+## 27. Invoices (added 1 Jan 2027)
+
+Asked for by the owner: real, professional invoices as PDF, kept in the database, with the moment every account took one out.
+
+The server writes one by itself, in the same transaction as what it is about: a handover with a total, or portions paid for somebody else whose money has arrived (section 23). A gift has none, unless its delivery was paid.
+
+```ts
+Invoice {
+  id, side: "buyer"|"seller"|"admin", document: "invoice"|"receipt", number: "000012", source: "handover"|"paid",
+  claim_id: uuid|null, paid_id: uuid|null, seller: {id, kind, name}, buyer_name, title, quantity, unit_label: string|null,
+  total: Money, currency: "SYP", issued_at, voided_at: Ts|null, void_reason: "disputed"|"returned"|null, code,
+  pulls_count: int, pulls: {side, name, lang, at}[]        // who took the PDF out and when, the newest 20
+}
+InvoiceRef { id, number, document, voided }
+Claim, Paid   += { invoice: InvoiceRef|null }
+Provider      += { billing: {legal_name, register_no, tax_no}|null }     // for its members; the owner changes it
+Me            += { bill_to: {name, tax_no}|null }                        // whose name my invoices carry
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/invoices?side=buyer\|seller&provider_id&limit&cursor` | U | mine, the newest first. Every member of a shop sees what it sold |
+| GET `/invoices/{id}` | buyer, seller | `Invoice`. For everybody else 404 |
+| POST `/invoices/{id}/pdf?lang=ar\|en` | buyer, seller | the sheet, `application/pdf`. Every call is written down: who, when, in which language. 60 in an hour |
+| GET `/public/invoices/{code}` | everybody | is this sheet real, and still good: `{document, number, seller_name, total, currency, issued_at, voided_at, void_reason}`. Never the buyer. 60 in an hour for one address |
+| GET `/admin/invoices?q=` | A | by the code, the record number or the name of the shop; in the audit log |
+
+- **A shop gives an invoice, a home a receipt.** The receipt carries the name and the quarter of the home, never its address or a number.
+- **Numbers run without a gap for every seller**, from 000001. They are given in the transaction that ends the handover, so a refused one leaves no hole.
+- **A sheet never changes.** It keeps the names, the address, the numbers and the prices of its day. What the seller or the buyer changes later is on the next ones.
+- **It can become void**: when the receiver says that a handover without a number did not take place, and when the shop gives back the money for portions nobody took. It keeps its number, says so across the page, and the check says so too.
+- **The PDF** is drawn by the server when somebody asks for it (`app/invoice`), one A4 page, in Arabic or English: seller, buyer, what, how many, usual price and reduction, delivery, the total in digits and in words, how it was paid, the record number, a place for stamp and signature, and a square that opens `{SITE_URL}/offers.html#receipt={code}`. The font is in the repository, nothing is fetched.
+- **The code** has 16 letters and digits without the ones that look alike. Small letters, spaces and dashes do not matter.
+- The buyer reads that the shop took the sheet out; the shop reads which of its people it was.
+- **Deleting an account** takes the name off its sheets ("—"). Sums and numbers stay, because they are the other side's as well.
+- Register and tax number are what the shop typed; nobody checks them. **The sheet is not connected to the tax authority.** What a shop has to register there, and how long sheets have to be kept, is for an accountant and the law firm.
+- **The website**: "my invoices" (`offers.html#bills`), one of them (`#bill=ID`), and the check (`#receipt`, without an account). The admin's page is "Invoices". The app has no page for it yet.
+
+### 27.1 Acceptance, added to the list
+
+95. Every handover with a total has exactly one sheet, also when the request is sent twice or the handover arrives later from a phone without a connection.
+96. Two handovers of one shop in the same moment get two numbers, one after the other, with none left out.
+97. Nobody but the two sides opens a sheet, and a wrong code says nothing about other sheets.
+98. Every PDF that leaves the server has its line: the account, the time, the language.
+
+## 28. Messages that arrive at once (added 1 Jan 2027)
+
+Asked for by the owner: a message is there at once, with "is writing", "read" and "online"; it holds many people and a weak network; and everybody can close and open their own chat.
+
+**Messages themselves go over HTTP, as in section 10.** One open line per page only says that there is something new. So nothing is lost when the line breaks: the page asks for what came after the last message it has, and a message that is sent twice has one `client_id` and stands there once.
+
+### 28.1 The line
+
+`GET /live` (WebSocket). The first thing the page sends, within 10 s, is its access token; it is never part of an address.
+
+```ts
+// page -> server
+{type: "hello", token} {type: "open", conversation_id} {type: "leave"} {type: "typing"} {type: "ping"}
+// server -> page
+{type: "ready"} {type: "pong"}
+{type: "open", conversation_id, online: bool} {type: "refused", conversation_id}
+{type: "message", conversation_id, title, message: Message}
+{type: "read", conversation_id, read_to} {type: "typing", conversation_id} {type: "online", conversation_id, online}
+{type: "refresh", conversation_id}        // how the conversation stands has changed: ask again
+{type: "notice", notice: {type, data, created_at}}   // section 29: every notice of the inbox, the moment it is kept
+```
+
+| Closed with | Why | The page |
+|---|---|---|
+| 4401 | the token is not valid, or the session has ended | renews it and comes back, or signs out |
+| 4408 | nothing heard for 90 s, or no `hello` | comes back |
+| 4429 | too many words (30 in 10 s), or too many new lines from one address | waits longer |
+| 1013 | `LIVE_CONNECTIONS` are open (5,000 in each process; 0 switches the line off) | waits longer, and asks as before |
+| 1012 | the server stops | comes back after a moment, each page after a different one |
+
+- A word is at most 4,096 characters. "Is writing" is passed on once in 1.5 s at most and disappears by itself.
+- Between several servers the news travels through PostgreSQL (`LISTEN`, `NOTIFY` on `lamma_live`): no further service is needed. Only numbers of conversations and people are in it, never a text.
+- **Online** means: has the offers page open in front of them. A page that lies in the background for a minute closes its line. There is no "last seen".
+- "Read", "is writing" and "online" of a shop are those of the shop. Which of its people it was is not said.
+- **Without a line** (an old browser, a network that lets none through, a full server) the page asks every few seconds, as before.
+
+### 28.2 Closing the chat
+
+- `Me`, `Provider` (for its members) `+= { chat_open: bool }`, changed with `PATCH /users/me` and `PATCH /providers/{id}`. Open at the beginning. A home is closed and opened with its person.
+- With one side closed, writing answers 403 `CHAT_CLOSED` `{by}`, and opening a new conversation does too. What was written stays and can be read.
+- **While something is reserved between the two, both can write**, also with a closed chat: they have to find each other at the handover.
+- Whoever has closed their chat is not shown as online.
+- Both pages hear of it at once.
+
+### 28.3 The website
+
+What somebody writes stands there at once, with a clock until the server has it, then one tick, then "read". Without a network it waits in the browser for as long as the tab is open (also when the page is loaded again) and goes out in its order as soon as there is one. The switch is in "my messages". The app shows a closed chat and asks every 5 s; the line is not in it yet.
+
+### 28.4 Acceptance, added to the list
+
+99. Nobody hears anything of a conversation they are not part of, neither by opening it nor afterwards, and a suspended or signed-out person hears nothing more.
+100. A message that was sent several times stands there once, and what was written without a network arrives in its order.
+101. With a closed chat nobody writes, except two people between whom something is reserved.
+102. News reach a page that hangs on another server.
+103. The button in the e-mail signs in only the person to whose address it went, and only after one press where nobody asked for it.
+
+## 29. Tell me when this shop has something (added 1 Jan 2027)
+
+Asked for by the owner: to hear of it when a shop one likes puts something up, with a greatest distance from 1 to 40 km.
+
+**Only shops, never homes**, so that nobody keeps watch over where somebody lives. Only for people with an account: a visitor does not see the name of a shop.
+
+```ts
+Alerts { on: bool, km: 1..40, point: {lat, lng}|null, max_shops: 50,
+         shops: [ShopPin + { distance_m: int|null, within: bool }] }      // the newest choice first
+```
+
+| Method, path | Who | Body | Answer |
+|---|---|---|---|
+| GET `/users/me/alerts` | U | | `Alerts`; at the beginning on, 10 km, no point, no shops |
+| PATCH `/users/me/alerts` | U | any of `{on, km, point}`; `point: null` takes it away | `Alerts`; 422 outside Syria or outside 1 to 40 |
+| PUT, DELETE `/users/me/alerts/shops/{provider_id}` | U | | `Alerts`, the same when it is sent twice; 404 unknown or suspended; 422 a home or my own shop; 403 `BLOCKED`; 409 `FOLLOW_LIMIT` `{max}` |
+
+- **The distance is counted from a point the person puts on the map** (home or work), not from where they are at the moment: a closed page does not know that. Without a point every chosen shop counts as near.
+- **The point is kept only roughly**, to about a hundred metres, shown to nobody else, administrators included, and removed with the account. `distance_m` is rounded to a hundred metres for the same reason.
+- **A new offer** (also one that goes up after somebody has paid for others, section 23) leaves a note for its shop, and the worker tells the followers a thousand at a time. So putting an offer up takes as long for a shop with many followers as for one with none.
+- **The first offer is told at once. What the same shop puts up in the quarter of an hour after that is told together**, in one notice: `shop_news` `{provider_id, listing_id, name, title, count}`. `listing_id` and `title` are those of the newest one; `count` is how many.
+- Nobody hears of a shop that is further away than they chose, that is suspended, or with whom they have blocked one another. An offer that is over by the time its turn comes is left out.
+- **Every notice, of whatever kind, also goes over the open line (28.1)** once it is kept, with everything it says, so a page needs no request to show it. Also what the worker writes, when it runs as a process of its own.
+- With the page closed nothing is sent out: that needs push (the app) or an e-mail service. It waits in the inbox.
+
+### 29.1 The website
+
+- **A bell at the top** for whoever is signed in, with the number of notices they have not seen. It replaces the strip above the list and the number beside the name. `offers.html#news` lists them all, each with its way there, and marks them as seen.
+- **"Tell me"** beside the name of the shop: on the page of an offer and on the shop on the map.
+- `offers.html#alerts`: on and off, the map with the point and a circle that grows with the slider, and the shops with their distance. A shop that is too far away says so and offers the distance that would reach it.
+- `offers.html#shop={provider_id}`: what one shop offers.
+- The app shows the notice and opens the offer. Choosing shops is on the website only, so far.
+
+### 29.2 Acceptance, added to the list
+
+104. Whoever is further away than they chose hears nothing, and hears of the next offer after they have moved the point or the slider.
+105. Five offers within a quarter of an hour are two notices at most, and none of the five is lost.
+106. Nobody is told twice and nobody is left out when the worker stops halfway.
+107. Homes cannot be chosen, and no answer of the server holds the point of somebody else.
+
+## 30. Asking in one's own words (added 1 Jan 2027)
+
+Asked for by the owner: help with searching, and answers about the site. **The typing field is off until a key is set** (`AI_PROVIDER`, `AI_MODEL` and the key, `.env.example` section 9) and says "soon" until then. The questions and answers below it are there for everybody, without a key and without an account.
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/ask` | U | `{text: 2-200 characters}` | `{search: Wanted\|null, topics: string[] (max 3)}` |
+
+```ts
+Wanted { q: string|null, category: string|null, offer_type: "sale"|"free"|null, governorate: string|null,
+         near: boolean, max_price: Money|null, sort: "nearest"|"ending_soon"|"newest"|"discount"|null }
+```
+
+- **The machine only sorts, it never answers.** It turns the sentence into filters that `GET /listings` takes, or names answers that were written beforehand (`website/market/help.js`). None of its own words is shown, except the name of a product, which goes into the person's search field. So it can promise nothing, and nobody can talk it into saying anything.
+- Both empty: it was not understood. `search` and `topics` may both be filled.
+- Only categories, governorates and topics of ours get through; the name of a product has at most 40 characters. If a place is named, `near` is false.
+- The names of the topics are in `services/asks.py`. A test keeps them equal to those in `help.js`.
+- 501 `FEATURE_OFF` without a key, 503 `SERVICE_UNAVAILABLE` when the service does not answer, 429 `RATE_LIMITED`. Each person and the whole installation have a daily limit, with the same numbers as section 22 and counted apart.
+- The service gets the sentence, without e-mail addresses and without numbers of seven digits and more. Nothing about the person, and not where they are. The sentence is neither kept nor written to the log.
+
+### 30.1 On the website
+
+- **"Ask Lamma"** beside the heading of the offers; `offers.html#help` opens it and `#help={topic}` opens one answer. Also from the end of the first page and from the account.
+- Words of buttons inside an answer come from `words.js`, so that an answer always says what the button says.
+- A wish leads straight to the list. Its filters stand there and can be changed; the highest price is a button that takes itself away. If nothing has that name, the list shows the whole kind and says so.
+- `near` asks the browser for the place, as "Near me" does. The list goes on beyond 25 km, and says where that begins.
+
+### 30.2 Acceptance, added to the list
+
+108. Without a key the field is locked, the route answers 501, and every answer can be read, also without an account.
+109. Whatever the service answers, only filters and topics of ours reach the page, and no sentence of its own.
+110. A phone number and an e-mail address in a question do not leave the server.
+111. Every topic the server knows has its answer on the website in both languages.
+
+## 31. Shipping companies (added 1 Jan 2027)
+
+Asked for by the owner: everything ready, and **the button locked** ("soon") until there are companies to work with. `SHIPPING=true` opens it. His rules: the seller says which companies they work with, the customer picks one of them when reserving, either may step back until the company has the goods, and **the customer pays the company's fee, by hand, when it arrives**.
+
+**Who decides what**
+
+| | Who | Until when |
+|---|---|---|
+| Which companies there are | the administrator, in the admin pages. None is made up, none is in the code | any time; a reservation keeps the company it has |
+| Which of them carry this offer | the seller, on the offer | any time; a reservation keeps the company it has |
+| Which one brings it, and to where | the customer, when reserving | changes it until the company has the goods |
+| To cancel | either side, the seller with a reason | until the company has the goods |
+| That the company has it | the seller, with the number on the slip if there is one | |
+| That it arrived | the customer | |
+| That it came back | the seller | while it is on its way |
+
+**What is paid.** No money passes through Lamma. At the door the customer gives the company two things: its fee, and the price of the goods, which the company brings to the seller. So nobody pays before they have it in their hands, and **an offer with a price can only go with a company that collects for the seller** (`collects`). The fee is between the customer and the company: it is not part of `total_price` and not on the seller's invoice. `fee_same` and `fee_other` are what the company charges from, within one governorate and into another, for information.
+
+```ts
+Carrier { id, name_ar, name_en, phone: string|null, governorates: GovernorateCode[], days: 1-14,
+          to_door: bool, collects: bool, cold: bool, fee_same: Money|null, fee_other: Money|null }
+AdminCarrier = Carrier + { is_on: bool, offers: int, on_the_way: int }
+
+ListingInput += { carriers?: uuid[] (max 20) }
+Listing      += { carriers: Carrier[],            // those that can take it today; empty while locked
+                  carrier_ids: uuid[]|null }      // what the seller has chosen, for the seller only
+Card, Teaser += { ships: bool }
+ShippingTo   { carrier_id, governorate, town: 2-80, office: bool = false, name: 2-60, phone,
+               address?: { street?, building?, floor?, landmark? } }
+POST /claims += { shipping?: ShippingTo }         // instead of delivery
+Claim.shipping: { carrier: Carrier, governorate: string|null, town: string|null, office: bool,
+                  name: string|null, fee_from: Money|null, sent_at: Ts|null, ref: string|null } | null
+Claim.delivery                                    // then the address and the phone, as in section 20, with fee "0"
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/carriers` | U | `{items: Carrier[], mine: uuid[]}`. `mine`: what I chose for my newest offer that is shipped, to begin with. 501 `FEATURE_OFF` while locked |
+| PUT `/claims/{id}/shipping` | receiver | `ShippingTo`: another company, another address. 409 `ALREADY_SENT` |
+| POST `/claims/{id}/sent` | giver | `{ref?: 0-40}`. The company has it. Sent again, it only corrects the number |
+| POST `/claims/{id}/returned` | giver | It came back: the claim is cancelled (`returned`), the units are free again, and it is nobody's fault |
+| GET, POST `/admin/carriers` | admin | `{open: bool, items: AdminCarrier[]}`: all of them, also those that are off, and whether shipping is open. Works while locked, so that the companies can be there first; a new one |
+| PATCH `/admin/carriers/{id}` | admin | any of its fields, `is_on` among them |
+
+### 31.1 Rules
+
+- **A company can take an offer** when it serves the seller's governorate, `collects` if there is a price, is `cold` for meat, fish, dairy and frozen food, and would arrive before the expiry date: more than `days` days are left. Cooked food is never shipped. A portion somebody paid for (section 23) is not shipped either. Choosing a company that cannot take it: 422 `carriers`. If that changes later, the company is left out of the offer.
+- It brings to the governorates it serves. `to_door: false`: only to its office there. With `office: true` the town is enough, otherwise a street or something near it is needed.
+- **The seller has 48 hours** from the reservation, or from the first day of the offer, to give it to the company, and no longer than to arrive in time. After that it ends as `not_sent`: units free, both told, no mark against the customer. If the company did get it in time and the seller only says so later, it counts after all within 48 hours, as long as the units are still there.
+- **From `sent` on** the goods have left: they no longer count as reserved, the offer can be taken down, and the customer is free for other reservations. Nobody can cancel or change, and there is no number and no QR code to show (409 `ALREADY_SENT` for the giver).
+- **The customer says that it arrived** (`POST /claims/{id}/handover`, `attest`). Both have now spoken, so it is complete at once, strength 2, as if the giver had confirmed.
+- **Not a word for 7 days**: the handover is written down on the seller's word (strength 1) and the customer is asked. They have 72 hours to say no, and then a person looks into it. Without an answer it stays at strength 1 and counts for nobody's trust.
+- **Food that may be unsafe** (section 7): a parcel on its way is cancelled too, and its receiver is warned like everybody who has already collected.
+- The home of a seller is not shown to a customer who has it shipped, and a home sees name, door and phone only once it has agreed. Name, address and phone go 48 hours after the end, as in section 20.
+- Switching the whole thing off, or one company, stops new choices only. What is reserved or on its way goes on.
+- Audit line: `claimed` and `accepted` as before, then `shipping_changed`, `shipped` (company, number on the slip), `returned`. Notice `shipping` `{claim_id, listing_id, title, state: "changed"|"sent"|"returned"|"late"|"ask", company_ar, company_en, ref?}`.
+
+### 31.2 The website
+
+- While locked, the seller's form and the page of an offer show the choice with "soon" beside it, and it cannot be pressed. In the sample as well.
+- The seller's form lists the companies, with those that cannot take this offer greyed out and why.
+- The customer picks the company, door or office, and sees what will be paid at the door before reserving.
+- "My pickups" and "my offers" say who has it now and what comes next. The app shows the claim, and the choice is on the website only, so far.
+
+### 31.3 Acceptance, added to the list
+
+112. While locked nothing can be shipped, on no route, and the choice is visible and cannot be pressed.
+113. The fee of a company appears in no total and on no invoice.
+114. Until the company has it either side can cancel and the customer can change; afterwards neither can, and the units go back only when the seller says that it came back.
+115. A customer who never answers loses nothing, and neither does one whose seller never sent it.
+116. An offer with a price is never shipped with a company that does not collect, food that needs cold never with one that does not keep it cold, and nothing with one that would arrive after the date.
+117. Nobody but the two of them sees name, address and phone, and 49 hours after the end they are in no table.

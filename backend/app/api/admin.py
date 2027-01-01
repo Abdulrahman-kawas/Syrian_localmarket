@@ -33,6 +33,7 @@ from app.schemas.admin import (
 from app.schemas.catalog import ListingOut, OwnerCard
 from app.schemas.common import NO_NUL
 from app.services import admin, reports, trace
+from app.services.audit import audit
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -92,7 +93,7 @@ def get_trace(
             limit=limit,
             cursor=cursor,
         )
-    admin.audit(db, who, "trace_read", kind, target)
+    audit(db, who, "trace_read", kind, target)
     db.commit()
     return result
 

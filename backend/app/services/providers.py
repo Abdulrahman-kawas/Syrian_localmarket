@@ -10,8 +10,11 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import live
 from app.core import clock
+from app.core.address import line, street_key
 from app.core.config import settings
+from app.core.email import email_key
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
 from app.core.text import normalize_landline, normalize_phone
@@ -19,14 +22,16 @@ from app.geo import Coverage, area_name, coverage, home_public_point, tile_of
 from app.models import Listing, Media, Provider, ProviderMember, User
 from app.reference import INDIVIDUAL
 from app.schemas.catalog import ProviderIn, ProviderPatch
-from app.services import media
-from app.services.accounts import required_phone
-
+from app.schemas.common import AddressIn
+from app.services import media, trust, verification
+from app.services.accounts import proven_holder, required_phone
+from app.services.notices import member_ids
 
 # --- Who may act --------------------------------------------------------------
-def role_in(db: Session, provider_id: uuid.UUID, user: User | None) -> str | None:
-    if user is None:
-        return None
+_NO_BILLING = {"legal_name": None, "register_no": None, "tax_no": None}
+
+
+def role_in(db: Session, provider_id: uuid.UUID, user: User) -> str | None:
     return db.scalar(
         select(ProviderMember.role).where(
             ProviderMember.provider_id == provider_id, ProviderMember.user_id == user.id
@@ -61,13 +66,18 @@ def syrian_point(lat: float, lng: float) -> Coverage:
 
 
 def _move(provider: Provider, lat: float, lng: float) -> None:
+    provider.lat, provider.lng = lat, lng
+    where = place_of(lat, lng, private=provider.kind == INDIVIDUAL)
+    provider.governorate, provider.area_ar, provider.area_en = where
+
+
+def place_of(lat: float, lng: float, *, private: bool) -> tuple[str, str, str]:
+    """Governorate and area. A private place is named after its public point, so that the
+    name of the area cannot say more than the point does."""
     governorate = syrian_point(lat, lng).governorate
     assert governorate
-    provider.lat, provider.lng, provider.governorate = lat, lng, governorate
-    # Named after the public point, so the name of a home's area cannot say more than it.
-    seen = home_public_point(lat, lng) if provider.kind == INDIVIDUAL else (lat, lng)
-    area = area_name(*seen, governorate)
-    provider.area_ar, provider.area_en = area.name_ar, area.name_en
+    area = area_name(*(home_public_point(lat, lng) if private else (lat, lng)), governorate)
+    return governorate, area.name_ar, area.name_en
 
 
 def household(db: Session, user: User, lat: float, lng: float) -> Provider:
@@ -90,6 +100,7 @@ def household(db: Session, user: User, lat: float, lng: float) -> Provider:
             kind=INDIVIDUAL,
             phone_public=False,
             handovers_count=0,
+            checked_at=user.checked_at,
             created_at=now,
             **fresh,
         )
@@ -116,7 +127,7 @@ def get(db: Session, provider_id: uuid.UUID) -> Provider:
     return provider
 
 
-def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, Any]:
+def describe(db: Session, provider: Provider, viewer: User) -> dict[str, Any]:
     role = role_in(db, provider.id, viewer)
     home = provider.kind == INDIVIDUAL
     lat, lng = provider.lat, provider.lng
@@ -124,12 +135,15 @@ def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, 
         lat, lng = home_public_point(lat, lng)
     photo = db.get(Media, provider.photo_id) if provider.photo_id else None
     may_see_phone = provider.phone_public or role is not None
+    inside = role is not None or viewer.role == "admin"
+    owner = db.get_one(User, provider.owner_id)
     return {
         "id": provider.id,
-        "name": provider.name,
+        "name": owner.alias if home else provider.name,
         "kind": provider.kind,
         "governorate": provider.governorate,
         "area": {"name_ar": provider.area_ar, "name_en": provider.area_en},
+        "address": None if home else provider.address,
         "address_note": None if home else provider.address_note,
         "photo": media.describe(photo) if photo else None,
         "phone": provider.phone if may_see_phone and not home else None,
@@ -138,6 +152,12 @@ def describe(db: Session, provider: Provider, viewer: User | None) -> dict[str, 
         "member_since": provider.created_at,
         "location": {"lat": lat, "lng": lng, "exact": not home},
         "my_role": role,
+        "trust": trust.of_provider(provider, owner),
+        "verify_by": verification.verify_by(provider) if inside else None,
+        "verify_pending": verification.pending(db, provider) if inside else None,
+        "pay_to": (provider.pay_to or []) if role is not None and not home else None,
+        "billing": (provider.billing or _NO_BILLING) if role is not None and not home else None,
+        "chat_open": provider.chat_open if role is not None and not home else None,
     }
 
 
@@ -150,6 +170,20 @@ def business_phone(raw: str) -> str:
     return phone
 
 
+def _address(address: AddressIn) -> dict[str, str | None]:
+    """Many streets have no name on any sign, so something to look out for is enough."""
+    if not address.street and not address.landmark:
+        raise invalid("address", "a street or a landmark is needed")
+    return address.model_dump()
+
+
+def _stands_at(provider: Provider, address: dict[str, str | None] | None) -> None:
+    provider.address = address
+    provider.street_key = street_key(address["street"]) if address else None
+    if address:
+        provider.address_note = line(address)
+
+
 def create(db: Session, user: User, data: ProviderIn) -> dict[str, Any]:
     provider = Provider(
         owner_id=user.id,
@@ -160,7 +194,9 @@ def create(db: Session, user: User, data: ProviderIn) -> dict[str, Any]:
         phone_public=data.phone_public,
         photo_id=_photo(db, user, data.photo_media_id),
         handovers_count=0,
+        verify_from=clock.utcnow(),
     )
+    _stands_at(provider, _address(data.address) if data.address else None)
     _move(provider, data.lat, data.lng)
     db.add(provider)
     db.flush()
@@ -184,23 +220,67 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
     # while we wait for it.
     open_offers = _lock_open_offers(db, provider_id)
     given = patch.model_fields_set
-    for field in ("name", "kind", "lat", "lng", "phone_public"):
+    for field in ("name", "kind", "lat", "lng", "phone_public", "chat_open"):
         if field in given and getattr(patch, field) is None:
             raise invalid(field, "cannot be empty")
     if ("lat" in given) != ("lng" in given):
         raise invalid("lng" if "lat" in given else "lat", "send both or neither")
+    address = _address(patch.address) if patch.address else None
+    changed = set()
+    if address:
+        given.discard("address_note")  # the line is made of the parts
     for field in given & {"name", "kind", "address_note", "phone_public"}:
-        setattr(provider, field, getattr(patch, field))
+        if getattr(provider, field) != getattr(patch, field):
+            changed.add(field)
+            setattr(provider, field, getattr(patch, field))
+    if "address_note" in changed and address is None:
+        _stands_at(provider, None)  # only the line was typed: the parts are out of date
     if "phone" in given:
         provider.phone = business_phone(patch.phone) if patch.phone else None
+    if "pay_to" in given:
+        provider.pay_to = [account.model_dump() for account in patch.pay_to or []] or None
+    if "billing" in given:
+        typed = patch.billing.model_dump() if patch.billing else {}
+        provider.billing = {key: typed.get(key) or None for key in _NO_BILLING}
     if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
         provider.photo_id = _photo(db, user, patch.photo_media_id)
+    if "chat_open" in given and patch.chat_open is not None:
+        provider.chat_open = patch.chat_open
+    lost = verification.loses_mark(provider, changed)
+    asked = verification.forget_move(db, provider) if lost else None
+    if asked and "lat" not in given:
+        # Without the mark there is nothing left to protect: it stands where it asked to.
+        _move(provider, asked["to"]["lat"], asked["to"]["lng"])
+        address = address or asked["address"]
+    waits = False
     if patch.lat is not None and patch.lng is not None:
-        _move(provider, patch.lat, patch.lng)
+        syrian_point(patch.lat, patch.lng)
+        to = (patch.lat, patch.lng)
+        waits = not lost and verification.ask_to_move(db, provider, user, to, address)
+        if not waits:
+            _move(provider, *to)
+    if address and not waits:
+        _stands_at(provider, address)
+    if lost:
+        verification.start_again(provider)
     db.flush()
     _update_offers(db, provider, open_offers)
     db.commit()
+    if "chat_open" in given:
+        live.again(member_ids(db, provider_id))
+    if lost:
+        verification.catch_up(db, provider)
     return describe(db, provider, user)
+
+
+def settle(db: Session, provider: Provider, move: dict[str, Any]) -> None:
+    """An administrator agreed to the new place of a verified business (contract 19.2)."""
+    open_offers = _lock_open_offers(db, provider.id)
+    _move(provider, move["to"]["lat"], move["to"]["lng"])
+    if move["address"]:
+        _stands_at(provider, move["address"])
+    db.flush()
+    _update_offers(db, provider, open_offers)
 
 
 def _lock_open_offers(db: Session, provider_id: uuid.UUID) -> Sequence[uuid.UUID]:
@@ -224,6 +304,8 @@ def _update_offers(db: Session, provider: Provider, open_offers: Sequence[uuid.U
             .values(
                 provider_name=provider.name,
                 provider_kind=provider.kind,
+                provider_checked=provider.checked_at is not None,
+                address=provider.address,
                 address_note=provider.address_note,
                 governorate=provider.governorate,
                 area_ar=provider.area_ar,
@@ -255,21 +337,28 @@ def members(db: Session, provider_id: uuid.UUID, user: User) -> list[dict[str, A
 def _member(user: User, member: ProviderMember) -> dict[str, Any]:
     return {
         "user_id": user.id,
-        "first_name": user.first_name,
-        "last_name": user.last_name,
+        "first_name": user.shown_name,
+        "last_name": "" if user.alias else user.last_name,
         "role": member.role,
         "added_at": member.added_at,
     }
 
 
-def add_member(db: Session, provider_id: uuid.UUID, user: User, phone: str) -> dict[str, Any]:
+def add_member(
+    db: Session, provider_id: uuid.UUID, user: User, *, phone: str | None, email: str | None
+) -> dict[str, Any]:
+    """Only by what that person has proven: anybody can type somebody else's number."""
+    if (phone is None) == (email is None):
+        raise invalid("email", "send either email or phone")
     provider = get(db, provider_id)
     require_member(db, provider_id, user, owner=True)
     if provider.kind == INDIVIDUAL:
         raise AppError("FORBIDDEN", "A household has no staff")
-    person = db.scalars(
-        select(User).where(User.phone == required_phone(phone), User.verified_at.is_not(None))
-    ).first()
+    person = (
+        proven_holder(db, User.phone, required_phone(phone))
+        if phone
+        else proven_holder(db, User.email_key, email_key(email or ""))
+    )
     if person is None or person.suspended_at:
         raise AppError("NOT_FOUND")
     db.execute(

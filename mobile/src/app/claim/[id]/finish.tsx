@@ -35,7 +35,7 @@ export default function FinishScreen() {
   const query = useClaim(id);
   if (!query.data) {
     return (
-      <Screen title={t('claim.finish')}>
+      <Screen flush title={t('claim.finish')}>
         <Loading error={query.error} onRetry={() => void query.refetch()} />
       </Screen>
     );

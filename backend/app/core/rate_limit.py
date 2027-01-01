@@ -220,9 +220,19 @@ _BUDGETS: dict[str, tuple[int, int]] = {
     "listing": (30, 3600),
     "media": (60, 3600),
     "message": (60, 600),
+    "complaint": (5, 3600),
+    "complaint_ip": (30, 3600),
+    "paid": (10, 86400),
+    "invoice": (60, 3600),
+    "invoice_check": (60, 3600),
+    "draft": (settings.ai_daily_limit_per_user, 86400),
+    "draft_total": (settings.ai_daily_limit_total, 86400),
+    "ask": (settings.ai_daily_limit_per_user, 86400),
+    "ask_total": (settings.ai_daily_limit_total, 86400),
 }
 _ANONYMOUS_PER_MINUTE = 300
 _SIGNED_IN_PER_MINUTE = 600
+_SHOPS_PER_MINUTE = 60
 
 
 def spend(scope: str, identity: object) -> None:
@@ -235,10 +245,36 @@ def spend(scope: str, identity: object) -> None:
         _refuse(wait)
 
 
-def account_attempt(request: Request, identifier: object) -> None:
+def network(request: Request) -> str:
+    """Where a call comes from, as a keyed hash that may be stored."""
+    return hashed_key("network", limiter_identity(request))
+
+
+def account_attempt(request: Request, identifier: object = None) -> None:
     """Sign-up, login, codes: a budget per address and a tighter one per account."""
     spend("account_ip", limiter_identity(request))
-    spend("account", identifier)
+    if identifier is not None:
+        spend("account", identifier)
+
+
+def shops_limit(request: Request, user_id: object | None) -> None:
+    """So that the list of all shops cannot simply be copied (contract 19.2). Members count
+    for themselves: a whole town may share the address of its mobile network."""
+    if not settings.rate_limit_enabled:
+        return
+    who = f"user:{user_id}" if user_id else f"ip:{limiter_identity(request)}"
+    wait = _memory.hit(f"shops:{who}", _SHOPS_PER_MINUTE, 60)
+    if wait > 0:
+        _refuse(wait)
+
+
+def live_limit(identity: str) -> None:
+    """New live lines from one address. A whole town may share it, so the number is high."""
+    if not settings.rate_limit_enabled:
+        return
+    wait = _memory.hit(f"live:{identity}", _ANONYMOUS_PER_MINUTE, 60)
+    if wait > 0:
+        _refuse(wait)
 
 
 async def flood_limit(request: Request) -> None:

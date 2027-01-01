@@ -14,13 +14,13 @@ import { StripedCourse } from './Course';
 import { Joint } from './Joint';
 
 /** Header of every inner screen: quiet stone, with the governorate only in the thin course below. */
-export function ScreenHeader({ title, back, action }: ScreenHeaderProps) {
+export function ScreenHeader({ title, back, action, column }: ScreenHeaderProps) {
   const { colors, scheme } = useTheme();
   const { top } = useSafeAreaInsets();
   return (
     <View style={{ backgroundColor: colors.ground, paddingTop: top }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <View style={styles.bar}>
+      <View style={[styles.bar, column ? { width: '100%', maxWidth: column, alignSelf: 'center' } : null]}>
         {back ? (
           <Press
             onPress={back.onPress}

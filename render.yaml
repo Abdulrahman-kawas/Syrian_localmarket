@@ -1,0 +1,25 @@
+# A trial for a few friends at render.com, free of charge: one web service and one database.
+# How to, in Arabic: deploy/trial/README.md. Not for real operation: that is infra/.
+databases:
+  - name: lamma-trial-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+    ipAllowList: []            # reachable from the web service only
+services:
+  - type: web
+    name: lamma-trial
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/trial/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    autoDeployTrigger: "off"   # a new version goes up only when you press the button
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: lamma-trial-db, property: connectionString }
+      - key: TRIAL_SECRET
+        generateValue: true
+      - key: SEED_ADMIN_PASSWORD
+        generateValue: true    # for /admin/, shown in the service under Environment

@@ -362,7 +362,7 @@ def test_leaving_erases_the_person_but_not_what_was_handed_over(world: World) ->
     ok(leave(receiver), 204)
     refused(giver.request("GET", "/users/me"), "UNAUTHORIZED")
     refused(_login(world.client, giver.phone, "demo12345"), "INVALID_CREDENTIALS")
-    refused(world.client.get(f"/api/v1/listings/{extra['id']}"), "NOT_FOUND")
+    refused(world.look(f"/listings/{extra['id']}"), "NOT_FOUND")
     left = _scalar(
         "SELECT count(*) FROM users WHERE id IN (:a, :b)"
         " AND phone IS NULL AND email IS NULL AND deleted_at IS NOT NULL",

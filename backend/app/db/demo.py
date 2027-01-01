@@ -3,6 +3,8 @@
 Everything is made through the same services as real offers and handovers, so every rule
 and every custody record is real. Run it again whenever offers have run out: what is
 still live stays, the rest is posted anew. Refused in production.
+
+The website beside this folder lends its photographs and the streets of the cities.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import sys
 import uuid
 from collections.abc import Iterable
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -23,29 +26,47 @@ from sqlalchemy.orm import Session
 from app.core import clock, proof, security
 from app.core.config import settings
 from app.core.errors import AppError
+from app.db import demo_market
 from app.db.demo_data import (
     ALEPPO_BAKERY,
     BAKERY,
     FACTORY,
     MARKET,
+    PHOTOS,
     REGIONS,
     SAKBEH,
     Food,
 )
 from app.db.session import SessionLocal
 from app.geo import governorate_at
+from app.geo import streets as street_data
 from app.geo.places import Place, places
-from app.models import Claim, Listing, Provider, Report, User
+from app.media.upload import process_upload
+from app.models import Claim, GeoStreet, Listing, Media, Provider, Report, User
 from app.reference import INDIVIDUAL, LIVE_STATES
-from app.schemas.catalog import ListingInput, MemberIn, ProviderIn
+from app.schemas.catalog import ListingInput, ProviderIn
 from app.schemas.claims import ClaimIn, HandoverEvent, ReportIn
+from app.schemas.common import AddressIn
 from app.schemas.messages import ConversationIn, MessageIn
-from app.services import claims, handover, listings, messages, providers
+from app.schemas.paid import GiftIn, PaidIn, SentIn
+from app.services import claims, handover, listings, media, messages, paid, providers, streets
 
+# The people of the stories. Everybody else is ``p<end of the number>@example.com``.
+_MAIL = {
+    "900000000": "admin@example.com",
+    "900000001": "layla@example.com",
+    "900000002": "samia@example.com",
+    "900000003": "abdulrahman@example.com",
+    "900000004": "yusuf@example.com",
+    "900000005": "samer@example.com",
+}
 PASSWORD = "demo12345"  # noqa: S105 - printed in the README, and refused in production
-ADMIN_EMAIL = "admin@localmarket.dev"
+ADMIN_EMAIL = _MAIL["900000000"]
 # An offer that ends sooner than this is posted again.
 STILL_GOOD = timedelta(hours=1)
+WEBSITE = Path(__file__).resolve().parents[3] / "website"
+# A shop stands in the nearest street with a name, if there is one this close.
+_STREET_M = 400
 _NAMES = uuid.UUID("6f1f4a0e-1d1b-4d53-9a51-0d6c1f0a5e01")
 
 
@@ -81,6 +102,8 @@ class _People:
             self._db.add(user)
         elif user.role != "admin":
             user.password_hash = self._hash
+        user.email = _MAIL.get(number, f"p{number[-4:]}@example.com")
+        user.email_verified_at = user.email_verified_at or clock.utcnow()
         user.suspended_at = user.free_paused_until = user.home_claims_paused_until = None
         self._db.flush()
         self._db.execute(
@@ -99,7 +122,7 @@ class _People:
         if settings.seed_admin_password or not existed:
             made = settings.seed_admin_password or secrets.token_urlsafe(12)
             admin.password_hash = security.hash_password(made)
-        admin.role, admin.email, admin.email_verified_at = "admin", ADMIN_EMAIL, clock.utcnow()
+        admin.role = "admin"
         self._db.commit()
         return made
 
@@ -123,20 +146,57 @@ def _beside(place: Place, name: str) -> tuple[float, float]:
     return place.lat, place.lng
 
 
+def _in_a_street(db: Session, lat: float, lng: float) -> tuple[float, float, dict[str, str]]:
+    """In front of a door, not in the middle of a block of houses."""
+    found = streets.nearest(db, lat, lng, _STREET_M)
+    if found is None or governorate_at(found[1], found[2]) != governorate_at(lat, lng):
+        return lat, lng, {"landmark": "عالشارع الرئيسي"}
+    name, lat, lng = found
+    # Always the same number for the same door.
+    return lat, lng, {"street": name, "building": str(1 + round(lat * 1e6) % 60)}
+
+
+# --- What the website lends ---------------------------------------------------
+def _borrow(db: Session, website: Path | None, admin: User) -> None:
+    if website is None:
+        return
+    if (website / "streets").is_dir() and db.scalar(select(GeoStreet.id).limit(1)) is None:
+        street_data.store(db, street_data.read_packs(website / "streets"))
+    for name in sorted(set(PHOTOS.values())):
+        photo = website / "photo" / f"{name}.webp"
+        media_id = _key(f"photo {name}")
+        if photo.is_file() and db.get(Media, media_id) is None:
+            stored = process_upload(photo.read_bytes(), "image/webp", media_id)
+            media.add(db, admin, media_id, stored)
+
+
+def _with_photo(db: Session, listing_id: uuid.UUID, food: Food) -> Listing:
+    """Everybody uses the same few photographs, so they belong to the administrator. That
+    is why they are put on here and not sent with the offer."""
+    listing = db.get_one(Listing, listing_id)
+    media_id = _key(f"photo {PHOTOS.get(food.title)}")
+    if food.title in PHOTOS and db.get(Media, media_id) is not None:
+        listing.media_ids = [media_id]
+        db.commit()
+    return listing
+
+
 # --- Giving -------------------------------------------------------------------
 def _shop(db: Session, owner: User, kind: str, name: str, where: Place) -> Provider:
     found = db.scalars(select(Provider).filter_by(owner_id=owner.id, name=name)).first()
     if found:
         found.suspended_at = None
+        if found.checked_at is None:
+            found.verify_from, found.verify_told = clock.utcnow(), None
         db.commit()
         return found
-    lat, lng = _beside(where, name)
+    lat, lng, address = _in_a_street(db, *_beside(where, name))
     data = ProviderIn(
         name=name,
         kind=kind,  # type: ignore[arg-type]
         lat=lat,
         lng=lng,
-        address_note=f"{where.name_ar}، الشارع الرئيسي",
+        address=AddressIn(quarter=where.name_ar, **address),
         phone=owner.phone,
     )
     return db.get_one(Provider, providers.create(db, owner, data)["id"])
@@ -148,6 +208,7 @@ def _live(db: Session, provider_id: uuid.UUID | None, title: str) -> Listing | N
         .where(
             Listing.provider_id == provider_id,
             Listing.title == title,
+            ~Listing.paid_forward,
             Listing.status.in_(("active", "reserved", "sold_out")),
             Listing.pickup_end > clock.utcnow() + STILL_GOOD,
         )
@@ -181,7 +242,9 @@ def _in_days(days: int) -> str:
     return (clock.today() + timedelta(days=days)).isoformat()
 
 
-def _sell(db: Session, member: User, shop: Provider, food: Food, hours: float) -> Listing:
+def _sell(
+    db: Session, member: User, shop: Provider, food: Food, hours: float, fee: int | None = None
+) -> Listing:
     found = _live(db, shop.id, food.title)
     if found:
         return found
@@ -191,9 +254,10 @@ def _sell(db: Session, member: User, shop: Provider, food: Food, hours: float) -
             "provider_id": shop.id,
             "price": food.price,
             "original_price": food.original,
+            "delivery": None if fee is None else {"pickup": True, "fee": fee},
         }
     )
-    return db.get_one(Listing, listings.create(db, member, data, uuid.uuid4())["id"])
+    return _with_photo(db, listings.create(db, member, data, uuid.uuid4())["id"], food)
 
 
 def _share(db: Session, giver: User, food: Food, where: Place, hours: float) -> Listing:
@@ -212,11 +276,15 @@ def _share(db: Session, giver: User, food: Food, where: Place, hours: float) -> 
             "feeds_people": 2,
             "lat": lat,
             "lng": lng,
-            "address_note": f"{where.name_ar}، جنب الجامع، البناية التانية",
+            "address": {
+                "quarter": where.name_ar,
+                "building": "البناية التانية",
+                "landmark": "جنب الجامع",
+            },
             "pickup_place": "landmark",
         }
     )
-    return db.get_one(Listing, listings.create(db, giver, data, uuid.uuid4())["id"])
+    return _with_photo(db, listings.create(db, giver, data, uuid.uuid4())["id"], food)
 
 
 def _region(db: Session, people: _People, index: int, code: str) -> None:
@@ -231,9 +299,13 @@ def _region(db: Session, people: _People, index: int, code: str) -> None:
     for turn, (kind, name, foods) in enumerate(shops):
         shop = _shop(db, owner, kind, name, spots[turn % len(spots)])
         for number, food in enumerate(foods):
-            # Most stay for days; the kitchens close tonight or tomorrow.
+            # Most stay for days; the kitchens close tonight or tomorrow. What has a real
+            # photograph ends today, because lists begin with what ends first.
             hours = 26 + 8 * number if kind == "restaurant" else 60 + 13 * number + 9 * turn
-            _sell(db, owner, shop, food, hours)
+            if food.title in PHOTOS:
+                hours = 5 + 2 * number + turn
+            # Every second product can also be brought to the door.
+            _sell(db, owner, shop, food, hours, 25 if number % 2 == 0 else None)
     for turn, name in enumerate(region.neighbours):
         giver = people.get(f"900001{index:02d}{turn + 2}", name)
         food = SAKBEH[(index * 2 + turn) % len(SAKBEH)]
@@ -282,9 +354,45 @@ def _damascus_story(db: Session, people: _People) -> str:
 def _aleppo_story(db: Session, people: _People) -> None:
     owner, helper = people.get("900000003", "عبد الرحمن"), people.get("900000004", "يوسف")
     shop = _shop(db, owner, "bakery", "فرن الشهباء", _spots("SY-HL")[0])
-    providers.add_member(db, shop.id, owner, MemberIn(phone=helper.phone or "").phone)
+    providers.add_member(db, shop.id, owner, phone=None, email=helper.email)
     for number, food in enumerate(ALEPPO_BAKERY):
-        _sell(db, helper if number % 2 else owner, shop, food, 70 + 20 * number)
+        first = _sell(db, helper if number % 2 else owner, shop, food, 70 + 20 * number)
+    # Ten different people have bought there, which is what makes a verified shop trusted.
+    if shop.people_count < len(REGIONS):
+        for index, region in enumerate(REGIONS.values()):
+            buyer = people.get(f"900001{index:02d}3", region.neighbours[1])
+            claim = claims.create(db, buyer, ClaimIn(listing_id=first.id), uuid.uuid4(), None)
+            handover.finish(db, claim["id"], helper, _proof(claim, "qr"))
+
+
+def _paid_story(db: Session, people: _People) -> Listing:
+    """Samia paid her baker for loaves that others take, and the baker has the money."""
+    region, samia = REGIONS["SY-DI"], people.get("900000002", "سامية")
+    owner = people.get(f"900001{list(REGIONS).index('SY-DI'):02d}1", region.owner)
+    for shop in db.scalars(select(Provider).where(Provider.checked_at.is_not(None))):
+        # Nobody can send money to these: they only show where an account stands.
+        shop.pay_to = shop.pay_to or [
+            {"service": "sham_cash", "label": None, "account": "TEST-0000", "holder": shop.name}
+        ]
+    db.commit()
+    bakery = db.scalars(select(Provider).filter_by(owner_id=owner.id, name=region.bakery)).one()
+    food = BAKERY[0]
+    found = db.scalars(
+        select(Listing).where(
+            Listing.provider_id == bakery.id,
+            Listing.paid_forward,
+            Listing.status.in_(("active", "reserved")),
+            Listing.pickup_end > clock.utcnow() + STILL_GOOD,
+        )
+    ).first()
+    if found:
+        return found
+    source = _live(db, bakery.id, food.title)
+    assert source
+    asked = paid.ask(db, samia, PaidIn(listing_id=source.id, quantity=5), uuid.uuid4())
+    paid.sent(db, asked["id"], samia, SentIn(way="hand"))
+    gift = paid.received(db, asked["id"], owner, GiftIn())["gift"]
+    return _with_photo(db, gift["id"], food)
 
 
 def _factory_story(db: Session, people: _People) -> int:
@@ -347,14 +455,21 @@ def _complain(db: Session, claim_id: uuid.UUID, taker: User) -> None:
 
 
 # --- The whole ----------------------------------------------------------------
-def fill(db: Session) -> dict[str, Any]:
+def fill(db: Session, website: Path | None = None) -> dict[str, Any]:
     people = _People(db)
     admin_password = people.admin()
+    admin = db.scalars(select(User).where(User.email == ADMIN_EMAIL)).one()
+    _borrow(db, website, admin)
     for index, code in enumerate(REGIONS):
         _region(db, people, index, code)
     samia = _damascus_story(db, people)
     _aleppo_story(db, people)
     takers = _factory_story(db, people)
+    marks = demo_market.verify(db, admin)
+    _paid_story(db, people)
+    demo_market.name_people(db)
+    names = demo_market.name_products(db, admin)
+    figures = demo_market.invent_figures(db, _spots)
     now = clock.utcnow()
     live = db.execute(
         select(Listing.governorate, func.count())
@@ -366,6 +481,9 @@ def fill(db: Session) -> dict[str, Any]:
         "admin_password": admin_password,
         "samia": samia,
         "takers": takers,
+        **marks,
+        "names": names,
+        "figures": figures,
         "live": {row[0]: row[1] for row in live},
     }
 
@@ -375,23 +493,32 @@ def _lines(result: dict[str, Any]) -> Iterable[str]:
     yield "  " + "  ".join(f"{code} {count}" for code, count in result["live"].items())
     yield f"Samia's claim on Layla's meal: {result['samia']}"
     yield f"People who collected from the factory: {result['takers']}"
+    yield f"Verified: {result['verified']} businesses, {result['waiting']} waiting for an answer"
+    yield f"Names of food that wait for the administrator: {result['names']}"
+    if result["figures"]:
+        yield f"Insights: {result['figures']} invented past offers, so that the page shows something"
     yield ""
-    yield f"Everybody signs in with the password {PASSWORD}"
-    yield "  +963900000001  Layla, shares meals in Damascus"
-    yield "  +963900000002  Samia, collects one of them"
-    yield "  +963900000003  Abd al-Rahman, bakery in Aleppo"
-    yield "  +963900000004  Yusuf, works in that bakery"
-    yield "  +963900000005  Samer, factory in Rif Dimashq"
+    yield "Example accounts. Without an e-mail sender the code to sign in is in the answer;"
+    yield f"with PASSWORD_SIGN_IN=all the password {PASSWORD} works too."
+    who = (
+        "Layla, shares meals in Damascus",
+        "Samia, collects one of them",
+        "Abd al-Rahman, bakery in Aleppo",
+        "Yusuf, works in that bakery",
+        "Samer, factory in Rif Dimashq",
+    )
+    for number, text in enumerate(who, 1):
+        yield f"  {_MAIL[f'90000000{number}']:<24} +96390000000{number}  {text}"
     secret = result["admin_password"]
     shown = "from SEED_ADMIN_PASSWORD" if settings.seed_admin_password else secret
-    yield f"  +963900000000  administrator ({ADMIN_EMAIL}), password: {shown or 'unchanged'}"
+    yield f"  {ADMIN_EMAIL:<24} +963900000000  administrator, password: {shown or 'unchanged'}"
 
 
 def main() -> None:
     if settings.is_production:
         sys.exit("Refusing: demo accounts have a public password and this is production")
     with SessionLocal() as db:
-        result = fill(db)
+        result = fill(db, WEBSITE)
     print("\n".join(_lines(result)))
 
 

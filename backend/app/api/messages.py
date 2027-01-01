@@ -10,7 +10,7 @@ from fastapi import APIRouter, Response, status
 from app.api.deps import Caller, Db
 from app.core.pages import Cursor, Limit, Page
 from app.core.rate_limit import spend
-from app.schemas.messages import ConversationIn, ConversationOut, MessageIn, MessageOut
+from app.schemas.messages import ConversationIn, ConversationOut, MessageIn, MessageOut, Thread
 from app.services import messages
 
 router = APIRouter(prefix="/conversations", tags=["messages"])
@@ -29,7 +29,7 @@ def get_conversations(user: Caller, db: Db, limit: Limit = 20, cursor: Cursor = 
     return messages.search(db, user, limit, cursor)
 
 
-@router.get("/{conversation_id}/messages", response_model=Page[MessageOut])
+@router.get("/{conversation_id}/messages", response_model=Thread)
 def get_messages(
     conversation_id: uuid.UUID,
     user: Caller,

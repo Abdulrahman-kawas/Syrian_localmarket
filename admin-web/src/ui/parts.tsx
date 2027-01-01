@@ -1,7 +1,7 @@
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { Person } from '../api/types';
+import type { AdminUser, Image, Person } from '../api/types';
 import { GOVERNORATES } from '../governorates';
 import { useI18n } from '../i18n';
 
@@ -27,7 +27,50 @@ export function PersonName({ person }: { person: Person | null }) {
   const { t } = useI18n();
   if (!person) return <>{t('trace.unknown')}</>;
   const name = person.name || t('common.deleted');
-  return person.user_id ? <Link to={`/people/${person.user_id}`}>{name}</Link> : <>{name}</>;
+  return (
+    <>
+      {person.user_id ? <Link to={`/people/${person.user_id}`}>{name}</Link> : name}
+      <Alias alias={person.alias} />
+    </>
+  );
+}
+
+export const personOf = (user: AdminUser): Person => ({
+  user_id: user.id,
+  name: `${user.first_name} ${user.last_name}`.trim(),
+  alias: user.alias,
+  phone: user.phone,
+});
+
+/** The name that everybody else sees, said to be that. */
+export function Alias({ alias }: { alias: string | null }) {
+  const { t } = useI18n();
+  if (alias === null) return null;
+  return (
+    <small className="alias">
+      {' '}
+      {`${t('users.alias')}: `}
+      <bdi>{alias}</bdi>
+    </small>
+  );
+}
+
+export function Verified({ on }: { on: boolean }) {
+  const { t } = useI18n();
+  return on ? <span className="ok">{`✓ ${t('checks.verified')}`}</span> : null;
+}
+
+export function Photos({ images, alt, large }: { images: Image[]; alt: string; large?: boolean }) {
+  if (images.length === 0) return null;
+  return (
+    <div className={large ? 'photos large' : 'photos'}>
+      {images.map((image) => (
+        <a key={image.id} href={image.w1280} target="_blank" rel="noreferrer">
+          <img src={large ? image.w640 : image.w240} alt={alt} loading="lazy" />
+        </a>
+      ))}
+    </div>
+  );
 }
 
 /** Loading and failure look the same on every page. */

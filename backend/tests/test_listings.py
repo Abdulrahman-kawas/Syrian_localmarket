@@ -12,6 +12,7 @@ from app.core import clock
 from tests.conftest import requires_db
 from tests.world import World, in_minutes, number_now, offer, ok, refused, sakbeh
 
+DAYS = 24 * 60
 pytestmark = requires_db
 
 
@@ -84,11 +85,20 @@ def test_pickup_windows_of_homes(home) -> None:
     for changes, field in (
         ({"pickup_end": in_minutes(-1), "pickup_start": in_minutes(-60)}, "pickup_end"),
         ({"pickup_end": in_minutes(60), "pickup_start": in_minutes(90)}, "pickup_end"),
-        ({"pickup_start": in_minutes(24 * 60 + 5), "pickup_end": in_minutes(1500)}, "pickup_start"),
-        ({"pickup_end": in_minutes(24 * 60 + 5)}, "pickup_end"),
+        ({"pickup_start": in_minutes(DAYS * 14 + 5), "pickup_end": in_minutes(DAYS * 15)}, "start"),
+        ({"pickup_end": in_minutes(DAYS * 30 + 5)}, "pickup_end"),
     ):
-        answer = home.post("/listings", sakbeh(**changes))
-        assert refused(answer, "VALIDATION_ERROR")["field"] == field, changes
+        answer = home.post("/listings", sakbeh(category="packaged", cooked_at=None, **changes))
+        assert field in refused(answer, "VALIDATION_ERROR")["field"], changes
+    late = home.post("/listings", sakbeh(pickup_end=in_minutes(DAYS * 2 + 5)))
+    assert refused(late, "VALIDATION_ERROR")["field"] == "pickup_end", "cooked food keeps two days"
+
+
+def test_a_home_offers_a_tin_until_its_expiry_date(home) -> None:
+    dates = {"pickup_start": in_minutes(DAYS), "pickup_end": in_minutes(DAYS * 12)}
+    tin = {"category": "packaged", "cooked_at": None, "expiry_class": "best_before", **dates}
+    refused(home.post("/listings", sakbeh(**tin, expiry_date=_day(11))), "PAST_USE_BY")
+    assert home.share(**tin, expiry_date=_day(13))["expiry_date"] == _day(13)
 
 
 def test_cooked_food_from_a_home_is_from_today(home, shop) -> None:
@@ -159,10 +169,10 @@ def test_less_than_ten_percent_is_no_discount(shop) -> None:
         assert refused(answer, "VALIDATION_ERROR")["field"] == field, changes
 
 
-def test_business_offers_reach_a_week_ahead(shop) -> None:
+def test_business_offers_reach_a_month_ahead(shop) -> None:
     owner, shop_id = shop
-    owner.sell(shop_id, pickup_end=in_minutes(7 * 24 * 60 - 5))
-    late = owner.post("/listings", offer(shop_id, pickup_end=in_minutes(7 * 24 * 60 + 5)))
+    owner.sell(shop_id, pickup_end=in_minutes(DAYS * 30 - 5))
+    late = owner.post("/listings", offer(shop_id, pickup_end=in_minutes(DAYS * 30 + 5)))
     assert refused(late, "VALIDATION_ERROR")["field"] == "pickup_end"
     free = {"offer_type": "free", "price": None, "original_price": None}
     owner.sell(shop_id, **free, quantity=500)
@@ -188,10 +198,16 @@ def test_food_past_its_use_by_day_is_refused(shop) -> None:
     owner.sell(shop_id, expiry_date=_day(2), pickup_end=in_minutes(24 * 60), **use_by)
 
 
-def test_best_before_may_have_passed(shop) -> None:
+def test_whatever_is_past_its_date_is_not_for_people(shop) -> None:
     owner, shop_id = shop
-    listing = owner.sell(shop_id, expiry_date=_day(-30), expiry_class="best_before")
-    assert listing["expiry_date"] == _day(-30)
+    over = {"expiry_date": _day(-1), "expiry_class": "best_before"}
+    refused(owner.post("/listings", offer(shop_id, **over)), "PAST_USE_BY")
+    last = {"expiry_date": _day(3), "expiry_class": "best_before"}
+    refused(
+        owner.post("/listings", offer(shop_id, pickup_end=in_minutes(DAYS * 5), **last)),
+        "PAST_USE_BY",
+    )
+    assert owner.sell(shop_id, **last)["expiry_date"] == _day(3)
 
 
 def test_an_edit_cannot_stretch_the_window_past_use_by(shop) -> None:
@@ -303,8 +319,7 @@ def test_withdrawn_offers_are_gone_for_strangers_only(world: World, shop) -> Non
     claim = customer.claim(listing)
     ok(owner.request("DELETE", f"/listings/{listing['id']}?cancel_claims=true"), 204)
     path = f"/listings/{listing['id']}"
-    refused(world.client.get(f"/api/v1{path}"), "NOT_FOUND")
-    refused(world.person().request("GET", path), "NOT_FOUND")
+    refused(world.look(path), "NOT_FOUND")
     for person in (owner, customer, world.admin()):
         assert person.get(path)["status"] == "withdrawn"
     seen = customer.get(path)["my_claim"]

@@ -3,7 +3,7 @@ import { api } from '../api/endpoints';
 import { LISTING_STATUSES } from '../api/types';
 import { useI18n } from '../i18n';
 import { GovernorateFilter, SelectFilter, TextFilter, useFilter } from '../ui/Filters';
-import { Code, Governorate, More, State, Table } from '../ui/parts';
+import { Governorate, More, State, Table } from '../ui/parts';
 import { usePages } from '../ui/usePages';
 
 export function ListingsPage() {
@@ -47,9 +47,8 @@ export function ListingsPage() {
             { head: t('col.status'), cell: (row) => word('listingStatus', row.status) },
             {
               head: t('col.left'),
-              cell: (row) => (
-                <Code>{`${row.quantity_available} / ${row.quantity_reserved} / ${row.quantity_handed}`}</Code>
-              ),
+              className: 'number',
+              cell: (row) => `${row.quantity_available} / ${row.quantity_reserved} / ${row.quantity_handed}`,
             },
             { head: t('col.until'), cell: (row) => time(row.pickup_end) },
           ]}
