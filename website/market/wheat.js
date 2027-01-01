@@ -6,8 +6,8 @@ const SEE = 'attribute vec2 p; varying vec2 at; void main() { at = vec2(p.x + 1.
 // Trees and ground hold still, the ears move most; a slow breath of wind crosses the field.
 const SWAY = `precision mediump float; varying vec2 at; uniform sampler2D photo; uniform float t;
 void main() { float free = smoothstep(.14, .36, at.y) * (1. - smoothstep(.5, 1., at.y)), wind = .6 + .4 * sin(t * .35 - at.x * 4.);
-  float move = sin(t * .9 - at.x * 7. + at.y * 2.) + .35 * sin(t * 1.7 - at.x * 19. + at.y * 5.);
-  gl_FragColor = texture2D(photo, vec2(at.x + .0042 * free * wind * move, at.y)); }`;
+  float move = sin(t * 1.15 - at.x * 7. + at.y * 2.) + .35 * sin(t * 2.3 - at.x * 19. + at.y * 5.);
+  gl_FragColor = texture2D(photo, vec2(at.x + .0085 * free * wind * move, at.y)); }`;
 
 export function wheat() {
   const img = h('img', { src: 'story/wheat.webp', alt: '', width: 1024, height: 768 }), box = h('div.wheat', { 'aria-hidden': 'true' }, img);
