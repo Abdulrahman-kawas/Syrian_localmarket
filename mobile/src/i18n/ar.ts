@@ -820,6 +820,8 @@ export const ar = {
   'notice.move_refused': '{name} ضل محله وموثّق متل ما هو: {reason}',
   'notice.verification_me': 'حسابي',
   'notice.verify_reminder': '{left} لتوثيق {name}. بعدها النشر بيوقف.',
+  'notice.paid_shop': 'مدفوع لغيرك، {name}: {title}. التفاصيل بالموقع.',
+  'notice.paid_payer': 'مدفوع لغيرك، {name}: {title}. التفاصيل بالموقع.',
 
   // reports
   'report.title': 'في شي غلط؟',
@@ -867,6 +869,9 @@ export const ar = {
   'error.INVALID_STATE': 'الموعد تغيّر. حدّثنا الصفحة.',
   'error.ALREADY_COMPLETED': 'هالتسليم مسجّل من قبل.',
   'error.HAS_LIVE_CLAIMS': 'في حجوزات مفتوحة، لازم تخلص أول.',
+  'error.PAID_PORTIONS': 'في حصص مدفوعة لسا ما انسلّمت.',
+  'error.PAID_LIMIT': 'عندك {max} طلبات مفتوحة. بعد ما يخلص واحد بينفتح غيره.',
+  'error.SHOP_NOT_VERIFIED': 'هالمحل لسا ما توثّق.',
   'error.LISTING_LIMIT': 'لحد {max} عروض مفتوحة بنفس الوقت.',
   'error.PHONE_TAKEN': 'هالرقم إلو حساب.',
   'error.EMAIL_TAKEN': 'هالبريد إلو حساب.',

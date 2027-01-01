@@ -87,6 +87,49 @@ _PUSH: dict[str, dict[str, tuple[str, str]]] = {
             "{name}: to go on posting offers. Days left: {days_left}.",
         ),
     },
+    "paid_shop_asked": {
+        "ar": ("مدفوع لغيرك", "{name} حابب يدفع عن غيره: {title}. قدّيش السعر؟"),
+        "en": ("Paid for somebody else", "{name} would like to pay for: {title}. How much is it?"),
+    },
+    "paid_shop_agreed": {
+        "ar": ("مدفوع لغيرك", "{name} رح يدفع عن غيره: {title}."),
+        "en": ("Paid for somebody else", "{name} is going to pay for: {title}."),
+    },
+    "paid_shop_sent": {
+        "ar": ("شوف حسابك", "{name} بيقول دفع: {title}. إذا وصلت، اضغط وصلت."),
+        "en": ("Look at your account", "{name} says it is paid: {title}. Confirm once it arrived."),
+    },
+    "paid_shop_cancelled": {
+        "ar": ("مدفوع لغيرك", "{name} غيّر رأيه: {title}."),
+        "en": ("Paid for somebody else", "{name} changed their mind: {title}."),
+    },
+    "paid_shop_left": {
+        "ar": ("في حصص لسا ناطرة", "{title}: خلص وقت العرض وباقي {left} مدفوعين. نزّلهم من جديد."),
+        "en": (
+            "Portions are still waiting",
+            "{title}: {left} paid portions are left. Put them up again.",
+        ),
+    },
+    "paid_payer_agreed": {
+        "ar": ("المحل وافق", "{name}: {title}. السعر وطرق الدفع صاروا عندك."),
+        "en": ("The shop agreed", "{name}: {title}. You can see the price and how to pay."),
+    },
+    "paid_payer_declined": {
+        "ar": ("ما زبطت هالمرة", "{name} اعتذر عن: {title}."),
+        "en": ("Not this time", "{name} declined: {title}."),
+    },
+    "paid_payer_missing": {
+        "ar": ("لسا ما وصلت", "{name} ما لقى المبلغ عنده لسا: {title}."),
+        "en": ("Not there yet", "{name} has not found the payment yet: {title}."),
+    },
+    "paid_payer_received": {
+        "ar": ("وصلت، يسلمو", "{name} عرض يلي دفعت حقه: {title}."),
+        "en": ("It arrived, thank you", "{name} put up what you paid for: {title}."),
+    },
+    "paid_payer_returned": {
+        "ar": ("المبلغ رجع", "{name} بيقول رجّعلك حق: {title}."),
+        "en": ("The money came back", "{name} says you got it back for: {title}."),
+    },
     # Neutral on purpose: no name of a business and no cause (contract section 7).
     "food_hold": {
         "ar": ("استنى شوي", "في بلاغ عم نتأكد منه على غرض أخدته. لا تاكل منه لحد ما نخبرك."),
@@ -123,6 +166,8 @@ class _Blank(dict[str, Any]):
 def push(kind: str, locale: str, data: dict[str, Any]) -> tuple[str, str]:
     if kind == "verification_result":
         kind = f"{'move' if data.get('move') else 'verification'}_{data['state']}"
+    elif kind in ("paid_shop", "paid_payer"):
+        kind = f"{kind}_{data['state']}"
     title, body = _PUSH[kind]["en" if locale == "en" else "ar"]
     if note := data.get(f"note_{locale}"):
         body = str(note)

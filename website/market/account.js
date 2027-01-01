@@ -44,7 +44,7 @@ async function inside() {
   const shops = (u.providers ?? []).filter((p) => p.name);
   main.replaceChildren(
     h('section.hi', null, star, h('div', null, h('h1', null, t('hello', { n: u.first_name })), h('p.sub', null, h('span', { dir: 'ltr' }, u.email ?? u.phone ?? ''), u.verified ? h('span.mark.ok', null, t('verified')) : null)), h('dl.count', null, fact(u.live_claims, 'openNow'), fact(u.completed_pickups, 'got'), fact(u.completed_handovers, 'gave'))),
-    h('nav.go-to', null, h('a.btn', { href: 'offers.html#mine' }, t('mine')), h('a.btn.line', { href: 'offers.html#offers' }, t('myOffers')), h('a.btn.line', { href: 'offers.html' }, t('title')), h('a.btn.line', { href: 'index.html#talk' }, t('talk'))),
+    h('nav.go-to', null, h('a.btn', { href: 'offers.html#mine' }, t('mine')), h('a.btn.line', { href: 'offers.html#offers' }, t('myOffers')), h('a.btn.line', { href: 'offers.html#paid' }, t('paidH')), h('a.btn.line', { href: 'offers.html' }, t('title')), h('a.btn.line', { href: 'index.html#talk' }, t('talk'))),
     h('div.two', null, h('section', null, h('h2', null, t('dataH')), f, say, h('p.kept.fine', { role: 'status' })),
       h('div', null, h('section', null, h('h2', null, t('myShops')), shops.length ? h('ul.plainlist', null, shops.map((p) => h('li.shop', null, h('b', null, p.name), h('span', null, t(`shopKinds.${p.kind}`) ?? '')))) : h('p.sub', null, t('noShopsMine')), h('p.row', null, h('a.btn.line', { href: 'offers.html#add' }, t('addShop')))),
         h('section', null, h('button.btn.line', { type: 'button', onclick: () => signOut() }, t('outH'))), u.email ? h('section', null, h('h2', null, t('goodbyeH')), gone) : null)));

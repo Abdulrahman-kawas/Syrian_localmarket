@@ -39,7 +39,7 @@ from app.models import (
     WorkerBeat,
 )
 from app.reference import LIVE_STATES
-from app.services import jobs, lifecycle, market, products, verification
+from app.services import jobs, lifecycle, market, paid, products, verification
 from app.services.claims import AFTERWARDS
 
 logger = get_logger("app.worker")
@@ -149,6 +149,7 @@ def sweep(db: Session) -> dict[str, int]:
         .where(Claim.delivery.is_not(None), Claim.closed_at < now - AFTERWARDS)
         .values(delivery=null())
     )
+    steps["paid"] = paid.lapsed(now)
     if settings.custody_contact_days:
         steps["contacts"] = _forget_contacts(now - timedelta(days=settings.custody_contact_days))
     for name, statement in steps.items():
@@ -200,6 +201,7 @@ class Worker:
             (30, products.carry_over),
             (60, market.write_facts),
             (600, verification.remind),
+            (600, paid.remind),
             (600, sweep),
             (3600, market.close_months),
         ]

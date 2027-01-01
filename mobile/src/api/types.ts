@@ -123,6 +123,8 @@ export const NOTICE_TYPES = [
   'message_new',
   'verification_result',
   'verify_reminder',
+  'paid_shop',
+  'paid_payer',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 
@@ -195,6 +197,8 @@ export interface Card {
   distance_m: number | null;
   location_exact: boolean;
   within_radius: boolean | null;
+  /** Somebody else has paid for it: a gift with a price behind it (section 23). */
+  paid_forward: boolean;
 }
 /** The parts of an address. A home's are as private as its exact point. */
 export interface Address {
@@ -617,7 +621,11 @@ export interface Notice {
     until?: Ts;
     /** `verification_result`, `verify_reminder`. */
     provider_id?: Uuid;
-    state?: 'verified' | 'rejected';
+    /** `verification_result`: verified or rejected. `paid_shop`, `paid_payer`: what happened. */
+    state?: string;
+    /** Paid for somebody else (section 23). `left`: portions that nobody has taken yet. */
+    paid_id?: Uuid;
+    left?: number;
     /** The answer to a request to move a verified shop. Its mark stays either way. */
     move?: boolean;
     reason?: string;

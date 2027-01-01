@@ -52,8 +52,11 @@ export const put = (path, method = 'PUT', body) => call(method, path, body);
 /** The photograph, as the browser made it smaller: a data: address. The server answers with the addresses of its own copies. */
 export async function upload(photo) {
   if (demo) return { id: crypto.randomUUID(), url: photo };
-  const form = new FormData(); form.append('file', new Blob([Uint8Array.from(atob(photo.split(',')[1]), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }), 'photo.jpg'); return call('POST', '/media', form);
+  return call('POST', '/media', asForm(photo));
 }
+const asForm = (photo) => { const form = new FormData(); form.append('file', new Blob([Uint8Array.from(atob(photo.split(',')[1]), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }), 'photo.jpg'); return form; };
+/** Name, kind and a sentence for an offer, read from its photograph: only a first draft for the giver to correct. */
+export const readPicture = (photo, lang) => { const form = asForm(photo); form.append('lang', lang); return call('POST', '/listings/draft', form); };
 
 export async function signIn(path, body) { const t = await send('POST', path, body, {}); keepTokens(t); return t.user; }
 /** The account changed: the name in the header follows. */

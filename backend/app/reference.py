@@ -72,7 +72,14 @@ NoticeType = Literal[
     "message_new",
     "verification_result",
     "verify_reminder",
+    "paid_shop",
+    "paid_payer",
 ]
+# Portions somebody pays for and somebody else takes (contract, section 23).
+PaidState = Literal["asked", "agreed", "sent", "received", "closed"]
+PaidEnd = Literal["declined", "cancelled", "lapsed", "returned"]
+PayService = Literal["sham_cash", "bank", "other"]
+PayWay = Literal["hand", "sham_cash", "bank", "other"]
 VerificationState = Literal["pending", "verified", "rejected"]
 NameState = Literal["new", "linked", "ignored"]
 Badge = Literal["new", "active", "trusted"]

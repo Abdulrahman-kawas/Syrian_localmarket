@@ -11,7 +11,7 @@ export const t = (k, o = {}) => { const v = k.split('.').reduce((a, b) => a?.[b]
 /** h('p.fine', {onclick}, 'text', child, …): text is always set as text, never as HTML. */
 export function h(tag, props, ...kids) {
   const [name, ...cls] = tag.split('.'), e = document.createElement(name); if (cls.length) e.className = cls.join(' ');
-  for (const [k, v] of Object.entries(props ?? {})) { if (v === undefined || v === null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list' && k !== 'form') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
+  for (const [k, v] of Object.entries(props ?? {})) { if (v === undefined || v === null || (v === false && !k.startsWith('aria-'))) continue; if (k.startsWith('aria-')) e.setAttribute(k, String(v)); else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && k !== 'list' && k !== 'form') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
   e.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false)); return e;
 }
 export const many = (n) => t(`offers.${n === 1 ? 'one' : n === 2 ? 'two' : lang === 'ar' && n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'}`, { n: n.toLocaleString('en-US') });
@@ -42,7 +42,7 @@ export const lessBy = (o) => o.offer_type === 'free' ? null : o.discount_percent
 /** Who sees it signed in gets the price, the shop and the way there. A visitor: what, where about, how much less, until when. */
 export function card(o, { i = 0, signed = false, to = '' } = {}) {
   const at = CODES.indexOf(o.governorate), away = signed && far(o.distance_m), giver = o.provider && (o.provider.name ?? t('house'));
-  const e = h('a.card', { href: `${to}#offer=${o.id}`, 'data-id': o.id }, pic(o, { width: 480, height: 360, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async' }), o.offer_type === 'free' ? h('b.tag', null, t('free')) : null,
+  const e = h('a.card', { href: `${to}#offer=${o.id}`, 'data-id': o.id }, pic(o, { width: 480, height: 360, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async' }), o.offer_type === 'free' ? h('b.tag', null, t(o.paid_forward ? 'paidTag' : 'free')) : null,
     h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [area(o.area), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join(t('comma')))),
       signed ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.price ? lessBy(o) : null) : h('span.cost', null, o.offer_type === 'free' ? h('b', null, t('free')) : lessBy(o)),
       h('span.till', null, o.expiry_date ? t('good', { d: day(o.expiry_date) }) : t('till', { t: when(o.pickup_end) }), o.delivery || o.delivers ? ` · ${t('delivers')}` : '')));

@@ -604,6 +604,8 @@ def confirm_password(user: User, password: str) -> None:
 def delete_me(db: Session, user: User) -> None:
     """Forget the person. What they gave and took stays in the custody record. The caller
     has checked that it is them."""
+    from app.services import paid
+
     owned = db.scalars(select(Provider.id).where(Provider.owner_id == user.id)).all()
     live = db.scalar(
         select(func.count()).where(
@@ -613,6 +615,7 @@ def delete_me(db: Session, user: User) -> None:
     )
     if live:
         raise AppError("HAS_LIVE_CLAIMS", count=live)
+    paid.leave(db, user, owned)
     open_listings = db.scalars(
         select(Listing.id).where(
             Listing.provider_id.in_(owned), Listing.status.not_in(("withdrawn", "expired"))

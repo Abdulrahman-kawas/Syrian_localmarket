@@ -57,7 +57,7 @@ def geography(listing_id: uuid.UUID, lat: float, lng: float) -> str:
 
 
 # --- Rules --------------------------------------------------------------------
-def _check(
+def check(
     data: ListingFields, offer_type: str, *, home: bool, changed: set[str], now: datetime
 ) -> None:
     """Section 6, table of rules. In an edit, only rules about changed fields run."""
@@ -167,7 +167,7 @@ def create(db: Session, user: User, data: ListingInput, key: uuid.UUID) -> dict[
     now = clock.utcnow()
     chosen = _chosen_provider(db, user, data.provider_id)
     home = chosen is None
-    _check(data, data.offer_type, home=home, changed=set(ListingFields.model_fields), now=now)
+    check(data, data.offer_type, home=home, changed=set(ListingFields.model_fields), now=now)
     if chosen is None:
         assert data.lat is not None and data.lng is not None
         provider = providers.household(db, user, data.lat, data.lng)
@@ -179,6 +179,32 @@ def create(db: Session, user: User, data: ListingInput, key: uuid.UUID) -> dict[
         raise AppError("FORBIDDEN", "This business is suspended")
     verification.require_time_left(db, provider)
     _check_room(db, provider, now)
+    media.check_usable(db, user, data.media_ids)
+    products.check_choice(db, data.product_id)
+    try:
+        listing = put_up(db, user, provider, data, key, home=home)
+    except IntegrityError:
+        # The same request twice at once: the other one won.
+        db.rollback()
+        done = _by_key(db, user, key)
+        if done is None:
+            raise
+        return detail(db, done, user)
+    db.commit()
+    return detail(db, listing, user)
+
+
+def put_up(
+    db: Session,
+    user: User,
+    provider: Provider,
+    data: ListingInput,
+    key: uuid.UUID | None,
+    *,
+    home: bool,
+    paid_forward: bool = False,
+) -> Listing:
+    """Write a checked offer and its first record. The caller commits."""
     listing = Listing(
         provider_id=provider.id,
         created_by=user.id,
@@ -194,39 +220,26 @@ def create(db: Session, user: User, data: ListingInput, key: uuid.UUID) -> dict[
         governorate=provider.governorate,
         area_ar=provider.area_ar,
         area_en=provider.area_en,
-        created_at=now,
+        created_at=clock.utcnow(),
+        paid_forward=paid_forward,
     )
     listing.id = uuid7()
-    media.check_usable(db, user, data.media_ids)
-    products.check_choice(db, data.product_id)
     listing.product_chosen = data.product_id is not None
     _apply(listing, data, home=home)
     _place(listing, provider, home=home)
     if not home:
         listing.address, listing.address_note = provider.address, provider.address_note
     db.add(listing)
-    try:
-        db.flush()
-    except IntegrityError:
-        # The same request twice at once: the other one won.
-        db.rollback()
-        done = _by_key(db, user, key)
-        if done is None:
-            raise
-        return detail(db, done, user)
-    giver = user if home else None
-    custody.record(
-        db,
-        listing,
-        "published",
-        actor=user,
-        giver=giver,
-        title=listing.title,
-        offer_type=listing.offer_type,
-        quantity=listing.qty_total,
-    )
-    db.commit()
-    return detail(db, listing, user)
+    db.flush()
+    detail: dict[str, Any] = {
+        "title": listing.title,
+        "offer_type": listing.offer_type,
+        "quantity": listing.qty_total,
+    }
+    if paid_forward:
+        detail["paid_forward"] = True
+    custody.record(db, listing, "published", actor=user, giver=user if home else None, **detail)
+    return listing
 
 
 def _chosen_provider(db: Session, user: User, provider_id: uuid.UUID | None) -> uuid.UUID | None:
@@ -444,9 +457,8 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
         # A business offer is always at the business, whatever the form sent.
         for field in ("lat", "lng", "address", "address_note", "pickup_place", "auto_accept"):
             given.pop(field, None)
-    elif (
-        "address" not in given
-        and given.get("address_note", before["address_note"]) != (before["address_note"])
+    elif "address" not in given and given.get("address_note", before["address_note"]) != (
+        before["address_note"]
     ):
         given["address"] = None  # an older client typed a new line: the parts are out of date
     try:
@@ -456,8 +468,10 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
         raise invalid(".".join(str(part) for part in first["loc"]), first["msg"]) from None
     after = data.model_dump()
     changed = {name for name in given if after[name] != before[name]}
+    if listing.paid_forward and changed - _ALWAYS_EDITABLE:
+        raise AppError("PAID_PORTIONS", "Somebody paid for these portions")
     _refuse_if_promised(db, listing, changed, data)
-    _check(data, listing.offer_type, home=home, changed=changed, now=clock.utcnow())
+    check(data, listing.offer_type, home=home, changed=changed, now=clock.utcnow())
     if data.quantity < listing.qty_reserved + listing.qty_handed:
         raise invalid("quantity", "less than what is already promised or handed over")
     if (
@@ -509,6 +523,8 @@ def _switch(listing: Listing, status: str | None) -> None:
 
 def set_stock(db: Session, listing_id: uuid.UUID, user: User, available: int) -> dict[str, Any]:
     listing = _editable(db, listing_id, user)
+    if listing.paid_forward:
+        raise AppError("PAID_PORTIONS", "Somebody paid for these portions")
     total = available + listing.qty_reserved + listing.qty_handed
     if total > listing.qty_total:
         verification.require_time_left(db, db.get_one(Provider, listing.provider_id))
@@ -525,6 +541,9 @@ def set_stock(db: Session, listing_id: uuid.UUID, user: User, available: int) ->
 def withdraw(db: Session, listing_id: uuid.UUID, user: User, *, cancel_claims: bool) -> None:
     listing = lifecycle.locked(db, listing_id)
     providers.require_member(db, listing.provider_id, user)
+    if listing.paid_forward and listing.qty_handed < listing.qty_total:
+        # The shop either gives them, or gives the money back (contract, section 23).
+        raise AppError("PAID_PORTIONS", "Somebody paid for these portions")
     lifecycle.withdraw(db, listing, user, cancel_claims=cancel_claims)
     db.commit()
 

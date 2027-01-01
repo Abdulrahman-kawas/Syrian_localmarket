@@ -699,6 +699,8 @@ export const en: Strings = {
   'notice.move_refused': '{name} stays where it was, and verified: {reason}',
   'notice.verification_me': 'my account',
   'notice.verify_reminder': '{left} to get {name} verified. After that, posting stops.',
+  'notice.paid_shop': 'Paid for somebody else, {name}: {title}. Details are on the website.',
+  'notice.paid_payer': 'Paid for somebody else, {name}: {title}. Details are on the website.',
 
   'report.title': 'Something wrong?',
   'report.listingTitle': 'Report this offer',
@@ -744,6 +746,9 @@ export const en: Strings = {
   'error.INVALID_STATE': 'This pickup has changed. The page is up to date now.',
   'error.ALREADY_COMPLETED': 'This handover is already recorded.',
   'error.HAS_LIVE_CLAIMS': 'There are open reservations. They have to end first.',
+  'error.PAID_PORTIONS': 'Some paid portions have not been handed over yet.',
+  'error.PAID_LIMIT': 'You have {max} open requests. Once one is done you can send another.',
+  'error.SHOP_NOT_VERIFIED': 'This shop is not verified yet.',
   'error.LISTING_LIMIT': 'Up to {max} open offers at a time.',
   'error.PHONE_TAKEN': 'This number already has an account.',
   'error.EMAIL_TAKEN': 'This e-mail already has an account.',

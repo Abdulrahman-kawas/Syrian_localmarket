@@ -275,11 +275,16 @@ def test_every_notice_has_words_in_both_languages() -> None:
     from typing import get_args
 
     data = {"title": "مجدرة", "name": "سامية", "state": "verified"}
+    states = {
+        "paid_shop": ("asked", "agreed", "sent", "cancelled", "left"),
+        "paid_payer": ("agreed", "declined", "missing", "received", "returned"),
+    }
     for kind in get_args(NoticeType):
-        for locale in ("ar", "en"):
-            title, body = texts.push(kind, locale, data)
-            assert title and body and "{" not in title + body
-        assert texts.push(kind, "ar", {"state": "rejected"})[0]
+        for state in states.get(kind, ("verified",)):
+            for locale in ("ar", "en"):
+                title, body = texts.push(kind, locale, {**data, "state": state, "left": 3})
+                assert title and body and "{" not in title + body
+        assert texts.push(kind, "ar", {"state": states.get(kind, ("rejected",))[0]})[0]
     assert "مجدرة" not in " ".join(texts.push("food_hold", "ar", data)), "neutral on purpose"
     assert texts.push("food_warning", "en", {"note_en": "Throw it away"})[1] == "Throw it away"
 

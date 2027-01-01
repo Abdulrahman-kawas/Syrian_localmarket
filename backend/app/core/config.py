@@ -47,7 +47,7 @@ _ADAPTERS = {
     "email": ("none", "smtp", "acs"),
     "whatsapp": ("none", "acs"),
     "push": ("none", "expo", "azure_nh"),
-    "ai": ("none",),
+    "ai": ("none", "anthropic", "openai"),
     "geocoder": ("builtin",),
     "routing": ("none",),
 }
@@ -73,6 +73,8 @@ _ADAPTER_KEYS: dict[tuple[str, str], tuple[str, ...]] = {
         "azure_notification_hubs_connection_string",
         "azure_notification_hubs_hub_name",
     ),
+    ("ai", "anthropic"): ("ai_model", "anthropic_api_key"),
+    ("ai", "openai"): ("ai_model", "openai_api_key", "openai_base_url"),
 }
 
 StrList = Annotated[list[str], NoDecode]
@@ -198,8 +200,18 @@ class Settings(BaseSettings):
     map_glyphs_url: str = ""
     maptiler_api_key: str = _secret()
 
-    # --- Reserved for later versions -----------------------------------------
+    # --- Artificial intelligence: drafts the words of an offer from its picture ----
     ai_provider: str = "none"
+    ai_model: str = ""
+    ai_timeout_seconds: float = Field(default=20, gt=0, le=60)
+    # Every picture costs the operator a little, so both are counted over 24 hours.
+    ai_daily_limit_per_user: int = Field(default=20, ge=1)
+    ai_daily_limit_total: int = Field(default=500, ge=1)
+    anthropic_api_key: str = _secret()
+    openai_api_key: str = _secret()
+    openai_base_url: str = "https://api.openai.com/v1"
+
+    # --- Reserved for later versions -----------------------------------------
     geocoder_provider: str = "builtin"
     routing_provider: str = "none"
 

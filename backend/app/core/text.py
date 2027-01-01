@@ -34,6 +34,15 @@ def without_long_numbers(text: str) -> str:
     return " ".join(" ".join([*kept, text[place:]]).split())
 
 
+def is_card_number(text: str) -> bool:
+    """Sixteen digits of the two big card companies whose check digit is right."""
+    number = _compact(text)
+    if not re.fullmatch(r"4\d{15}|5[1-5]\d{14}|2[2-7]\d{14}", number):
+        return False
+    twice = (sum(divmod(int(d) * 2, 10)) for d in number[-2::-2])
+    return (sum(int(d) for d in number[-1::-2]) + sum(twice)) % 10 == 0
+
+
 def _compact(text: str) -> str:
     return re.sub(r"[\s().\-\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", ascii_digits(text))
 

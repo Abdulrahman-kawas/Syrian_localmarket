@@ -98,7 +98,7 @@ function pressed(p) {
   if (p.kind === 'shop') shopCard(JSON.parse(p.shop));
 }
 const route = (at) => `https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lng}`;
-const shopCard = (s) => open([h('h2', null, s.name), h('p.by', null, t(`shopKinds.${s.kind}`) ?? '', ' · ', s.verified ? h('span.mark.ok', null, `${t('verified')} ✓`) : t('unverified')), h('p', null, addressLine(s.address)), s.live_offers === 0 ? h('p.fine', null, t('noOffers')) : null, h('p.row', null, h('a.btn', { href: route(s), target: '_blank', rel: 'noopener' }, t('visit')), user() || s.live_offers === 0 ? null : h('button.btn.line', { type: 'button', onclick: () => door() }, t('see')))]);
+const shopCard = (s) => open([h('h2', null, s.name), h('p.by', null, t(`shopKinds.${s.kind}`) ?? '', ' · ', s.verified ? h('span.mark.ok', null, `${t('verified')} ✓`) : t('unverified')), h('p', null, addressLine(s.address)), s.live_offers === 0 ? h('p.fine', null, t('noOffers')) : null, h('p.row', null, h('a.btn', { href: route(s), target: '_blank', rel: 'noopener' }, t('visit')), user() || s.live_offers === 0 ? null : h('button.btn.line', { type: 'button', onclick: () => door() }, t('see')), s.verified ? h('button.btn.line', { type: 'button', onclick: () => paid((m, at) => m.ask(at, { shop: s, back: () => shopCard(s) })) }, t('paidFor')) : null)]);
 async function onStreet(label, name, at) {
   S.street.colourStreet(name); open([h('h2', null, t('shopsOn', { s: label })), h('p.fine', null, t('loading'))]);
   const { items } = await get('/shops/on-street', { street: label, lat: at.lat, lng: at.lng }).catch(() => ({ items: [] }));
@@ -155,10 +155,11 @@ async function offer(id) {
   open([h('div.pair', null, pic(o), h('div', null, h('h2', null, o.title),
     h('p.cost', null, total, o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.price ? lessBy(o) : null),
     h('p.by', null, h('b', null, o.provider.name ?? t('house')), ' ', trust.verified ? h('i.ok', { title: t('verified') }, '✓') : null, ' ', trust.deals ? t('deals', { n: trust.deals, p: trust.people }) : t('firstDeal')),
-    o.description ? h('p', null, o.description) : null,
+    o.paid_forward ? h('p.sub', null, t('paidIs')) : null, o.description ? h('p', null, o.description) : null,
     h('dl.facts', null, line(t(o.expiry_class ?? 'best_before') ?? t('best_before'), o.expiry_date && day(o.expiry_date, true)), line(t('cookedOn'), o.cooked_at && when(o.cooked_at)), line(t('when'), `${t('from', { t: when(o.pickup_start) })} ${t('till', { t: when(o.pickup_end) })}`), line(t('where'), home_ ? `${area(o.area)}. ${t('whereHome')}` : [area(o.area), addressLine(o.address) || o.address_note].filter(Boolean).join(t('comma')), o.location?.exact ? h('button.link', { type: 'button', onclick: async () => { sheet.close(); await showOnMap(o.location, 17); } }, t('map')) : null),
       line(t('phone'), o.phone && h('a', { href: `tel:${o.phone}`, dir: 'ltr' }, o.phone)), line(t('contains'), (o.contains ?? []).map((c) => t(`foods.${c}`)).join(t('comma'))), line(t('store'), o.storage_note)),
     o.is_mine ? h('p.sub', null, t('mineIs')) : o.my_claim ? h('a.btn.wide', { href: `#claim=${o.my_claim.id}` }, t('openHeld')) : o.claim_block ? h('p.sub', null, wrong({ code: o.claim_block.code ?? o.claim_block, details: o.claim_block })) : h('form.take', { onsubmit: reserve }, free ? h('p.fine', null, t('portion')) : null, !free && most > 1 ? h('p.count', null, h('span', null, t('amount')), h('button', { type: 'button', 'aria-label': t('less'), onclick: () => step(-1) }, '−'), count, h('button', { type: 'button', 'aria-label': t('plus'), onclick: () => step(1) }, '+')) : null, choose, where, sum, take, pays),
+    !o.is_mine && o.price && o.provider.verified && !home_ ? h('button.btn.line.wide', { type: 'button', onclick: () => paid((m, at) => m.ask(at, { offer: o, back: () => offer(id) })) }, t('paidFor')) : null,
     say, h('p.row', null, o.is_mine || home_ ? null : h('button.link', { type: 'button', onclick: () => talk({ listing_id: o.id }, o.title, () => offer(id)) }, t('chat')), h('button.link', { type: 'button', onclick: async (e) => { try { await navigator.clipboard.writeText(location.href); e.target.textContent = t('copied'); } catch { /* no clipboard here: the address bar has it */ } } }, t('share')))))], { name: 'dish', shut: home });
   add(); const i = CODES.indexOf(o.governorate); if (i >= 0) coloured(sheet, i);
 }
@@ -173,6 +174,9 @@ async function talk(about, title, back) {
   try { await fill(); box.focus(); } catch (e) { return oops(say, e); }
   watch = setTimeout(async function again() { if (!list.isConnected || !sheet.open) return; if (document.visibilityState === 'visible') await fill().catch(() => {}); watch = setTimeout(again, 6000); }, 6000);
 }
+
+// ---------- paid for somebody else: paid.js
+const paid = (run) => import('./paid.js').then((m) => run(m, { S, home, done() { load(); refresh(); } }));
 
 // ---------- my own offers, and who asked for them
 function request(c) {
@@ -189,7 +193,7 @@ async function offers() {
   if (!user()) return door(() => offers()); const box = h('div', null, h('p.fine', null, t('loading')));
   open([h('h2', null, t('myOffers')), box, h('a.btn.wide', { href: '#sell' }, t('sellIt'))], { shut: home });
   const stop = (o) => async (e) => { e.target.disabled = true; try { await put(`/listings/${o.id}`, 'DELETE'); } catch (x) { return e.target.replaceWith(h('span.bad', null, wrong(x))); } offers(); load(); refresh(); };
-  try { const [{ items }, asked] = await Promise.all([get('/listings/mine', { state: 'live' }), get('/claims', { role: 'giver', state: 'open' }).catch(() => ({ items: [] }))]); box.replaceChildren(...(asked.items.length ? [h('h3', null, t('asks')), h('ul.plainlist', null, asked.items.map(request)), h('h3', null, t('myOffers'))] : []), items.length ? h('ul.plainlist', null, items.map((o) => h('li.own', null, h('a.rowbtn', { href: `#offer=${o.id}` }, h('span.mini', null, pic(o)), h('b', null, o.title), h('span', null, o.price ? money(o.price) : t('free'))), h('button.link', { type: 'button', onclick: stop(o) }, t('stopIt'))))) : h('p.sub', null, t('noOffers2'))); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
+  try { const [{ items }, asked] = await Promise.all([get('/listings/mine', { state: 'live' }), get('/claims', { role: 'giver', state: 'open' }).catch(() => ({ items: [] }))]); box.replaceChildren(...(asked.items.length ? [h('h3', null, t('asks')), h('ul.plainlist', null, asked.items.map(request)), h('h3', null, t('myOffers'))] : []), items.length ? h('ul.plainlist', null, items.map((o) => h('li.own', null, h('a.rowbtn', { href: `#offer=${o.id}` }, h('span.mini', null, pic(o)), h('b', null, o.title), h('span', null, o.price ? money(o.price) : t('free'))), o.paid_forward ? h('a.link', { href: '#paid=shop' }, t('paidTag')) : h('button.link', { type: 'button', onclick: stop(o) }, t('stopIt'))))) : h('p.sub', null, t('noOffers2'))); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
 }
 
 // ---------- my pickups, and the number that is shown at the door
@@ -219,7 +223,7 @@ async function claim(id) {
 
 // ---------- addresses inside the page, and the start
 function go() {
-  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (sheet.open && !k) sheet.close();
+  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (sheet.open && !k) sheet.close();
   if (k === 'add') return import('./shop.js').then((m) => m.addShop({ S, sight, centre, home, door, done(p) { if (S.afterShop) { const f = S.afterShop; S.afterShop = null; home(); return f(p); } home(); showOnMap(p, 17.5).then(refresh); } }));
   if (k === 'sell') return import('./sell.js').then((m) => m.sell({ S, sight, centre, home, door, gov: CODES[gov], done() { load(); refresh(); } }));
 }

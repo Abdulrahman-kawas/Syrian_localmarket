@@ -20,7 +20,7 @@ router = APIRouter(prefix="/media", tags=["media"])
 
 # Shrinking a photo keeps a CPU busy for a while; a few at a time leave the rest of the
 # server responsive, and the others wait their turn.
-_slots = anyio.CapacityLimiter(settings.image_workers)
+image_slots = anyio.CapacityLimiter(settings.image_workers)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=Image)
@@ -31,6 +31,6 @@ async def post_media(file: UploadFile, user: Caller, db: Db) -> Any:
     await run_in_threadpool(db.commit)
     media_id = uuid7()
     stored = await anyio.to_thread.run_sync(
-        process_upload, raw, file.content_type or "", media_id, limiter=_slots
+        process_upload, raw, file.content_type or "", media_id, limiter=image_slots
     )
     return await run_in_threadpool(media.add, db, user, media_id, stored)

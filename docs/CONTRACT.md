@@ -37,7 +37,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `REFRESH_INVALID` |
 | 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN` |
 | 404 | `NOT_FOUND` |
-| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until} |
+| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23) |
 | 410 | `HOLD_EXPIRED`, `TILES_EXPIRED`, `CODE_EXPIRED` |
 | 413, 415 | `FILE_TOO_LARGE` {max_mb}, `UNSUPPORTED_MEDIA` |
 | 422 | `VALIDATION_ERROR` {field, issue}, `WRONG_CODE` {method, attempts_left}, `QR_INVALID`, `QR_OTHER_CLAIM` {claim_id}, `PAST_USE_BY`, `DISCOUNT_TOO_SMALL` {min_percent}, `COUNTRY_NOT_SUPPORTED` {country_code, country_name_ar, country_name_en} |
@@ -63,7 +63,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | `report_status` | `open`, `reviewing`, `resolved`, `dismissed` |
 | `sync_result` | `completed`, `already_completed`, `downgraded`, `conflict`, `rejected` |
 | `tiles_state` | `receiver_absent`, `syncing`, `ready`, `disabled` |
-| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new` |
+| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new`, `paid_shop`, `paid_payer` (section 23) |
 | `custody_event` | `published`, `claimed`, `accepted`, `declined`, `address_released`, `phone_shared`, `cancelled`, `expired`, `proof_failed`, `handed_over`, `attested`, `confirmed`, `disputed`, `giver_absent`, `reported`, `frozen`, `unfrozen`, `takers_notified`, `displaced`, `late_proof_conflict`, `withdrawn`, `legacy` |
 
 **`provider_kind`** (slug, Arabic, English)
@@ -672,6 +672,8 @@ Trace       { listing: Card, status: listing_status, pickup: { lat, lng, address
 | `POST /listings` / `POST /media` | 30 / 60 per hour per user |
 | messages | 60 per 10 min per user |
 | `POST /complaints` | 5 per hour per user, 30 per hour per IP without an account |
+| `POST /paid` | 10 per day per user |
+| `POST /listings/draft` | see section 22 |
 | anonymous and other reads | 300 per min per IP, 600 per min per user |
 
 Counters live in Postgres (`RATE_LIMIT_ENABLED=false` in tests). Client IP is the entry `TRUSTED_PROXY_HOPS` from the right of `X-Forwarded-For`; with 0 hops it is the socket address. Default 0 in development, 1 in production.
@@ -690,9 +692,9 @@ PROOF_PEPPER=  QR_SIGNING_KEY=  QR_SIGNING_KID=1      # 64 hex characters each; 
 APP_NAME_AR=فرصة  APP_NAME_EN=Forsa  MIN_APP_VERSION=1.0.0
 FREE_COOLDOWN_HOURS=20  FREE_COOLDOWN_WAIVER_MINUTES=30
 EMAIL_PROVIDER=none|smtp|acs   WHATSAPP_PROVIDER=none|acs   PUSH_PROVIDER=none|expo|azure_nh   STORAGE_PROVIDER=local|s3|azure
-AI_PROVIDER=none   GEOCODER_PROVIDER=builtin   ROUTING_PROVIDER=none
+AI_PROVIDER=none|anthropic|openai   GEOCODER_PROVIDER=builtin   ROUTING_PROVIDER=none
 ```
-Adapters that ship working in v1 are the values above. Every other key in A's list (Anthropic, OpenAI, Gemini, Azure OpenAI, Ollama, Google Maps, Nominatim, OSRM, OpenRouteService, Resend, Meta WhatsApp, FCM, APNs, Sentry, Application Insights) stays in `.env.example`, commented with "F/T/P" and "adapter: planned". Choosing a planned adapter makes startup fail with a clear sentence. `openfreemap`: TileJSON `https://tiles.openfreemap.org/planet/latest`, glyphs `https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf`. `maptiler`: URLs built with `MAPTILER_API_KEY`. Both use the OpenMapTiles schema, so one style of ours serves all.
+Adapters that ship working in v1 are the values above. Every other key in A's list (Gemini, Azure OpenAI, Ollama, Google Maps, Nominatim, OSRM, OpenRouteService, Resend, Meta WhatsApp, FCM, APNs, Sentry, Application Insights) stays in `.env.example`, commented with "F/T/P" and "adapter: planned". Choosing a planned adapter makes startup fail with a clear sentence. `openfreemap`: TileJSON `https://tiles.openfreemap.org/planet/latest`, glyphs `https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf`. `maptiler`: URLs built with `MAPTILER_API_KEY`. Both use the OpenMapTiles schema, so one style of ours serves all.
 
 Production refuses to start when any of these is missing, default, public (section 9) or `*`: `DATABASE_URL`, `JWT_SECRET_KEY`, `PROOF_PEPPER`, `QR_SIGNING_KEY`, `ALLOWED_HOSTS`, `CORS_ORIGINS`. In development they are generated once into `.env.local-keys` (git-ignored) if empty, and `CORS_ORIGINS` defaults to `http://localhost:5173`, `http://localhost:8081`, `http://localhost:19006`.
 
@@ -880,7 +882,14 @@ This is what the project is for: a product comes close to the end of its shelf l
 
 ### 15.4 For animals
 
-- `ListingInput.purpose?: "people"|"animals"` (default `people`), **for homes as well**: dry bread and vegetable peelings come mostly from kitchens. Listings with `animals` never appear in the food feed, map or search; only with `purpose=animals`, on a screen of their own. Every card, page, claim and receipt says "مو للأكل البشري / Not for people".
+**Decided by the owner on 1 Jan 2027, and stronger than what stands below and in 15.7:** feed comes from **restaurants, hotels and factories**. There is much of it in one place, so it is worth somebody's trip to take it or to carry it on. Homes and small shops do not offer feed, because nobody drives out for a bag of bread.
+
+- `purpose=animals` is accepted from `restaurant`, `hotel` and `factory` only, everybody else gets 403 `FEED_GIVERS_ONLY`. Bakeries, warehouses and event halls have large amounts too; **whether they join is the owner's decision.**
+- The weight is required (`unit_kg` x quantity), with a smallest amount `FEED_MIN_KG`. Proposed: 50. **Also the owner's decision.**
+- `vehicle` says what is needed to fetch it. A taker writes whether they come themselves or somebody carries it for them.
+- The notice `to_animals` goes to these three kinds only. At a home or a small shop an offer simply ends with its date.
+
+- `ListingInput.purpose?: "people"|"animals"` (default `people`), from the kinds named above. Listings with `animals` never appear in the food feed, map or search; only with `purpose=animals`, on a screen of their own. Every card, page, claim and receipt says "مو للأكل البشري / Not for people".
 - `feed_kind`: `bread, grain, produce, dairy, bakery_waste, other`. The giver confirms `no_mould`, `no_packaging`, `no_meat`; all three are required (`FEED_NOT_CONFIRMED`).
 - **One press at the end.** When an offer for people ends with something left, or its date passes, the giver gets the notice `to_animals` `{listing_id, title}` ("خلص وقتها. للحيوانات؟"). One press and the three confirmations open a feed listing with everything filled in (`POST /listings/{id}/to-animals` → 201 `Listing`, `continued_from`). It is never opened without a person, because somebody has to look whether there is mould. Not offered for `meat`, `fish` and `cooked`, nor for anything the table of 15.3 refuses.
 - A listing for people can become feed. **Never the other way.**
@@ -907,9 +916,9 @@ ShelfItem { id, provider_id, product: Product|null, title, category, unit_label,
 - GET `/products/{id}/offers?lat&lng&sort=nearest|price` → Page of `Card`: the same product at every giver, side by side. `GET /products` gains `offers: int, from_price: Money|null` when `lat`, `lng` are sent; `from_price` is null without an account, because visitors see no price (18.2).
 - `Listing.expiry_date` known: on the day that lies as many days before it as the giver chose (`providers.remind_before_days`, 1 to 14, default 3) the notice `expiry_soon` asks whether to lower the price, give it away, or leave it.
 
-### 15.7 The collector: from many kitchens to one farm
+### 15.7 The collector: from a few large kitchens to one farm
 
-Somebody with a cart or a van collects from everybody and brings it to people who keep animals.
+Somebody with a van takes feed from restaurants, hotels and factories and brings it to people who keep animals. One place is already one trip; a round over several is possible, not expected.
 
 - `provider_kind` gains `feed_collector` جامع علف / Feed collector. `farm` stays. Anybody may take feed; no papers are asked for.
 - **Tell me when there is some:** PUT `/providers/{id}/feed-wants` `{kinds: feed_kind[], radius_km: 1-50, active: bool}` (G). A new feed listing in reach sends the notice `feed_nearby` `{count, listing_ids}`, at once for the first and then at most every 15 minutes. Old bread has no time to wait.
@@ -940,6 +949,7 @@ Somebody with a cart or a van collects from everybody and brings it to people wh
 68. A round over 12 places makes 12 claims, or fewer with the reason for each one missing; two collectors who press together never hold the same place.
 69. The trace of a feed lot from a collector names every kitchen it came from, and a report on one of them warns the farm.
 70. A farm in reach hears of new dry bread within a minute.
+71a. A home or a grocery cannot offer feed, and neither can a restaurant below the smallest amount.
 
 ## 16. Medicines, through pharmacies (added 30 Dec 2026)
 
@@ -1192,3 +1202,57 @@ Asked for by the owner: a place for complaints, and WhatsApp, Instagram and Face
 ### 21.1 Acceptance, added to the list
 
 81. A visitor writes, an administrator reads it with the contact and settles it; nobody else can read it.
+
+## 22. An offer written from its photograph (added 1 Jan 2027)
+
+Asked for by the owner. **Off until a key is set** (`AI_PROVIDER`, `AI_MODEL` and the key, `.env.example` section 9); until then the website shows the button locked, with "soon".
+
+| Method, path | Auth | Request | Response |
+|---|---|---|---|
+| POST `/listings/draft` | U | multipart `file`, `lang: "ar"\|"en"` | `{found: bool, title: string\|null, category: string\|null, description: string\|null}` |
+
+- It only fills in what the giver would type, and the giver reads and changes it. **It never says anything about a date, a price or whether food is safe**, and it never publishes.
+- `found: false` when there is no product to be seen. 501 `FEATURE_OFF` without a key, 503 `SERVICE_UNAVAILABLE` when the service does not answer.
+- The service gets the picture, made small and without the place where it was taken, and the language. Nothing about the person, the shop or the place. The picture is not kept by this call.
+- `GET /config` → `features.ai` tells the clients whether the button is open.
+- Each person and the whole installation have a daily limit, so that a bill cannot run away (`core/rate_limit.py`).
+
+### 22.1 Acceptance, added to the list
+
+82. Without a key the button is locked and the route answers 501.
+83. Whatever the service answers, no date, price or statement about safety reaches the form, and only a category of ours does.
+
+## 23. Paid for somebody else (added 1 Jan 2027)
+
+Asked for by the owner: bread, milk, yoghurt or anything else, in any shop, paid for by one person and taken as a gift by another. **The money goes from the payer to the shop directly** (Sham Cash, a bank, by hand) and never through Lamma.
+
+```ts
+Paid { id, side: "payer"|"shop", state, end_reason, provider: {id, name, kind}, payer_name: string|null /* shop only */, listing_id: Uuid|null, title, category,
+       quantity, amount: Money|null, currency: "SYP", note, sent_way, sent_ref, pay_to: PayAccount[]|null, phone: string|null,
+       gift: {id, status, pickup_end}|null, taken: int, needs_dates: bool, due_at, created_at, received_at }
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| POST `/paid` | payer | `{listing_id, quantity}` from an offer with a price, or `{provider_id, title, category, quantity}` for anything else; `note?`. 1 to 100 portions, 5 open requests at most (`PAID_LIMIT`) |
+| GET `/paid?side=payer\|shop`, `/paid/{id}` | both | what each side may see |
+| POST `/paid/{id}/price` | shop | `{amount}` for all portions together → `agreed` |
+| POST `/paid/{id}/sent` | payer | `{way, reference?}`: "I have paid" → `sent` |
+| POST `/paid/{id}/missing` | shop | nothing has arrived yet → back to `agreed` |
+| POST `/paid/{id}/received` | shop | **only now it counts as paid**: a free offer for everybody goes up by itself → `received` |
+| POST `/paid/{id}/again` | shop | portions nobody took in time go up once more |
+| POST `/paid/{id}/close` | both | declines, cancels, or says that the money went back |
+
+- States `asked` → `agreed` → `sent` → `received`, or `closed` with `declined`, `cancelled`, `lapsed`, `returned`. The shop has 3 days to answer, the payer 7 days to pay.
+- **Only verified shops** (`SHOP_NOT_VERIFIED`), because somebody sends them money without coming by.
+- `PATCH /providers/{id}` gains `pay_to: {service: "sham_cash"|"bank"|"other", label?, account, holder?}[]` (4 at most), changed by the shop, seen by its members and by a payer from the price until the money arrived. Something that looks like a card number is refused, and no password is ever asked for.
+- **The offer is an ordinary gift**: one portion for one person, the same number at the door, the same record. `Card.paid_forward: true` marks it. Who paid is never shown to anybody but the shop, and who took is never shown to the payer: they see how many were taken.
+- Notices `paid_shop` and `paid_payer` `{paid_id, title, name, state, left?}`. The shop is reminded once when the time of the offer ends and portions are left.
+- **Not known yet:** whether Sham Cash or any bank lets a shop be told of a payment by itself. Until then the shop looks into its own account and presses "arrived". **What the law asks of this is for the law firm.**
+
+### 23.1 Acceptance, added to the list
+
+84. No offer is called paid before the shop pressed "arrived".
+85. A payer never learns who took a portion, and a taker never learns who paid.
+86. An account number is seen by the shop and by a payer who has an agreed price, and by nobody else.
+87. Portions that are left when the offer ends are not lost: the shop is told, and puts them up again with one press.

@@ -219,6 +219,7 @@ QUERIES: dict[str, list[dict[str, Any]]] = {
     ],
     "GET /public/offers": [{}, {"offer_type": "free", "limit": 24}, {"governorate": "SY-DI"}],
     "GET /claims": [{}, {"role": "giver"}, {"role": "giver", "provider_id": "<home of سامية>"}],
+    "GET /paid": [{}, {"side": "shop"}, {"side": "shop", "provider_id": "<home of سامية>"}],
     "GET /listings/mine": [{}, {"state": "past"}, {"provider_id": "<home of سامية>"}],
     "GET /admin/search": [{"q": "سامية"}],
     "GET /admin/insights": [{"from": "2027-01-01", "to": "2027-01-31"}],
@@ -259,6 +260,7 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     "PATCH /providers/{provider_id}": lambda s: [{"name": "غيره"}],
     "POST /providers/{provider_id}/members": lambda s: [{"email": s.samia.email}],
     "POST /media": lambda s: [None],
+    "POST /listings/draft": lambda s: [None],
     "POST /listings": lambda s: [
         sakbeh(),
         offer(s.ids["provider_id"]["bakery"]),
@@ -266,6 +268,17 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     ],
     "PATCH /listings/{listing_id}": lambda s: [{"title": "غيره"}, {"status": "paused"}],
     "PUT /listings/{listing_id}/stock": lambda s: [{"quantity_available": 1}],
+    "POST /paid": lambda s: [
+        *({"listing_id": i, "quantity": 1} for i in s.ids["listing_id"].values()),
+        *(
+            {"provider_id": i, "title": "لبن", "category": "dairy_eggs", "quantity": 2}
+            for i in s.ids["provider_id"].values()
+        ),
+    ],
+    "POST /paid/{paid_id}/price": lambda s: [{"amount": "100"}],
+    "POST /paid/{paid_id}/sent": lambda s: [{"way": "hand"}],
+    "POST /paid/{paid_id}/received": lambda s: [{}],
+    "POST /paid/{paid_id}/again": lambda s: [{}],
     "POST /complaints": lambda s: [{"kind": "idea", "note": "فكرة صغيرة"}],
     "POST /listings/{listing_id}/report": lambda s: [{"kind": "other"}],
     "POST /claims": lambda s: [{"listing_id": i} for i in s.ids["listing_id"].values()],
@@ -312,7 +325,7 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     "POST /admin/users/{user_id}/suspend": lambda s: [{"on": True, **_WHY}],
 }
 # Path parameters of things that only administrators or the person themselves can name.
-_UNKNOWN = {"block_id", "report_id", "verification_id", "product_id", "name_id"}
+_UNKNOWN = {"block_id", "paid_id", "report_id", "verification_id", "product_id", "name_id"}
 _FIXED = {"action": ["hide"], "job_id": ["1"]}
 # Afterwards there is nobody left to ask as.
 _LAST = ("POST /auth/logout", "DELETE /users/me")
@@ -391,7 +404,7 @@ def _ask_everything(scene: Scene) -> list[tuple[str, int, Any]]:
         for label, method, path, query, body in _questions(scene):
             headers = {"Idempotency-Key": str(uuid.uuid4())}
             more: dict[str, Any] = {"params": query, "headers": headers}
-            if path == "/media":
+            if path in ("/media", "/listings/draft"):
                 more["files"] = {"file": ("a.txt", b"no picture", "text/plain")}
             elif body is not None:
                 more["json"] = body

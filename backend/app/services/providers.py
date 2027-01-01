@@ -146,6 +146,7 @@ def describe(db: Session, provider: Provider, viewer: User) -> dict[str, Any]:
         "trust": trust.of_provider(provider, owner),
         "verify_by": verification.verify_by(provider) if inside else None,
         "verify_pending": verification.pending(db, provider) if inside else None,
+        "pay_to": (provider.pay_to or []) if role is not None and not home else None,
     }
 
 
@@ -225,6 +226,8 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
         _stands_at(provider, None)  # only the line was typed: the parts are out of date
     if "phone" in given:
         provider.phone = business_phone(patch.phone) if patch.phone else None
+    if "pay_to" in given:
+        provider.pay_to = [account.model_dump() for account in patch.pay_to or []] or None
     if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
         provider.photo_id = _photo(db, user, patch.photo_media_id)
     lost = verification.loses_mark(provider, changed)

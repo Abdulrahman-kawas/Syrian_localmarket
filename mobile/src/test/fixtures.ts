@@ -40,6 +40,7 @@ export const card = (over: Partial<Card> = {}): Card => ({
   distance_m: 280,
   location_exact: true,
   within_radius: true,
+  paid_forward: false,
   ...over,
 });
 

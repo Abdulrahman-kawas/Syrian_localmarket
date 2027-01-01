@@ -51,6 +51,7 @@ CARD_COLUMNS = (
     Listing.public_lng,
     Listing.created_at,
     Listing.delivery,
+    Listing.paid_forward,
 )
 
 
@@ -110,6 +111,7 @@ def card(
         "location_exact": exact,
         "within_radius": within,
         "delivers": row.delivery is not None,
+        "paid_forward": row.paid_forward,
     }
 
 

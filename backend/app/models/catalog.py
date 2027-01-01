@@ -86,6 +86,9 @@ class Provider(Base):
     phone: Mapped[str | None] = mapped_column(String(16))
     phone_public: Mapped[bool] = mapped_column(default=False)
     photo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("media.id"))
+    # Where a business is paid for portions that go to somebody else: [{service, label,
+    # account, holder}]. Only for its people and for whoever pays (contract, section 23).
+    pay_to: Mapped[list[dict[str, str | None]] | None] = mapped_column(JSONB(none_as_null=True))
     handovers_count: Mapped[int] = mapped_column(default=0)
     # What was given, to how many people, and when last: only handovers that count (contract
     # 14.1), written with ``deal_pairs`` in the transaction that completes a claim.
@@ -330,6 +333,8 @@ class Listing(Base):
     address: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
     # {pickup: bool, fee: "25.00"} when the giver also brings it to people.
     delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # Free because somebody paid the shop for it. The shop owes these portions.
+    paid_forward: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # Position on a 2^20 grid; shifted right it names the map tile of any zoom.
     tile_x: Mapped[int]
     tile_y: Mapped[int]

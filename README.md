@@ -34,7 +34,7 @@ Trader and neighbour alike, we all need each other. **When a product comes close
 - **Reduced or at cost.** Shops, bakeries, restaurants, factories and warehouses sell food that is close to its date, at least 10 % below its usual price. Every offer shows its expiry date, the old price and the new one.
 - **Sakbeh.** A plate for the neighbours, an old Syrian habit. Anybody, homes included, gives food as a gift. One portion goes to exactly one person.
 - **Reserved, or brought to the door.** Whoever sees an offer writes to the seller, reserves it, or has it brought to their address if the seller delivers. Payment is by hand, outside the app.
-- **For animals.** What is no longer for people becomes feed. A collector calls on everybody in one round and brings it to a farm.
+- **For animals.** What is no longer for people becomes feed. It comes from restaurants, hotels and factories, where there is enough of it in one place to be worth the trip.
 - **A record for every handover.** Who gave, who took, what, when, and how we know. Nobody can change or delete it afterwards.
 
 ## The app

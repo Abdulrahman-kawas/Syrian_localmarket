@@ -1,7 +1,7 @@
 // Your own offer: your photograph, your name for it, your price, your dates, your way of getting it to people.
 // What is typed is kept until it is up, also while somebody signs in or puts their shop on the map in between.
-import { get, post, user, upload, demo } from './api.js';
-import { $, $$, h, t, day, when, isoDay, card, small, wrong } from './ui.js';
+import { get, post, user, upload, readPicture, demo } from './api.js';
+import { $, $$, h, t, lang, day, when, isoDay, card, small, wrong } from './ui.js';
 import { open } from './page.js';
 
 const KEY = 'draft', DEFAULT = { title: '', photo: null, category: '', kind: 'sale', old: '', price: '', count: 1, expires: '', from: '', to: '', shop: '', note: '', at: null, pickup: true, bring: false, fee: '', about: '', cooked: '' };
@@ -25,6 +25,15 @@ export async function sell({ S, sight, centre, home, door, gov, done }) {
   // --- the photograph
   const img = h('img', { alt: '', hidden: !d.photo, src: d.photo ?? '' }), snapText = h('b', null, t(d.photo ? 'snapAgain' : 'snap')), snapSay = h('p.fine.bad', { role: 'status' });
   const snap = h(`label.snap${d.photo ? '.full-pic' : ''}`, null, h('input', { type: 'file', name: 'photo', accept: 'image/*', onchange: async (e) => { const [f] = e.target.files; if (!f) return; snapSay.textContent = ''; try { d.photo = await small(f); img.src = d.photo; img.hidden = false; snap.classList.add('full-pic'); snapText.textContent = t('snapAgain'); save(); show(); } catch { snapSay.textContent = t('badPic'); } } }), img, h('span', null, snapText, h('small', null, t('snapP'))));
+  // A first draft from the photograph. Locked until the server has somebody who can read it; price and date always stay with the giver.
+  const reads = !demo && S.config?.features?.ai === true, readSay = h('p.fine', { role: 'status' }, t('readP')), read_ = h('button.btn.line.wide.read', { type: 'button', disabled: !reads, onclick: fromPicture }, t('read'), reads ? null : h('span.mark', null, t('soonTag'))); let drafted = {};
+  async function fromPicture() {
+    readSay.className = 'fine'; if (!d.photo) { readSay.textContent = t('readNeed'); return; } if (!user()) { save(); return door(() => { location.hash = 'sell'; sell({ S, sight, centre, home, door, gov, done }); }); }
+    read_.disabled = true; readSay.textContent = t('reading'); const photo = d.photo, r = await readPicture(photo, lang).catch((e) => ({ found: false, code: e.code })); read_.disabled = false; if (photo !== d.photo) { readSay.textContent = t('readP'); return; }
+    // What the giver has typed stays as it is.
+    const mayWrite = (k) => !d[k].trim() || d[k] === drafted[k], put = (k, v, control) => { if (v && mayWrite(k)) { control.value = v; set(k, v); drafted[k] = v; } };
+    if (r.found) { put('title', r.title, form.elements.title); put('category', r.category, cat); put('about', r.description, about); } readSay.textContent = r.found ? t('readOk') : r.code === 'RATE_LIMITED' ? wrong(r) : t('readNo');
+  }
 
   // --- the rest
   const kinds = h('div.seg', { role: 'group', 'aria-label': t('kind') }, KINDS.map((k) => h('button', { type: 'button', 'data-kind': k, onclick: () => set('kind', k) }, t(`kindOf.${k}`))));
@@ -43,7 +52,7 @@ export async function sell({ S, sight, centre, home, door, gov, done }) {
     field(t('place'), place), atHome,
     brings ? h('fieldset.choose', null, h('legend', null, t('getHow')), tick('pickup', t('fromMe')), tick('bring', t('iDeliver'))) : null, brings ? feeBox : null,
     field(t('details'), about), say, go);
-  open([h('h2', null, t('sellH')), h('div.maker', null, h('div', null, snap, snapSay, h('p.fine', null, t('needPic')), h('h3', null, t('preview')), look), form)], { name: 'sell', shut: () => { map?.remove(); map = null; home(); } });
+  open([h('h2', null, t('sellH')), h('div.maker', null, h('div', null, snap, snapSay, h('p.fine', null, t('needPic')), read_, readSay, h('h3', null, t('preview')), look), form)], { name: 'sell', shut: () => { map?.remove(); map = null; home(); } });
 
   function show() {
     const free = d.kind === 'free', old = digits(d.old), price = digits(d.price), off = !free && old && price ? Math.floor((1 - price / old) * 100) : 0, shop = shops.find((s) => s.id === d.shop);

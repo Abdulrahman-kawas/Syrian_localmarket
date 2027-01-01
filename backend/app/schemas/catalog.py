@@ -6,10 +6,19 @@ import uuid
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, create_model, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    create_model,
+    field_validator,
+    model_validator,
+)
 
 from app.core.address import line
 from app.core.pages import Page
+from app.core.text import is_card_number
 from app.core.types import Money, MoneyIn, Ts, TsIn
 from app.reference import (
     CategorySlug,
@@ -20,6 +29,7 @@ from app.reference import (
     ListingStatus,
     MemberRole,
     OfferType,
+    PayService,
     PickupPlace,
     ProviderKind,
 )
@@ -79,6 +89,29 @@ class PlaceOut(Out):
 
 
 # --- Providers ----------------------------------------------------------------
+class PayAccount(Out):
+    service: PayService
+    label: str | None
+    account: str
+    holder: str | None
+
+
+class PayAccountIn(BaseModel):
+    """An account a shop is paid to. Never a card number: who knows one can pay with it."""
+
+    service: PayService
+    label: Annotated[str, text(0, 60)] | None = None
+    account: Annotated[str, text(4, 60)]
+    holder: Annotated[str, text(0, 80)] | None = None
+
+    @field_validator("account")
+    @classmethod
+    def _no_card(cls, account: str) -> str:
+        if is_card_number(account):
+            raise ValueError("this is the number of a card, not of an account")
+        return account
+
+
 class ProviderOut(Out):
     id: uuid.UUID
     name: str | None
@@ -98,6 +131,8 @@ class ProviderOut(Out):
     # For its members and administrators; null for everybody else.
     verify_by: Ts | None
     verify_pending: bool | None
+    # For its members; null for everybody else.
+    pay_to: list[PayAccount] | None
 
 
 BusinessKind = Literal[
@@ -145,6 +180,7 @@ class ProviderPatch(BaseModel):
     phone: PhoneText | None = None
     phone_public: bool | None = None
     photo_media_id: uuid.UUID | None = None
+    pay_to: list[PayAccountIn] | None = Field(default=None, max_length=4)
 
 
 class MemberIn(BaseModel):
@@ -229,6 +265,7 @@ class Card(Out):
     location_exact: bool
     within_radius: bool | None
     delivers: bool
+    paid_forward: bool
 
 
 class OwnerCard(Card):
@@ -324,6 +361,15 @@ ListingPatch: Any = create_model(
     __base__=_StatusPatch,
     **{name: (field.annotation | None, None) for name, field in ListingFields.model_fields.items()},  # type: ignore[call-overload, operator]
 )
+
+
+class DraftOut(Out):
+    """Words read from a picture. ``None`` where the machine had nothing to say."""
+
+    found: bool
+    title: str | None
+    category: CategorySlug | None
+    description: str | None
 
 
 class StockIn(BaseModel):

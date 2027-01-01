@@ -21,6 +21,7 @@ from app.models import (
     MarketGroup,
     MarketMonth,
     Media,
+    PaidForward,
     Product,
     ProductName,
     Provider,
@@ -109,6 +110,10 @@ def test_there_is_something_to_see_of_section_14(db):
     aliases = db.scalars(select(User.alias).where(User.alias.is_not(None))).all()
     assert set(aliases) == {"جارة الياسمين", "أم الخير"}
 
+    (gift,) = db.scalars(select(Listing).where(Listing.paid_forward))
+    assert (gift.status, gift.qty_total, gift.offer_type) == ("active", 5, "free")
+    assert db.scalars(select(PaidForward.state)).all() == ["received"]
+
     assert _count(db, Product) == 15
     raw = db.scalar(select(func.count()).where(ProductName.state == "new"))
     assert raw is not None and raw > 10
@@ -135,6 +140,7 @@ def test_a_second_run_adds_nothing(db):
         CustodyEvent,
         Verification,
         Media,
+        PaidForward,
     )
     models += (Product, ProductName, MarketFact, MarketGroup, MarketMonth, SearchFact)
     before = [_count(db, model) for model in models]
@@ -152,6 +158,8 @@ def test_offers_that_ran_out_are_posted_again(db, travel, days):
     assert result["samia"] == "accepted and open"
     assert result["takers"] == 6
     assert _count(db, User) == people
+    paid = select(Listing).where(Listing.paid_forward, Listing.pickup_end > clock.utcnow())
+    assert len(db.scalars(paid).all()) == 1
 
 
 def test_production_is_refused(monkeypatch, capsys):

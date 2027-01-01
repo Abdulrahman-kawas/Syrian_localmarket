@@ -48,7 +48,8 @@ from app.schemas.catalog import ListingInput, ProviderIn
 from app.schemas.claims import ClaimIn, HandoverEvent, ReportIn
 from app.schemas.common import AddressIn
 from app.schemas.messages import ConversationIn, MessageIn
-from app.services import claims, handover, listings, media, messages, providers, streets
+from app.schemas.paid import GiftIn, PaidIn, SentIn
+from app.services import claims, handover, listings, media, messages, paid, providers, streets
 
 # The people of the stories. Everybody else is ``p<end of the number>@example.com``.
 _MAIL = {
@@ -207,6 +208,7 @@ def _live(db: Session, provider_id: uuid.UUID | None, title: str) -> Listing | N
         .where(
             Listing.provider_id == provider_id,
             Listing.title == title,
+            ~Listing.paid_forward,
             Listing.status.in_(("active", "reserved", "sold_out")),
             Listing.pickup_end > clock.utcnow() + STILL_GOOD,
         )
@@ -363,6 +365,36 @@ def _aleppo_story(db: Session, people: _People) -> None:
             handover.finish(db, claim["id"], helper, _proof(claim, "qr"))
 
 
+def _paid_story(db: Session, people: _People) -> Listing:
+    """Samia paid her baker for loaves that others take, and the baker has the money."""
+    region, samia = REGIONS["SY-DI"], people.get("900000002", "سامية")
+    owner = people.get(f"900001{list(REGIONS).index('SY-DI'):02d}1", region.owner)
+    for shop in db.scalars(select(Provider).where(Provider.checked_at.is_not(None))):
+        # Nobody can send money to these: they only show where an account stands.
+        shop.pay_to = shop.pay_to or [
+            {"service": "sham_cash", "label": None, "account": "TEST-0000", "holder": shop.name}
+        ]
+    db.commit()
+    bakery = db.scalars(select(Provider).filter_by(owner_id=owner.id, name=region.bakery)).one()
+    food = BAKERY[0]
+    found = db.scalars(
+        select(Listing).where(
+            Listing.provider_id == bakery.id,
+            Listing.paid_forward,
+            Listing.status.in_(("active", "reserved")),
+            Listing.pickup_end > clock.utcnow() + STILL_GOOD,
+        )
+    ).first()
+    if found:
+        return found
+    source = _live(db, bakery.id, food.title)
+    assert source
+    asked = paid.ask(db, samia, PaidIn(listing_id=source.id, quantity=5), uuid.uuid4())
+    paid.sent(db, asked["id"], samia, SentIn(way="hand"))
+    gift = paid.received(db, asked["id"], owner, GiftIn())["gift"]
+    return _with_photo(db, gift["id"], food)
+
+
 def _factory_story(db: Session, people: _People) -> int:
     """400 boxes, six people who took some, each proven in another way."""
     owner = people.get("900000005", "سامر")
@@ -434,6 +466,7 @@ def fill(db: Session, website: Path | None = None) -> dict[str, Any]:
     _aleppo_story(db, people)
     takers = _factory_story(db, people)
     marks = demo_market.verify(db, admin)
+    _paid_story(db, people)
     demo_market.name_people(db)
     names = demo_market.name_products(db, admin)
     figures = demo_market.invent_figures(db, _spots)

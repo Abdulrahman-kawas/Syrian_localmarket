@@ -4,7 +4,8 @@ import type { I18n } from '@/i18n';
 
 /** Where a notice leads: the appointment, the conversation, my offer, or my account. */
 export function noticeTarget({ type, data }: Pick<Notice, 'type' | 'data'>): Href {
-  if (type === 'phone_moved') return '/account';
+  // Paying for somebody else is on the website only, so far.
+  if (type === 'phone_moved' || type === 'paid_shop' || type === 'paid_payer') return '/account';
   if (type === 'verification_result' || type === 'verify_reminder') {
     return data.provider_id
       ? { pathname: '/provider/[id]/verify', params: { id: data.provider_id } }

@@ -29,6 +29,7 @@ const card = (id: number, title: string, category: Category, extra: Partial<Card
   distance_m: 280,
   location_exact: true,
   within_radius: true,
+  paid_forward: false,
   ...extra,
 });
 
