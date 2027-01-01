@@ -99,18 +99,12 @@ i.ok { display: inline-grid; place-items: center; width: 18px; height: 18px; bor
 .maplibregl-map .maplibregl-cooperative-gesture-screen { font: 600 1.1rem Plex, sans-serif; }
 
 
-/* Your own offer starts here */
-.offerit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); gap: 32px clamp(32px, 7vw, 96px); align-items: center; }
-.start { display: grid; gap: 16px; padding: clamp(16px, 2.4vw, 28px); border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); } .start .bad:empty { display: none; }
+/* The photograph of an offer */
 .snap { position: relative; overflow: hidden; display: grid; place-items: center; aspect-ratio: 4 / 3; border: 1.5px dashed color-mix(in oklab, var(--tone) 45%, var(--line)); border-radius: 12px; background: var(--tint); cursor: pointer; text-align: center; }
 .snap input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; } .snap:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 3px; }
 .snap img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .snap > span { display: grid; justify-items: center; gap: 2px; padding: 12px; pointer-events: none; } .snap svg { color: var(--tone); } .snap b { font-size: 1.15rem; font-weight: 600; } .snap small { color: var(--soft); font-size: .94rem; }
 .snap.full-pic { border-style: solid; } .snap.full-pic > span { position: absolute; bottom: 12px; inset-inline-start: 12px; padding: 4px 14px; border-radius: 8px; background: var(--card); } .snap.full-pic svg, .snap.full-pic small { display: none; } .snap.full-pic b { font-size: 1rem; }
-
-/* Safety */
-#safe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(32px, 7vw, 96px); margin: 32px 0 20px; }
-#safe dt { font-size: 1.2rem; font-weight: 600; } #safe dd { color: var(--soft); text-wrap: pretty; }
 
 footer { padding: 56px 0; } footer .wrap { display: grid; gap: 28px; }
 .last { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 20px; } .last .brand { font-size: 3rem; } .last p { font: 400 1.3rem/1.4 Lalezar, Plex, sans-serif; }
@@ -155,9 +149,9 @@ footer { padding: 56px 0; } footer .wrap { display: grid; gap: 28px; }
 @media (max-width: 860px) { .top:not(.bar) #lang { width: 44px; padding: 0; font-size: 0; } .top:not(.bar) #lang::after { content: "En"; font-size: .97rem; } :root[lang=en] .top:not(.bar) #lang::after { content: "ع"; } .top:not(.bar) #who span { display: none; } }
 @media (max-width: 699px) {
   .top nav { display: none; }
-  .offerit, .two-up { grid-template-columns: minmax(0, 1fr); } .mapbox { min-height: 300px; }
+  .two-up { grid-template-columns: minmax(0, 1fr); } .mapbox { min-height: 300px; }
 }
-@media (max-width: 620px) { #safe { grid-template-columns: minmax(0, 1fr); gap: 20px; } #map text { font-size: 22px; } #govs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rows .pic { width: 116px; } }
+@media (max-width: 620px) { #map text { font-size: 22px; } #govs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rows .pic { width: 116px; } }
 @media (max-width: 480px) {
   .desk { grid-template-columns: minmax(0, 1fr); gap: 14px; } .desk .phone { grid-template-columns: 1fr auto auto; align-items: center; padding: 10px 18px; border-radius: 12px; text-align: start; justify-items: start; } .phone img { width: 46px; height: 46px; padding: 5px; }
   .bar { gap: 6px; padding-inline: 14px; } .bar button { padding-inline: 10px; } .bar .brand { font-size: 1.85rem; } .btn { padding: 0 18px; }
@@ -169,5 +163,7 @@ footer { padding: 56px 0; } footer .wrap { display: grid; gap: 28px; }
 .orn path { stroke-dasharray: 1 2; stroke-dashoffset: 1.02; animation: line .95s ease-in-out calc(var(--at) + var(--open, .2s)) forwards; } @keyframes line { to { stroke-dashoffset: 0; } }
 .orn .behind { position: absolute; inset: 0; overflow: hidden; -webkit-mask: var(--orn) center top/200px; mask: var(--orn) center top/200px; opacity: 0; animation: come 2s ease calc(2.4s + var(--open, .2s)) forwards; } @keyframes come { to { opacity: var(--glow); } }
 .behind i { position: absolute; left: -10%; top: -20%; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(closest-side, #E2B354, #E2B35466 45%, transparent); animation: wander 17s ease-in-out infinite alternate; } .behind i + i { left: auto; right: -10%; top: 10%; background: radial-gradient(closest-side, #5FB98F, #5FB98F55 45%, transparent); animation: wander2 21s ease-in-out infinite alternate; }
+/* The light form (cut): the page's colour lies on the light as a finished tile with the lines cut out, and no mask has to be made anew */
+.cut { isolation: isolate; } .cut svg { z-index: 2; } .cut .behind { -webkit-mask: none; mask: none; } .cut .behind i { will-change: transform; } .cut .veil { position: absolute; inset: 0; z-index: 1; will-change: transform; background: url(img/veil-day.svg) center top/200px; } :root[data-theme=dark] .cut .veil { background-image: url(img/veil-night.svg); }
 @keyframes wander { 50% { transform: translate(42vw, 14vh); } to { transform: translate(78vw, -4vh); } } @keyframes wander2 { 50% { transform: translate(-46vw, -16vh); } to { transform: translate(-80vw, 8vh); } }
 @media (prefers-reduced-motion: reduce) { .orn path { animation: none; stroke-dashoffset: 0; } .orn .behind { display: none; } }

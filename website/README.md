@@ -4,7 +4,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 
 | Page | What it is |
 |---|---|
-| `index.html` `site.js` | the front page: what Lamma is and why, offers and a live street map of the chosen governorate, how it works, "photograph your product", safety |
+| `index.html` `site.js` | the front page: one sentence that says what Lamma is, one main button and "near me", the story in four pictures, offers and a live street map of the chosen governorate, how it works, for sellers, and writing to us at the very end |
 | `offers.html` `offers.css` `market/` | all offers beside the street map, see below |
 | `how.html` `how.js` | in detail: the handover number, the round of the feed collector, goods of factories |
 | `account.html` | signing in, signing up the first time (`#new`), and for whoever is in their own page: details, pickups, offers, shops, signing out, deleting the account |
@@ -17,7 +17,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `front.css` | the look of `index.html` alone, from the sky at the top to the ground at the bottom |
 | `react.js` | how a page answers to the mouse (barely) and to a press, and the button for day and night |
 | `intro.js` | the name written by hand in the middle, then the page opens: once a visit on the first page, and on every page that takes longer than 0.7 seconds |
-| `story/` | the five pictures of the first screen: wheat, bread in the oven, a market, eggs in two hands, a basket (CC BY 2.0). Each has its own line in `strings.js` (`lines`). Only the first is loaded with the page |
+| `story/` | the wheat of the first screen, and the pictures of the story: a stall, eggs in two hands, vegetables from the field (the sheep are in `photo/`), all CC BY 2.0. Their words are in `strings.js` (`people`). Only the wheat is loaded with the page. The film of wheat behind signing in is here, too |
 | `sight/` | ten sights of Syria, their sky taken out; they stand together on one line above the foot of the page (CC BY and CC BY-SA). Earlier first screens are kept in `docs/saved/` |
 | `photo/` | photographs of food, 1000 px and a square of 480 px (`_s`) (CC BY 2.0, found through Open Images) |
 | `streets/` | the streets of the 14 cities as small packs, 18 MB in 136 files of which a visitor loads one to four. They are used when the map server cannot be reached. `tools/streets.py` makes them anew |
@@ -32,7 +32,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `page.js` | list and map, one offer, reserving with pickup or delivery, writing to the seller, "my pickups" with the live number, "my offers" with the requests and the handover |
 | `door.js` | signing in and signing up: Google button or a code by e-mail, in the dialog of the offers page and on `account.html` |
 | `account.js` | the page `account.html` |
-| `ornament.js` | the ornament behind the first page and behind signing in: its lines are drawn when the page opens, then a soft light wanders behind them |
+| `ornament.js` | the ornament behind the first page and behind signing in: its lines are drawn when the page opens, then a soft light wanders behind them. In its light form (`cut`, first page) the colour of the page lies on the light as a finished tile, `img/veil-day.svg` and `img/veil-night.svg`, whose colour has to be the same as `--sky` in `style.css` |
 | `wheat.js` | the field of wheat behind signing in and signing up, a real film (`story/field.mp4`, 0.9 MB; `field-small.mp4`, 0.4 MB, for phones), silent and in a ring; with "reduce motion" or data saving only its first picture |
 | `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
@@ -48,9 +48,11 @@ A visitor sees what there is, where roughly, by how much it is reduced, and its 
 
 See it: `python3 -m http.server 8090` in this folder, then http://localhost:8090.
 
-**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen five pictures melt into the background one after the other, each with its own line; they begin with the wheat and come back to it. The ornament is drawn line by line when the page opens; then a soft golden and green light wanders behind it. It ends before the pictures, so that nothing moves over them. Everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. Everybody begins with the day look, whatever their device says, until they press the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
+**Two looks.** Day: white and a quiet light green. Night: deep green. On the first screen the wheat melts into the background: the colour of the page runs over its edges. The sentence beside it stays. The ornament is drawn line by line when the page opens; then a soft golden and green light wanders behind it. It ends before the picture, so that nothing moves over it. Everywhere else photographs, words and the map lead. No glass, no shine; the mouse changes next to nothing. Everybody begins with the day look, whatever their device says, until they press the button; both are sets of variables at the top of `style.css`. The state's own emblem is not used, so that nobody takes the site for an official one.
 
 Without WebGL 2 the page says that the map cannot be shown. With "reduce motion" nothing moves by itself.
+
+**Near me.** The browser asks for the place only after the press. A visitor gets the offers of that governorate and stands on the street map; somebody who is signed in gets the nearest offers first, with price and distance. Whoever refuses picks the governorate.
 
 **Samples:** the shops, prices and numbers of handovers are samples and the page says so. They come from the API once it is online.
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لمّة: أكل صالح بسعر أقل، من محلات حواليك</title>
-<meta name="description" content="المحلات المسجّلة حواليك وعروضها: منتجات قرّب تاريخ صلاحيتها، ضمن الصلاحية وللاستهلاك المباشر. احجزها أو خليها توصل لعنوانك.">
+<title>لمّة: أكل قرّب تاريخه، بسعر أقل أو هدية</title>
+<meta name="description" content="لمّة سوق لكل سوريا. محلات وبيوت بيعرضوا أكل ضمن صلاحيته، بسعر أقل أو هدية، وإنت بتحجز القريب منك.">
 <meta name="theme-color" content="#F3F8F4">
 <script>try { const m = localStorage.getItem('theme'); if (m) document.documentElement.dataset.theme = m; } catch {}</script>
 <link rel="preload" href="fonts/lalezar-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,90 +18,83 @@
 <a class="skip" href="#main" data-t="skip">للمحتوى</a>
 <header class="top">
   <a class="brand" href="#main"><svg class="ar" viewBox="0 0 1442 770" aria-hidden="true"><use href="#mark-ar"/></svg><svg class="la" viewBox="0 0 3731 881" aria-hidden="true"><use href="#mark-la"/></svg><span data-t="name">لمّة</span></a>
-  <nav>
-    <a href="offers.html" data-t="navOffers">العروض والخريطة</a>
-    <a href="#how" data-t="navHow">كيف بتمشي</a>
-    <a href="#give" data-t="navGive">اعرض منتجك</a>
-    <a href="#about" data-t="navAbout">مين نحنا</a>
-  </nav>
-  <a id="who" href="account.html" data-label="me"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><span data-t="me"></span></a>
+  <nav><a href="#story" data-t="navStory">القصة</a><a href="#how" data-t="navHow">كيف بتمشي</a><a href="#sellers" data-t="navSell">للبايعين</a></nav>
+  <a id="who" href="account.html" data-label="me"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span data-t="me"></span></a>
   <button id="mode" type="button"></button>
   <button id="lang" type="button" data-t="other" lang="en">English</button>
 </header>
+
 <main id="main">
   <section class="sky">
-    
-    <div class="story" role="img"><img class="p-wheat on" src="story/wheat.webp" alt="" width="1024" height="683"><img class="p-oven" data-src="story/oven.webp" alt="" width="1024" height="683"><img class="p-souk" data-src="story/souk.webp" alt="" width="1024" height="683"><img class="p-hands" data-src="story/hands.webp" alt="" width="1024" height="683"><img class="p-box" data-src="story/box.webp" alt="" width="1024" height="683"></div>
-    <button id="hold" class="skip" type="button" data-t="hold"></button>
+    <div class="picture" role="img" data-label="wheat"><img src="story/wheat.webp" alt="" width="1024" height="768"></div>
     <div class="words">
-      <h1 id="lines"><span class="on">كل يوم،<br>فيه أمل جديد.</span></h1>
-      <p class="lead" data-t="lead"></p>
-      <p class="go"><a class="btn" href="offers.html" data-t="see"></a><a class="go-link" href="#give" data-t="give"></a></p>
+      <h1><span data-t="h1a">قرّب تاريخه،</span> <span data-t="h1b">نزل سعره.</span></h1>
+      <p class="lead" data-t="lead">لمّة سوق لكل سوريا. محلات وبيوت بيعرضوا أكل ضمن صلاحيته، بسعر أقل أو هدية، وإنت بتحجز القريب منك.</p>
+      <p class="go">
+        <a class="btn" href="offers.html" data-t="see">شوف العروض</a>
+        <button id="near" class="btn line" type="button"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.500s7-6.300 7-12a7 7 0 0 0-14 0c0 5.700 7 12 7 12z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-t="near">قريب مني</span></button>
+      </p>
     </div>
   </section>
 
-  <section class="table">
-    <div class="line"><label class="in"><span data-t="offersIn"></span> <select id="place" data-label="place"></select></label><a class="btn" href="offers.html" data-t="all"></a></div>
+  <section id="story" class="tale">
+    <h2 data-t="storyH">كلنا منحتاج بعض.</h2>
+    <ol id="people"></ol>
+    <p class="loaf" data-t="loaf"></p>
+  </section>
+
+  <section id="around" class="table">
+    <div class="line"><label class="in"><i id="motif" aria-hidden="true"></i><span data-t="offersIn"></span> <select id="place" data-label="place"></select></label><p id="here" role="status"></p></div>
     <ul id="cards" class="strip" tabindex="0" data-label="stripH"></ul>
-    <p id="sample" class="line" data-t="sample" hidden></p>
+    <p class="line after-in"><span id="sample" data-t="sample" hidden></span> <span id="gate" data-t="gate"></span></p>
   </section>
+  <section class="streets"><div class="mapbox"><div id="street" class="street"></div><p id="mapNote" class="mapnote" role="status" data-t="wait"></p></div></section>
 
-  <section id="around" class="streets">
-    <div class="panel"><h2 data-t="aroundH"></h2><p class="sub" data-t="aroundP"></p><p class="go"><a class="btn" href="offers.html#add" data-t="addShop"></a><a class="go-link" href="offers.html" data-t="mapOpen"></a></p></div>
-    <div class="mapbox"><div id="street" class="street"></div><p id="mapNote" class="mapnote" role="status" data-t="wait"></p></div>
-  </section>
-
-  <section id="about" class="about">
-    <div><h2 class="say" data-t="aboutH"></h2><p data-t="why"></p><p class="soft" data-t="aim"></p></div>
-    <img src="photo/bread.webp" alt="" width="1000" height="750" loading="lazy">
-  </section>
-
-  <section id="how" class="wrap">
+  <section id="how" class="wrap ways3">
     <h2 data-t="howH"></h2>
-    <ol id="steps" class="rows3"></ol>
+    <ol id="steps"></ol>
+    <ul id="safe" data-label="safeL"></ul>
     <p><a class="go-link" href="how.html" data-t="howMore"></a></p>
-    <div id="safety"><h2 data-t="safeH"></h2><dl id="safe"></dl></div>
-    <p class="sub"><span data-t="animals"></span> <a class="go-link" href="how.html#animals" data-t="animalsLink"></a></p>
   </section>
 
-  <section id="give" class="give">
-    <div class="wrap offerit">
-      <div>
-        <h2 data-t="giveH"></h2>
-        <p class="sub" data-t="giveP"></p>
-        <p class="sub" data-t="giveWho"></p>
-        <p><a class="go-link" href="how.html#factories" data-t="facLink"></a></p>
-      </div>
-      <form id="start" class="start">
-        <label class="snap"><input id="photo" type="file" accept="image/*"><img id="shown" alt="" hidden><span><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.500 7h2.700l1.500-2.500h6.600L16.800 7h2.700A1.500 1.500 0 0 1 21 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/><circle cx="12" cy="12.800" r="3.700"/></svg><b data-t="snap"></b><small data-t="snapP"></small></span></label>
-        <label class="field"><span data-t="what"></span><input id="what" type="text" maxlength="80" autocomplete="off"></label>
-        <p id="snapSay" class="fine bad" role="status"></p>
-        <button class="btn wide" type="submit" data-t="next"></button>
-      </form>
+  <section id="sellers" class="sellers">
+    <div class="wrap">
+      <div><h2 data-t="sellH"></h2><p data-t="sellP"></p>
+        <p class="go"><a class="btn" href="offers.html#sell" data-t="sell"></a><a class="go-link" href="offers.html#add" data-t="addShop"></a></p></div>
+      <dl id="prices"></dl>
     </div>
   </section>
 
-  <section id="talk" class="wrap talk">
-    <div><h2 data-t="talkH"></h2><p class="sub" data-t="talkP"></p><div id="social"></div></div>
-    <form id="letter">
-      <fieldset data-label="talkH"><label><input type="radio" name="kind" value="complaint" checked><span data-t="complaint"></span></label><label><input type="radio" name="kind" value="idea"><span data-t="idea"></span></label></fieldset>
-      <label class="field"><span data-t="letterL"></span><textarea name="note" rows="4" maxlength="2000" minlength="3" required></textarea></label>
-      <label class="field" id="reach"><span><span data-t="reach"></span> <small data-t="reachP"></small></span><input name="contact" maxlength="120" autocomplete="email" dir="auto"></label>
-      <p id="letterSay" class="fine" role="status"></p>
-      <button class="btn wide" type="submit" data-t="sendIt"></button>
-    </form>
+  <section class="gather" role="img" data-label="gatherH">
+<div class="motif" aria-hidden="true"></div><div class="row"><img src="sight/deir.webp" alt="" loading="lazy" width="507" height="320"><img src="sight/bosra.webp" alt="" loading="lazy" width="522" height="320"><img src="sight/tartus.webp" alt="" loading="lazy" width="494" height="320"><img src="sight/hama.webp" alt="" loading="lazy" width="470" height="320"><img src="sight/aleppo.webp" alt="" loading="lazy" width="357" height="320"><img src="sight/damascus.webp" alt="" loading="lazy" width="345" height="320"><img src="sight/palmyra.webp" alt="" loading="lazy" width="479" height="320"><img src="sight/homs.webp" alt="" loading="lazy" width="516" height="320"><img src="sight/raqqa.webp" alt="" loading="lazy" width="117" height="320"><img src="sight/latakia.webp" alt="" loading="lazy" width="256" height="320"></div>
   </section>
-
-  <section class="gather" role="img" data-label="gatherH"><div class="motif" aria-hidden="true"></div><div class="row"><img src="sight/deir.webp" alt="" loading="lazy" width="507" height="320"><img src="sight/bosra.webp" alt="" loading="lazy" width="522" height="320"><img src="sight/tartus.webp" alt="" loading="lazy" width="494" height="320"><img src="sight/hama.webp" alt="" loading="lazy" width="470" height="320"><img src="sight/aleppo.webp" alt="" loading="lazy" width="357" height="320"><img src="sight/damascus.webp" alt="" loading="lazy" width="345" height="320"><img src="sight/palmyra.webp" alt="" loading="lazy" width="479" height="320"><img src="sight/homs.webp" alt="" loading="lazy" width="516" height="320"><img src="sight/raqqa.webp" alt="" loading="lazy" width="117" height="320"><img src="sight/latakia.webp" alt="" loading="lazy" width="256" height="320"></div></section>
 </main>
+
 <footer class="ground">
   <div class="wrap">
     <div class="last"><b class="brand"><svg class="ar" viewBox="0 0 1442 770" aria-hidden="true"><use href="#mark-ar"/></svg><svg class="la" viewBox="0 0 3731 881" aria-hidden="true"><use href="#mark-la"/></svg><span data-t="name">لمّة</span></b><p data-t="foot"></p></div>
-    <nav id="govs" data-label="govH"></nav>
-    <p class="last"><a href="#talk" data-t="talkH"></a><a href="photos.html" data-t="photos"></a></p>
+    <div class="touch">
+      <details id="talk"><summary data-t="talkH"></summary>
+        <form id="letter">
+          <p class="fine" data-t="talkP"></p>
+          <fieldset data-label="talkH"><label><input type="radio" name="kind" value="complaint" checked><span data-t="complaint"></span></label><label><input type="radio" name="kind" value="idea"><span data-t="idea"></span></label></fieldset>
+          <label class="field"><span data-t="letterL"></span><textarea name="note" rows="3" maxlength="2000" minlength="3" required></textarea></label>
+          <label class="field" id="reach"><span><span data-t="reach"></span> <small data-t="reachP"></small></span><input name="contact" maxlength="120" autocomplete="email" dir="auto"></label>
+          <p id="letterSay" class="fine" role="status"></p>
+          <button class="btn" type="submit" data-t="sendIt"></button>
+        </form>
+      </details>
+      <ul id="social"></ul>
+    </div>
+    <p class="small"><a href="photos.html" data-t="photos"></a></p>
   </div>
 </footer>
-<nav class="tabs" data-label="tabsH"><a href="#main" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.500L12 4.500l8 7V20h-5.500v-5.500h-5V20H4z"/></svg><span data-t="tabHome"></span></a><a href="offers.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.1M4.500 12h.1M4.500 17.500h.1"/></svg><span data-t="tabOffers"></span></a><a href="#give"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.500A1.500 1.500 0 0 1 4.500 7h2.700l1.500-2.500h6.600L16.800 7h2.700A1.500 1.500 0 0 1 21 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/><circle cx="12" cy="12.800" r="3.500"/></svg><span data-t="tabGive"></span></a><a href="account.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span data-t="me"></span></a></nav>
+<nav class="tabs" data-label="tabsH">
+  <a href="#main" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.500L12 4.500l8 7V20h-5.500v-5.500h-5V20H4z"/></svg><span data-t="tabHome"></span></a>
+  <a href="offers.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.1M4.500 12h.1M4.500 17.500h.1"/></svg><span data-t="tabOffers"></span></a>
+  <a href="offers.html#sell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.500A1.500 1.500 0 0 1 4.500 7h2.700l1.500-2.500h6.600L16.800 7h2.700A1.500 1.500 0 0 1 21 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/><circle cx="12" cy="12.800" r="3.700"/></svg><span data-t="tabGive"></span></a>
+  <a href="account.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/></svg><span data-t="me"></span></a>
+</nav>
 <script src="strings.js"></script>
 <script src="react.js"></script>
 <script type="module" src="site.js"></script>
