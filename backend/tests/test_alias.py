@@ -65,6 +65,19 @@ def test_setting_changing_and_removing(world: World, travel) -> None:
         ("Verified Samia", "role"),
         ("اكلة قريبة", "role"),
         ("AKLE QARIBE", "role"),
+        ("كلب", "rude"),
+        ("يا كلب", "rude"),
+        ("ياحمار", "rude"),
+        ("الحمار الكبير", "rude"),
+        ("حـمـار", "rude"),
+        ("ح م ا ر", "rude"),
+        ("ح.م.ا.ر", "rude"),
+        ("كلللب", "rude"),
+        ("غبيّة", "rude"),
+        ("Stupid Samia", "rude"),
+        ("1d10t", "rude"),
+        ("b.i.t.c.h", "rude"),
+        ("7mar", "rude"),
         ("فُرن الحيّ", "business"),
         ("الفرن الحي", "business"),
     ],
@@ -83,7 +96,17 @@ def test_names_that_are_refused(world: World, monkeypatch, name: str, reason: st
     assert samia.get("/users/me")["alias"] is None
 
 
-@pytest.mark.parametrize("name", ["أبو 7 نجوم", "سامية 1990", "Samia S.", "فرن", "دعاء", "أم دعاء"])
+ORDINARY = "|".join(
+    [
+        "أبو 7 نجوم|سامية 1990|Samia S.|فرن|دعاء|أم دعاء|كسرى|زبيدة|زبدة البيت|خراط حلب|إبراهيم|كلبشة",
+        "نيكول|دومينيك|صادق حبة|حبة البركة|زقاق الياسمين|مختار الحارة|أبو حمزة|سفانة|وسام|نبيل|عرسان",
+        "Kshitij|Cassandra|Essex|Massoud|Dick|Hassan|Scunthorpe|Assaf|Sussex|As-Salihiyah|As-Sanamayn",
+        "أم كلثوم|قذافي|نصار|كذا وكذا",
+    ]
+).split("|")
+
+
+@pytest.mark.parametrize("name", ORDINARY)
 def test_ordinary_names_are_fine(world: World, name: str) -> None:
     owner = world.person("أحمد")
     world.approve(owner, owner.open_shop(name="فرن الحي")["id"])

@@ -27,6 +27,7 @@ STATUS: dict[str, int] = {
     "ACCOUNT_SUSPENDED": 403,
     "BLOCKED": 403,
     "CHAT_NOT_OPEN": 403,
+    "CHAT_CLOSED": 403,
     "VERIFICATION_REQUIRED": 403,
     "NOT_FOUND": 404,
     "ALREADY_TAKEN": 409,

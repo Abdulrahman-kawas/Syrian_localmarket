@@ -8,10 +8,10 @@ export class Refused extends Error {
 }
 export const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const listeners = new Set();
-export const onSession = (f) => listeners.add(f);
+export const onSession = (f) => { listeners.add(f); return () => listeners.delete(f); };
 const write = (s) => { try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch { /* private mode: this visit only */ } session = s; for (const f of listeners) f(s?.user ?? null); };
 let session = read();
-export const user = () => session?.user ?? null;
+export const user = () => session?.user ?? null, access = () => session?.access ?? null;
 addEventListener('storage', (e) => { if (e.key === KEY) { session = read(); for (const f of listeners) f(session?.user ?? null); } });
 const keepTokens = (t) => write({ access: t.access_token, refresh: t.refresh_token, user: t.user });
 
@@ -31,6 +31,8 @@ async function send(method, path, body, headers, again = false) {
 
 // One renewal at a time, also between two open tabs. The other tab may have done it already.
 let renewing = null;
+/** A new token before the old one is refused, for the live line. False: nobody is signed in any more. */
+export const renewed = async () => { try { await renew(); return true; } catch (e) { if (e.status === 401) write(null); return !!session; } };
 function renew() {
   const work = async () => {
     const now = read(); if (now && now.access !== session?.access) { session = now; return; }

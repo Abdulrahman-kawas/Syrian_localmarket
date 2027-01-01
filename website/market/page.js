@@ -4,6 +4,7 @@ import { signing } from './door.js';
 import { CODES } from './words.js';
 import { $, $$, h, t, lang, setLang, keep, dark, mine as named, many, money, far, when, day, area, whereabouts, coloured, pic, card, lessBy, addressLine, beside, root, wrong } from './ui.js';
 import { amount, digits, howMuch, per, word } from './units.js';
+import * as live from './live.js';
 
 let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0));
 const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, items: [], held: [], next: null, total: 0, unread: 0, news: [], cats: [], config: null, street: null, counts: {} };
@@ -121,12 +122,14 @@ function here() {
 }
 
 // ---------- one dialog for everything
-const sheet = $('#sheet'); let onShut = null, tick = 0;
-export function open(kids, { name = '', shut = null } = {}) {
-  clearInterval(tick); onShut = shut; sheet.className = name; sheet.replaceChildren(h('button.x', { type: 'button', 'aria-label': t('close'), onclick: () => sheet.close() }, '×'), h('div.in', null, kids));
+const sheet = $('#sheet'); let onShut = null, onGone = null, tick = 0;
+const gone = () => { const f = onGone; onGone = null; f?.(); };
+/** shut: when the dialog is closed. gone: also when something else takes its place. */
+export function open(kids, { name = '', shut = null, left = null } = {}) {
+  clearInterval(tick); gone(); onShut = shut; onGone = left; sheet.className = name; sheet.replaceChildren(h('button.x', { type: 'button', 'aria-label': t('close'), onclick: () => sheet.close() }, '×'), h('div.in', null, kids));
   const title = $('h2', sheet); if (title) { title.id = 'sheetTitle'; sheet.setAttribute('aria-labelledby', 'sheetTitle'); } if (!sheet.open) sheet.showModal(); return sheet;
 }
-sheet.addEventListener('close', () => { clearInterval(tick); clearTimeout(watch); S.street?.colourStreet(null); const f = onShut; onShut = null; f?.(); });
+sheet.addEventListener('close', () => { clearInterval(tick); gone(); clearTimeout(watch); S.street?.colourStreet(null); const f = onShut; onShut = null; f?.(); });
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 const home = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
 const oops = (at, e) => { at.textContent = wrong(e); at.classList.add('bad'); };
@@ -143,7 +146,8 @@ async function offer(id) {
     if (!o) return; open([h('div.pair', null, pic(o), h('div', null, h('h2', null, o.title), h('p.by', null, area(o.area)), h('p.cost', null, o.offer_type === 'free' ? h('strong', null, t('free')) : lessBy(o)), h('p', null, o.expiry_date ? t('good', { d: day(o.expiry_date, true) }) : t('till', { t: when(o.pickup_end) })), h('p.sub', null, t('gate')), h('button.btn.wide', { type: 'button', onclick: () => door(() => { location.hash = `offer=${id}`; offer(id); }) }, t('inH'))))], { name: 'dish', shut: home });
     const i = CODES.indexOf(o.governorate); if (i >= 0) coloured(sheet, i); return;
   }
-  let o; try { o = await get(`/listings/${id}`, S.me ?? {}); } catch (e) { return open([h('h2', null, t('title')), h('p', null, wrong(e))], { shut: home }); }
+  const here = () => location.hash === `#offer=${id}`;  // pressed something else while it was on its way
+  let o; try { o = await get(`/listings/${id}`, S.me ?? {}); if (!here()) return; } catch (e) { if (here()) open([h('h2', null, t('title')), h('p', null, wrong(e))], { shut: home }); return; }
   const queue = o.line && !o.is_mine && !o.my_claim ? (await import('./line.js')).place(o, () => { offer(id); load(); }) : null;
   const say = h('p.fine', { role: 'status' }), once = crypto.randomUUID(), free = o.offer_type === 'free', most = free ? 1 : Math.min(o.max_per_person ?? 1e4, o.quantity_available ?? 1),  // without a limit: as much as there is
     ways = o.delivery ? [...(o.delivery.pickup === false ? [] : ['pickup']), 'delivery'] : ['pickup'], fee = Number(o.delivery?.fee ?? 0);
@@ -175,16 +179,8 @@ async function offer(id) {
   clearTimeout(watch); if (queue) watch = setTimeout(async function look() { if (!queue.isConnected || !sheet.open) return; const n = document.visibilityState === 'visible' ? await get(`/listings/${id}`, S.me ?? {}).catch(() => null) : null; if (!queue.isConnected || !sheet.open) return; if (n && (n.my_claim || JSON.stringify(n.line) !== JSON.stringify(o.line))) { if (n.my_claim) { location.hash = `claim=${n.my_claim.id}`; fresh(); } else offer(id); return; } watch = setTimeout(look, demo ? 5000 : 20000); }, demo ? 5000 : 20000);
 }
 
-// ---------- talking: about an offer, about something reserved, or with somebody in line. `about.id`: a conversation there is already
-export async function talk(about, title, back, { giver = false, draft = '' } = {}) {
-  const list = h('ol.talk', { 'aria-live': 'polite' }), say = h('p.fine', { role: 'status' }), box = h('textarea', { name: 'm', required: true, maxLength: 1000, rows: draft ? 3 : 1, 'aria-label': t('msg'), placeholder: t('msg'), value: draft, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); f.requestSubmit(); } } });
-  const room = about.id ? Promise.resolve(about) : post('/conversations', about); room.catch(() => {}); let seen = '';
-  const f = h('form.say-it', { noValidate: true, onsubmit: async (e) => { e.preventDefault(); const content = box.value.trim(); if (!content) return; box.value = ''; box.rows = 1; say.textContent = ''; try { await post(`/conversations/${(await room).id}/messages`, { client_id: crypto.randomUUID(), content }); await fill(); } catch (x) { box.value = content; oops(say, x); } } }, box, h('button.btn', { type: 'submit' }, t('sendIt')));
-  open([h('h2', null, t(giver || about.id ? 'chatOne' : 'chat')), h('p.sub', null, title), demo ? h('p.dev', null, t('demoChat')) : null, list, f, say, h('p.row', null, h('button.link', { type: 'button', onclick: back }, t('back')))], { shut: home });
-  const fill = async () => { const { id, can_send } = await room, { items } = await get(`/conversations/${id}/messages`); if (!list.isConnected) return; if (can_send === false && f.isConnected) f.replaceWith(h('p.sub', null, t('chatShut'))); const last = items.find((m) => !m.mine)?.id; if (last && last !== seen) { seen = last; post(`/conversations/${id}/read`).then(fresh).catch(() => {}); } list.replaceChildren(...(items.length ? [...items].reverse().map((m) => h(m.mine ? 'li.me' : 'li', null, m.content, h('small', null, when(m.created_at)))) : [h('li.none', null, t(giver || about.id ? 'firstMsg' : 'noMsgs'))])); list.scrollTop = list.scrollHeight; };
-  clearTimeout(watch); try { await fill(); if (box.isConnected) box.focus(); } catch (e) { return oops(say, e); }
-  watch = setTimeout(async function again() { if (!list.isConnected || !sheet.open) return; if (document.visibilityState === 'visible') await fill().catch(() => {}); watch = setTimeout(again, 6000); }, 6000);
-}
+// ---------- talking: talk.js. about: an offer, something reserved, or somebody in line; `about.id`: a conversation there is already
+export const talk = (about, title, back, how) => import('./talk.js').then((m) => m.talk({ home, fresh }, about, title, back, how));
 
 // ---------- paid for somebody else: paid.js
 const paid = (run) => import('./paid.js').then((m) => run(m, { S, home, done() { load(); refresh(); } }));
@@ -244,10 +240,18 @@ function news() {
   box.replaceChildren(h('ul', null, S.news.map((n) => { const [text, to] = NEWS[n.type](n.data); return h('li', null, text, ' ', to ? h('a.link', { href: `#${to}`, onclick: done }, t('newsSee')) : null); })), h('button.link', { type: 'button', onclick: done }, t('newsOk')));
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user()) fresh(); });
+/** A message for somebody who is looking at something else on this page. Inside the dialog when one is open, because nothing outside it can be pressed then. */
+let bar = null, gather = 0;
+live.on('message', ({ conversation_id: id, title, message: m }) => {
+  clearTimeout(gather); gather = setTimeout(fresh, 800); if (m.mine || live.at() === id || location.hash === '#chats') return;
+  const to = () => { bar?.remove(); talk({ id }, beside(m.sender_name, title), () => { location.hash === '#chats' ? go() : location.hash = 'chats'; }); };
+  bar?.remove(); const mine = bar = h('div.word', { role: 'status' }, h('button', { type: 'button', onclick: to }, h('b', null, h('bdi', null, m.sender_name)), h('span', null, h('bdi', null, m.content))), h('button.x', { type: 'button', 'aria-label': t('close'), onclick: () => mine.remove() }, '×'));
+  (sheet.open ? sheet : $('#add').open ? $('#add') : document.body).append(mine); setTimeout(() => mine.remove(), 9000);
+});
 
 // ---------- addresses inside the page, and the start
 function go() {
-  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'keep' && v) return import('./keep.js').then((m) => m.page({ home }, v)); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'chats' || (k === 'who' && v)) return import('./line.js').then((m) => v ? m.people({ home }, v) : m.chats({ home })); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (k === 'bills' || (k === 'bill' && v) || k === 'receipt') return import('./bills.js').then((m) => k === 'bill' ? m.one({ home }, v) : k === 'bills' ? m.all({ home }, v === 'sold' ? 'seller' : 'buyer') : m.check({ home }, v)); if (sheet.open && !k) sheet.close();
+  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'keep' && v) return import('./keep.js').then((m) => m.page({ home }, v)); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'chats' || (k === 'who' && v)) return (v ? import('./line.js').then((m) => m.people({ home }, v)) : import('./talk.js').then((m) => m.chats({ home, fresh }))); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (k === 'bills' || (k === 'bill' && v) || k === 'receipt') return import('./bills.js').then((m) => k === 'bill' ? m.one({ home }, v) : k === 'bills' ? m.all({ home }, v === 'sold' ? 'seller' : 'buyer') : m.check({ home }, v)); if (sheet.open && !k) sheet.close();
   if (k === 'add') return import('./shop.js').then((m) => m.addShop({ S, sight, centre, home, door, done(p) { if (S.afterShop) { const f = S.afterShop; S.afterShop = null; home(); return f(p); } home(); showOnMap(p, 17.5).then(refresh); } }));
   if (k === 'sell') return import('./sell.js').then((m) => m.sell({ S, sight, centre, home, door, gov: CODES[gov], done() { load(); refresh(); } }));
 }
@@ -266,7 +270,7 @@ addEventListener('theme', () => S.street?.look(sight())); onSession(() => frame(
 // The picture of the pressed card grows into the offer.
 document.addEventListener('click', (e) => { const c = e.target.closest('a.card'); if (!c || e.metaKey || e.ctrlKey || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return; e.preventDefault(); const img = $('img', c); img.style.viewTransitionName = 'food'; const t0 = document.startViewTransition(async () => { img.style.viewTransitionName = ''; history.pushState(null, '', c.getAttribute('href')); await offer(c.dataset.id); }); t0.finished.catch(() => {}); });
 
-frame(); load(); go(); if (user()) fresh();
+frame(); load(); go(); if (user()) fresh(); live.start(); if (live.waiting()) import('./talk.js');  // what could not be sent before the page was closed
 const first = [get('/config').then((c) => { S.config = c; }).catch(() => {}), get('/governorates').then((l) => { S.centres = Object.fromEntries(l.map((g) => [g.code, g.center])); }).catch(() => {})];
 Promise.all(first).then(() => { if (wideScreen.matches) toStreets(); else wideScreen.addEventListener('change', (e) => e.matches && toStreets().then(() => S.street?.map.resize())); });
 get('/public/map').then((m) => { S.counts = Object.fromEntries(m.items.map((i) => [i.governorate, i.offers])); refresh(); }).catch(() => {});

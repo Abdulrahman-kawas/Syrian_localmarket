@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, null, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import live
 from app.core import clock, proof, security
 from app.core.config import settings
 from app.core.email import email_key
@@ -463,7 +464,7 @@ def reset_password(db: Session, identifier: str, digits: str, new_password: str)
 # --- The account --------------------------------------------------------------
 def me(db: Session, user: User) -> dict[str, Any]:
     providers = db.execute(
-        select(Provider.id, Provider.name, Provider.kind, ProviderMember.role)
+        select(Provider.id, Provider.name, Provider.kind, Provider.chat_open, ProviderMember.role)
         .join(ProviderMember, ProviderMember.provider_id == Provider.id)
         .where(ProviderMember.user_id == user.id)
         .order_by(Provider.kind != INDIVIDUAL, Provider.id)
@@ -495,6 +496,7 @@ def me(db: Session, user: User) -> dict[str, Any]:
         "alias": user.alias,
         "alias_change_from": alias.changeable_from(user),
         "bill_to": user.bill_to,
+        "chat_open": user.chat_open,
         "verified": user.checked_at is not None,
         "phone": user.phone,
         "phone_verified": user.phone_verified_at is not None,
@@ -572,9 +574,12 @@ def update_me(db: Session, user: User, patch: MePatch) -> dict[str, Any]:
     if patch.bill_to:
         typed = patch.bill_to
         given["bill_to"] = {"name": typed.name, "tax_no": typed.tax_no or None}
+    turned = given.get("chat_open", user.chat_open) != user.chat_open
     for field, value in given.items():
         setattr(user, field, value)
     db.commit()
+    if turned:
+        live.again([user.id])
     return me(db, user)
 
 

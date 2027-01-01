@@ -619,6 +619,14 @@ export interface Conversation {
   last_message_at: Ts;
   unread_count: number;
   can_send: boolean;
+  /** Somebody switched off their chat. What is reserved between the two can still be talked about. */
+  closed_by: 'me' | 'them' | null;
+}
+/** A page of messages, and how the conversation stands. */
+export interface Thread extends Page<Message> {
+  can_send: boolean;
+  closed_by: 'me' | 'them' | null;
+  read_to: Uuid | null;
 }
 export interface Message {
   id: Uuid;

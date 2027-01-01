@@ -14,8 +14,9 @@ from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 from starlette.types import Scope
 
-from app import __version__
+from app import __version__, live
 from app.api import api_router, health
+from app.api import live as live_api
 from app.core.config import settings
 from app.core.errors import AppError, register_error_handlers
 from app.core.logging import configure_logging
@@ -34,7 +35,8 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     gc.collect()
     gc.freeze()
     with searches.writing():
-        yield
+        async with live.running():
+            yield
 
 
 def create_app() -> FastAPI:
@@ -71,6 +73,7 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(api_router, prefix=settings.api_prefix)
+    app.include_router(live_api.router, prefix=settings.api_prefix)
 
     app.include_router(health.router)
     app.include_router(health.router, prefix=settings.api_prefix, include_in_schema=False)

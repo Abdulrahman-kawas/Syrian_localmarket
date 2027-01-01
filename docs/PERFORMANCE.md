@@ -96,6 +96,32 @@ python -m loadtest.day --people 500,1000,1500 --seconds 20 \
   --url http://127.0.0.1:8941,http://127.0.0.1:8942,http://127.0.0.1:8943,http://127.0.0.1:8944
 ```
 
+## Pages that stay open
+
+Measured on 1 January 2027 with `loadtest.lines`, on the same machine: pages with the chat's
+line open (contract section 28), and 60 people who each write once a second to one shop, whose
+page hears all of it. Two processes of the server.
+
+| | 5,000 open pages |
+|---|---|
+| Opening all of them | 8.5 to 9.2 s |
+| Memory | about 50 KB a page |
+| A message on the other screen after | 17 to 21 ms (p95 25 to 60, longest 269) |
+| Messages that did not arrive | 0 of 480 to 590 |
+| Processor, each process | 35 % while writing, 2 % while idle |
+
+Before, a page in a conversation asked every 6 seconds, which for 5,000 pages is about 830
+requests a second, more than this machine can answer (see above); now it asks only when there is
+something. Not measured: real networks, and servers on several machines.
+
+```bash
+for port in 8941 8942; do
+  RATE_LIMIT_ENABLED=false uvicorn app.main:app --port $port --no-access-log \
+    --ws-max-size 16384 --ws-per-message-deflate false &
+done
+python -m loadtest.lines --lines 5000 --seconds 10 --url http://127.0.0.1:8941,http://127.0.0.1:8942
+```
+
 ## The set-up
 
 | | |

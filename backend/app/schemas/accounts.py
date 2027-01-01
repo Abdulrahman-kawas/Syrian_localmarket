@@ -60,6 +60,7 @@ class EmailCodeSent(Out):
     expires_in: int
     resend_after: int
     dev_code: str | None
+    button: bool  # the e-mail has one that signs in
 
 
 class EmailVerifyIn(BaseModel):
@@ -100,6 +101,7 @@ class MyProvider(Out):
     name: str | None
     kind: str
     role: MemberRole
+    chat_open: bool
 
 
 class Me(Out):
@@ -109,6 +111,7 @@ class Me(Out):
     alias: str | None
     alias_change_from: Ts | None
     bill_to: BillTo | None
+    chat_open: bool
     verified: bool
     phone: str | None
     phone_verified: bool
@@ -140,6 +143,7 @@ class MePatch(BaseModel):
     alias: Annotated[str, text(2, 30)] | None = None
     # The name on invoices, a company's for example. Null: the alias or the first name.
     bill_to: BillToIn | None = None
+    chat_open: bool | None = None
     phone: Annotated[str, text(0, 40)] | None = None
     locale: Locale | None = None
     governorate: GovernorateCode | None = None

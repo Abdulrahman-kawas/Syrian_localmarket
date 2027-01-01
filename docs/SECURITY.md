@@ -26,6 +26,10 @@ What is protected, how, and where to look. What is **not** covered is at the end
   network, 15 from all networks together. The digits are derived with a secret and never
   stored. `dev_code` is in the answer only in development and without a sender, and never
   for an administrator's address.
+- **The button in the e-mail** carries the code behind the `#`, which no server on the way
+  sees, and only to `SITE_URL`, never to an address that a request names. Outside the browser
+  that asked, the page says whose account it is and waits for a press, so nobody is led into
+  a stranger's account by a link.
 - **Passwords** are for administrators unless `PASSWORD_SIGN_IN=all`: 8 characters or more, SHA-256 and then bcrypt (bcrypt alone would cut
   Arabic passwords after 36 letters). A login for an unknown account, or for somebody who
   is no administrator, takes as long as one with a wrong password and says the same.
@@ -56,6 +60,10 @@ know about answers `NOT_FOUND`. In the admin web, reading a trace or a person wr
 - `X-Forwarded-For` is trusted for exactly as many steps as `TRUSTED_PROXY_HOPS` says.
 - Bodies are cut off at 256 KB (pictures: 10 MB) while they arrive. Unknown host names are
   refused, web origins are listed.
+- **The live line** takes the access token in its first word, not in the address. Who may hear
+  a conversation is checked for every conversation that is opened; a session that ends, a
+  suspension and a block close the line or the conversation within seconds. Words, silence and new
+  lines are limited (contract 28.1).
 - SQL is always parameterised. Every field has a type and a length.
 - An unexpected error answers `INTERNAL_ERROR` without details.
 

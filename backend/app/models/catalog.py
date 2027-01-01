@@ -85,6 +85,8 @@ class Provider(Base):
     street_key: Mapped[str | None] = mapped_column(String(100))
     phone: Mapped[str | None] = mapped_column(String(16))
     phone_public: Mapped[bool] = mapped_column(default=False)
+    # As for a person (``User.chat_open``), which is what counts for a home.
+    chat_open: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     photo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("media.id"))
     # Where a business is paid for portions that go to somebody else: [{service, label,
     # account, holder}]. Only for its people and for whoever pays (contract, section 23).

@@ -35,7 +35,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 |---|---|
 | 400 | `BAD_REQUEST` |
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `REFRESH_INVALID` |
-| 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN` |
+| 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN`, `CHAT_CLOSED` {by: "me"\|"them"} (section 28) |
 | 404 | `NOT_FOUND` |
 | 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23), `WAIT_LIMIT` {max}, `WAIT_FULL` {max} |
 | 410 | `HOLD_EXPIRED`, `TILES_EXPIRED`, `CODE_EXPIRED` |
@@ -609,17 +609,19 @@ def qr_text(tok: bytes, lk: bytes, step: int) -> str:
 |---|---|---|---|
 | POST `/conversations` | U | `{claim_id}`, `{listing_id}` or, for a business, `{wait_id}` (section 24) | 201 `Conversation` (200 if it exists) |
 | GET `/conversations` | U | cursor | Page of `Conversation`, newest message first |
-| GET `/conversations/{id}/messages` | member | `cursor?` (older) or `after={message_id}` (newer) | Page of `Message`, newest first |
+| GET `/conversations/{id}/messages` | member | `cursor?` (older) or `after={message_id}` (newer) | `Thread`: a page of `Message`, newest first, and how the conversation stands |
 | POST `/conversations/{id}/messages` | member | `{client_id: Uuid, content: string 1-1000}` | 201 `Message`; same `client_id` returns the same message |
 | POST `/conversations/{id}/read` | member | | 204 |
 
 ```ts
 Conversation { id, listing_id, listing_title: string, claim_id: Uuid|null, role: "receiver"|"giver",
                with: { name: string, kind: provider_kind|null }, last_message: string|null, last_message_at: Ts,
-               unread_count: int, can_send: bool }
+               unread_count: int, can_send: bool, closed_by: "me"|"them"|null }
 Message { id, client_id, mine: bool, sender_name: string, content: string, created_at: Ts }
+Thread = Page of Message & { can_send: bool, closed_by: "me"|"them"|null,
+                             read_to: Uuid|null /* the last message the other side has seen */ }
 ```
-One conversation per listing and receiver; every active member of the provider sees the giver side. By `listing_id` it opens only for businesses; for an individual it opens by `claim_id` once the claim was accepted, else `CHAT_NOT_OPEN`. `can_send` ends 48 h after the claim closes. Receivers see the business name as sender, never the staff member's. No sockets: an open thread polls every 5 s with `after`.
+One conversation per listing and receiver; every active member of the provider sees the giver side. By `listing_id` it opens only for businesses; for an individual it opens by `claim_id` once the claim was accepted, else `CHAT_NOT_OPEN`. `can_send` ends 48 h after the claim closes. Receivers see the business name as sender, never the staff member's. The website hears of new messages at once (section 28); the app asks every 5 s with `after`.
 
 **Polling everywhere** (foreground only): claim in `awaiting_giver` 5 s; giver's open claims 10 s; other open claims 15 s; `/users/me` for badges 60 s and on resume.
 
@@ -755,7 +757,7 @@ Trust {
 - `Me` also gains `verified: boolean` and `alias_change_from: Ts|null` (`null` = a new alias may be set now).
 - The real name stays required at sign-up, is stored with every handover, and is shown to admins beside the alias in search, trace and reports: `AdminUser` gains `alias: string|null, verified: boolean`, people in a trace are `{user_id, name, alias, phone}`, search titles read "Real Name (alias)". **An alias never hides anyone from the record.**
 - Whoever sees an alias is told so (`Trust.alias`).
-- Refused with 422 `ALIAS_NOT_ALLOWED` `{reason: "digits"|"link"|"role"|"business"}`: digits in a row of 5 or more, links and `@`, words that claim a role (admin, support, verified, the app's name, in both languages), and the name of a verified business (compared after the usual Arabic folding).
+- Refused with 422 `ALIAS_NOT_ALLOWED` `{reason: "digits"|"link"|"role"|"business"|"rude"}`: digits in a row of 5 or more, links and `@`, words that claim a role (admin, support, verified, the app's name, in both languages), the name of a verified business (compared after the usual Arabic folding), and insults in both languages (`app/services/rude.py`), also with letters drawn out, with signs between them, or with digits in their place. Whole words count, so that names and places that only contain such letters stay free. No list is complete: reports are there for the rest.
 - Removing an alias is always allowed. A new one can be set 30 days after the last one was set: 429 `ALIAS_TOO_SOON` `{until}`.
 - Businesses have no alias. Their real name and exact point are what the map shows.
 
@@ -1047,7 +1049,7 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 | Method, path | Auth | Request | Response |
 |---|---|---|---|
 | POST `/auth/google` | - | `{credential: string /* Google ID token */, first_name?, last_name?, locale}` | 200 `Tokens` |
-| POST `/auth/email/start` | - | `{email, locale}` | 202 `{expires_in: 600, resend_after: 60, dev_code: string\|null}`, the same answer whether or not the address is known |
+| POST `/auth/email/start` | - | `{email, locale}` | 202 `{expires_in: 600, resend_after: 60, dev_code: string\|null, button: bool}`, the same answer whether or not the address is known |
 | POST `/auth/email/verify` | - | `{email, code, first_name?, last_name?, locale, credential?: string}` | 200 `Tokens` |
 
 - The first time makes the account, afterwards it opens the same one: the account is found by its **proven address**, whichever way in was used. There is no password and no separate sign-up.
@@ -1058,6 +1060,7 @@ Asked for by the owner: anybody may look around; whoever really wants to know th
 - **Google vouches for an address** only when it ends in `@gmail.com` (or `@googlemail.com`) or the token has `hd`, as Google's own guide says. For every other address the mailbox may belong to somebody else by now, so an unknown `sub` with one is answered with 401 `GOOGLE_REFUSED` `{reason: "use_email", email: string}`, and so is a second `sub` for an account that has one. The client then shows the e-mail field with that address in it.
 - `/auth/email/verify` takes the refused `credential` along: when it is genuine, its address is the one the code just proved, the account has no `sub` yet and no other account has this one, the `sub` is stored, and the next time one press is enough. In every other case it is ignored, and the code alone decides.
 - **Code:** 6 digits, 10 minutes, resend after 60 s. 5 codes a day and 5 wrong tries for an address **from one network**, and 15 codes a day and 15 wrong tries for one code from all networks together, so that nobody can shut a person out by using up their codes. Answers as in section 5: 429 `RATE_LIMITED`, 422 `WRONG_CODE`, 410 `CODE_EXPIRED`.
+- **One press** (added 1 Jan 2027). The website shows e-mail as a button like Google's, and one that remembers the address which got in last from this browser. The e-mail has a button, too, next to the six digits: `{SITE_URL}/account.html#go={base64url(code + address)}`. What follows the `#` never reaches a server, and the page takes it out of the address bar at once; then it sends the usual `/auth/email/verify`. In the browser that asked for the e-mail within the last 10 minutes this signs in by itself, and the page that was waiting goes on, too. Anywhere else the page names the account and asks for one more press: so a program that looks through e-mails does not use up the code, and nobody lands in an account only by opening a link. `button` says whether the e-mail has one. It needs `SITE_URL` and a mail service; without `SITE_URL` the e-mail has only the code, because an address that a request names must never end up in an e-mail.
 - `Config` gains `sign_in: { google_client_id: string|null, email: bool, password: bool }`. A client shows only what is on. Google may be slow or closed in Syria, so its script is loaded after the page and the e-mail field never waits for it.
 - **Phone:** no longer asked for. `Me.phone` may be null and is added in the account when somebody wants to: `PATCH /users/me` takes `phone: string|null`, stored as not proven (`phone_verified: false`); 409 `PHONE_TAKEN` when it is the proven number of somebody else. A business still needs one for its shop. `POST /providers/{id}/members` accepts `{email}` or `{phone}`, exactly one, and finds only the account that **proved** it: anybody can type somebody else's number. `POST /claims/{id}/share-phone` without a number of one's own gives `VALIDATION_ERROR` `{field: "phone"}`.
 - **Password:** `PASSWORD_SIGN_IN=admins|all`, `admins` by default and `all` in `docker-compose.yml` for the example accounts. With `admins`, `/auth/signup`, `/auth/resend`, `/auth/verify` and `/auth/password/*` give 501 `FEATURE_OFF` `{feature: "password"}`, and `/auth/login` works for administrators alone; anybody else gets 401 `INVALID_CREDENTIALS`, the same as for a wrong password, so that nobody learns who is one. Accounts that have only a phone number cannot get in then. `DELETE /users/me` takes `{password}` or, for an account without one, `{code}` from `/auth/email/start`.
@@ -1371,3 +1374,58 @@ Me            += { bill_to: {name, tax_no}|null }                        // whos
 96. Two handovers of one shop in the same moment get two numbers, one after the other, with none left out.
 97. Nobody but the two sides opens a sheet, and a wrong code says nothing about other sheets.
 98. Every PDF that leaves the server has its line: the account, the time, the language.
+
+## 28. Messages that arrive at once (added 1 Jan 2027)
+
+Asked for by the owner: a message is there at once, with "is writing", "read" and "online"; it holds many people and a weak network; and everybody can close and open their own chat.
+
+**Messages themselves go over HTTP, as in section 10.** One open line per page only says that there is something new. So nothing is lost when the line breaks: the page asks for what came after the last message it has, and a message that is sent twice has one `client_id` and stands there once.
+
+### 28.1 The line
+
+`GET /live` (WebSocket). The first thing the page sends, within 10 s, is its access token; it is never part of an address.
+
+```ts
+// page -> server
+{type: "hello", token} {type: "open", conversation_id} {type: "leave"} {type: "typing"} {type: "ping"}
+// server -> page
+{type: "ready"} {type: "pong"}
+{type: "open", conversation_id, online: bool} {type: "refused", conversation_id}
+{type: "message", conversation_id, title, message: Message}
+{type: "read", conversation_id, read_to} {type: "typing", conversation_id} {type: "online", conversation_id, online}
+{type: "refresh", conversation_id}        // how the conversation stands has changed: ask again
+```
+
+| Closed with | Why | The page |
+|---|---|---|
+| 4401 | the token is not valid, or the session has ended | renews it and comes back, or signs out |
+| 4408 | nothing heard for 90 s, or no `hello` | comes back |
+| 4429 | too many words (30 in 10 s), or too many new lines from one address | waits longer |
+| 1013 | `LIVE_CONNECTIONS` are open (5,000 in each process; 0 switches the line off) | waits longer, and asks as before |
+| 1012 | the server stops | comes back after a moment, each page after a different one |
+
+- A word is at most 4,096 characters. "Is writing" is passed on once in 1.5 s at most and disappears by itself.
+- Between several servers the news travels through PostgreSQL (`LISTEN`, `NOTIFY` on `lamma_live`): no further service is needed. Only numbers of conversations and people are in it, never a text.
+- **Online** means: has the offers page open in front of them. A page that lies in the background for a minute closes its line. There is no "last seen".
+- "Read", "is writing" and "online" of a shop are those of the shop. Which of its people it was is not said.
+- **Without a line** (an old browser, a network that lets none through, a full server) the page asks every few seconds, as before.
+
+### 28.2 Closing the chat
+
+- `Me`, `Provider` (for its members) `+= { chat_open: bool }`, changed with `PATCH /users/me` and `PATCH /providers/{id}`. Open at the beginning. A home is closed and opened with its person.
+- With one side closed, writing answers 403 `CHAT_CLOSED` `{by}`, and opening a new conversation does too. What was written stays and can be read.
+- **While something is reserved between the two, both can write**, also with a closed chat: they have to find each other at the handover.
+- Whoever has closed their chat is not shown as online.
+- Both pages hear of it at once.
+
+### 28.3 The website
+
+What somebody writes stands there at once, with a clock until the server has it, then one tick, then "read". Without a network it waits in the browser for as long as the tab is open (also when the page is loaded again) and goes out in its order as soon as there is one. The switch is in "my messages". The app shows a closed chat and asks every 5 s; the line is not in it yet.
+
+### 28.4 Acceptance, added to the list
+
+99. Nobody hears anything of a conversation they are not part of, neither by opening it nor afterwards, and a suspended or signed-out person hears nothing more.
+100. A message that was sent several times stands there once, and what was written without a network arrives in its order.
+101. With a closed chat nobody writes, except two people between whom something is reserved.
+102. News reach a page that hangs on another server.
+103. The button in the e-mail signs in only the person to whose address it went, and only after one press where nobody asked for it.

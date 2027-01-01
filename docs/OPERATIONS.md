@@ -50,6 +50,7 @@ does not start until these are right, and says which one is not:
 | `ALLOWED_HOSTS` | the host names of the API |
 | `CORS_ORIGINS` | the address of the admin web |
 | `EMAIL_PROVIDER` or `GOOGLE_CLIENT_IDS` | the first with its keys; without either nobody gets in |
+| `SITE_URL` | where the website is, for the button in the sign-in e-mail and the links on invoices |
 
 Also look at:
 
@@ -58,6 +59,9 @@ Also look at:
 - `STORAGE_PROVIDER`: `local` needs a volume at `/data` that all copies of the API share.
   With more than one server use `s3` or `azure`. `database` keeps pictures in PostgreSQL
   and needs neither disk nor account; it is for trials and very small installs.
+- `LIVE_CONNECTIONS`: open pages that one process holds for the chat, about 50 KB each. What
+  stands before the API has to let WebSockets through at `/api/v1/live` and must not cut a line
+  that was heard from less than 30 seconds ago.
 - `WEB_CONCURRENCY`: processes per container, one per processor. Each process may open
   `DB_POOL_SIZE + DB_MAX_OVERFLOW + 8` connections (28 by default); PostgreSQL allows 100
   unless told otherwise.

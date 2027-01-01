@@ -30,7 +30,15 @@ def test_open_a_business(world: World) -> None:
     assert seen["phone"] == shop["phone"] == "+963215551234"
     assert seen["my_role"] is None and seen["area"]["name_ar"]
     me = owner.get("/users/me")["providers"]
-    assert me == [{"id": shop["id"], "name": "فرن الياسمين", "kind": "bakery", "role": "owner"}]
+    assert me == [
+        {
+            "id": shop["id"],
+            "name": "فرن الياسمين",
+            "kind": "bakery",
+            "role": "owner",
+            "chat_open": True,
+        }
+    ]
 
 
 @pytest.mark.parametrize(

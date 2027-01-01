@@ -97,6 +97,7 @@ def start(db: Session, address: str, locale: str, network: str) -> dict[str, Any
         "expires_in": CODE_SECONDS,
         "resend_after": RESEND_SECONDS,
         "dev_code": proof.account_code(code.id) if shown else None,
+        "button": settings.email_provider != "none" and bool(settings.site_url),
     }
 
 

@@ -34,17 +34,3 @@ export async function people(at, id) {
   open([h('h2', null, o.title), h('h3', null, `${t('whoHeld')} (${here.length})`), here.length ? h('ul.plainlist', null, here.map((c) => request(c, back))) : h('p.sub', null, t('noHeld')),
     h('h3.next', null, `${t('lineH')} (${line.items.length})`), ...(line.items.length ? [h('p.fine', null, t(home ? 'linePHome' : 'lineP')), h('ul.plainlist', null, line.items.map(row))] : [h('p.sub', null, t('noLine'))]), h('p.row', null, h('a.link', { href: '#offers' }, t('myOffers')))], { shut: at.home });
 }
-
-/** Every conversation, the newest first, whichever side I am on. */
-export async function chats(at) {
-  if (!user()) return door(() => chats(at)); const box = h('div', null, h('p.fine', null, t('loading')));
-  open([h('h2', null, t('chatsH')), box], { shut: at.home }); let next = null;
-  const row = (c) => h('li', null, h('button.rowbtn.chat', { type: 'button', onclick: () => talk({ id: c.id, can_send: c.can_send }, beside(c.with.name, c.listing_title), () => chats(at), { giver: c.role === 'giver' }) },
-    h('span.words', null, h('b', null, c.with.name), h('span.fine', null, t('about2', { o: c.listing_title })), c.last_message ? h('span.latest', null, c.last_message) : null), h('span.side-of', null, h('small', null, when(c.last_message_at)), c.unread_count ? h('b.dot', { title: t('unread', { n: c.unread_count }) }, c.unread_count) : null)));
-  const list = h('ul.plainlist'), more = h('button.btn.line.wide', { type: 'button', hidden: true, onclick: () => fill() }, t('more'));
-  async function fill() {
-    try { const page = await get('/conversations', { limit: 20, cursor: next }); list.append(...page.items.map(row)); next = page.has_more ? page.next_cursor : null; more.hidden = !next; if (!list.isConnected) box.replaceChildren(list.children.length ? list : h('p.sub', null, t('noChats')), more); }
-    catch (e) { box.append(h('p', null, wrong(e))); }
-  }
-  await fill();
-}

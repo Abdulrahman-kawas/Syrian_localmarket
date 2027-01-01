@@ -14,6 +14,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core import clock, proof
+from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.session import SessionLocal
 from app.models import AccountCode, Device, Job, Notice, SignInCode, User
@@ -107,6 +108,15 @@ def _send_code(db: Session, job: Job) -> None:
         phone.send_code(target, digits)
 
 
+def _way_in(address: str, digits: str) -> str | None:
+    """The link of the button. What follows the # stays in the browser: no server on the way
+    writes it down. Only with a fixed address, never the one that a request names."""
+    if not settings.site_url:
+        return None
+    ticket = proof.b64url(f"{digits}{address}".encode())
+    return f"{settings.site_url.rstrip('/')}/account.html#go={ticket}"
+
+
 def _send_sign_in_code(db: Session, job: Job) -> None:
     code = db.get(SignInCode, uuid.UUID(job.payload["code_id"]))
     if code is None or code.used_at or code.expires_at <= clock.utcnow():
@@ -116,7 +126,9 @@ def _send_sign_in_code(db: Session, job: Job) -> None:
     sender = email()
     if sender is None:
         raise ProviderError("EMAIL_PROVIDER is none")
-    sender.send(target, *texts.code_email(job.payload["locale"], "sign_in", digits))
+    sender.send(
+        target, *texts.sign_in_email(job.payload["locale"], digits, _way_in(target, digits))
+    )
 
 
 # --- Push ---------------------------------------------------------------------

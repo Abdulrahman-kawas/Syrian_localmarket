@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import { queryClient } from '@/api/cache';
 import { api } from '@/api/endpoints';
 import { flat, POLL } from '@/api/queries';
-import type { Message, Page, Uuid } from '@/api/types';
+import type { Message, Page, Thread, Uuid } from '@/api/types';
 import { newId } from './ids';
 
-type Pages = InfiniteData<Page<Message>, string | undefined>;
+type Pages = InfiniteData<Page<Message> | Thread, string | undefined>;
 
 /** Puts messages in front of the newest page, each once: my own arrives both as an answer and in the next poll. */
 export function withNewer(old: Pages | undefined, fresh: readonly Message[]): Pages | undefined {
@@ -41,12 +41,12 @@ export function useThread(id: Uuid) {
   const put = (fresh: readonly Message[]) =>
     queryClient.setQueryData<Pages>(key, (old) => withNewer(old, fresh));
 
-  useQuery({
+  const poll = useQuery({
     queryKey: ['messages.new', id],
     queryFn: async () => {
       const page = await api.messages(id, { after: newest });
       put(page.items);
-      return page.items.length;
+      return { can_send: page.can_send, closed_by: page.closed_by };
     },
     enabled: history.isSuccess,
     subscribed: focused,
@@ -88,6 +88,8 @@ export function useThread(id: Uuid) {
   return {
     history,
     messages,
+    /** Whether I may write, as the last answer said. */
+    state: poll.data ?? null,
     outgoing: outgoing.filter((item) => !arrived.has(item.client_id)),
     send,
     retry: (item: Outgoing) => void deliver(item),

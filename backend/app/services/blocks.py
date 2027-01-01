@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement, Uuid, and_, bindparam, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import live
 from app.core import clock
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
@@ -73,6 +74,7 @@ def add(
     db: Session, user: User, claim_id: uuid.UUID | None, conversation_id: uuid.UUID | None
 ) -> dict[str, Any]:
     from app.services import waits  # it needs this module itself
+    from app.services.notices import member_ids
 
     if (claim_id is None) == (conversation_id is None):
         raise invalid("claim_id", "send claim_id or conversation_id")
@@ -106,6 +108,7 @@ def add(
     )
     waits.forget(db, receiver_id, provider_id)
     db.commit()
+    live.again([receiver_id, *member_ids(db, provider_id)])
     return {"id": db.scalars(select(Block.id).filter_by(**values)).one()}
 
 

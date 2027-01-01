@@ -33,7 +33,17 @@ _WHO = (
 def current_user(request: Request, db: Db) -> User:
     """The signed-in person. Without one, or with a bad token, UNAUTHORIZED."""
     scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    claims = read_access_token(token.strip()) if scheme.lower() == "bearer" else None
+    return _person(db, token.strip() if scheme.lower() == "bearer" else "")[0]
+
+
+def who(db: Session, token: str) -> tuple[uuid.UUID, uuid.UUID]:
+    """Person and session behind a token, for a live line, which has no headers."""
+    user, session_id = _person(db, token)
+    return user.id, session_id
+
+
+def _person(db: Session, token: str) -> tuple[User, uuid.UUID]:
+    claims = read_access_token(token)
     if claims is None:
         raise AppError("UNAUTHORIZED")
     row = db.execute(_WHO, {"person": claims.user_id, "session": claims.session_id}).first()
@@ -42,7 +52,7 @@ def current_user(request: Request, db: Db) -> User:
     user: User = row.User
     if user.suspended_at:
         raise AppError("ACCOUNT_SUSPENDED")
-    return user
+    return user, claims.session_id
 
 
 def maybe_user(request: Request, db: Db) -> User | None:

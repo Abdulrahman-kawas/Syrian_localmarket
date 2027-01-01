@@ -29,7 +29,8 @@ export default function ChatScreen() {
   const { t } = useI18n();
   const { colors, accent } = useTheme();
   const about = useConversation(id);
-  const { history, messages, outgoing, send, retry } = useThread(id);
+  const { history, messages, state, outgoing, send, retry } = useThread(id);
+  const standing = state ?? about;
   const [typed, setTyped] = useState('');
   const [blocking, setBlocking] = useState(false);
   const lines: Line[] = [
@@ -72,8 +73,10 @@ export default function ChatScreen() {
         ) : undefined
       }
       dock={
-        about?.can_send === false ? (
-          <Txt align="center">{t('chat.closed')}</Txt>
+        standing?.can_send === false ? (
+          <Txt align="center">
+            {t(standing.closed_by ? `chat.closed.${standing.closed_by}` : 'chat.closed')}
+          </Txt>
         ) : (
           <View style={styles.write}>
             <View style={styles.field}>

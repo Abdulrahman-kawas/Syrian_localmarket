@@ -178,6 +178,40 @@ def test_sign_up_sends_the_code_by_email(client, clean_tables, monkeypatch, loca
     assert to == "layla@example.com" and word in subject and f"\n{code}\n" in body
 
 
+@pytest.mark.parametrize("locale", ["ar", "en"])
+def test_the_sign_in_mail_has_a_button(client, clean_tables, monkeypatch, travel, locale) -> None:
+    import base64
+
+    def mail() -> tuple[str, ...]:
+        mailbox = _Mailbox()
+        monkeypatch.setattr(jobs, "email", lambda: mailbox)
+        body = {"email": "Layla.H@example.com", "locale": locale}
+        answer = ok(client.post("/api/v1/auth/email/start", json=body), 202)
+        assert answer["dev_code"] is None
+        with SessionLocal() as db:
+            (job_id,) = jobs.lease(db, 5)
+        assert jobs.run(job_id)
+        ((to, subject, text, page),) = mailbox.sent
+        newest = "SELECT id FROM sign_in_codes ORDER BY id DESC LIMIT 1"
+        code = proof.account_code(_scalar(newest))
+        assert to == "Layla.H@example.com" and code in subject and f"\n{code}\n" in text
+        return code, text, page
+
+    monkeypatch.setattr(settings, "email_provider", "smtp")
+    monkeypatch.setattr(settings, "site_url", "https://www.example.com/")
+    code, text, page = mail()
+    start = "https://www.example.com/account.html#go="
+    ticket = text.split(start)[1].split()[0]
+    said = base64.urlsafe_b64decode(ticket + "=" * (-len(ticket) % 4)).decode()
+    assert said == f"{code}Layla.H@example.com"
+    assert page.count(f'href="{start}{ticket}"') == 1 and code in page
+    assert "http" not in page.replace(start, ""), "nothing is loaded from anywhere"
+    travel(minutes=2)
+    monkeypatch.setattr(settings, "site_url", "")
+    code, text, page = mail()
+    assert "http" not in text and page is None, "no address of ours is known: only the code"
+
+
 def test_a_code_that_ran_out_is_not_sent(client, clean_tables, monkeypatch, travel) -> None:
     mailbox = _Mailbox()
     monkeypatch.setattr(settings, "email_provider", "smtp")

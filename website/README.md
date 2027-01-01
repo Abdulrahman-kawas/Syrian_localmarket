@@ -30,13 +30,14 @@ Five pages, Arabic and English, no framework and nothing to install.
 |---|---|
 | `config.js` | `API`: address of the server. Empty: the page plays with samples kept in the browser (`demo.js`) and says so at the top. `APP`: address of the app |
 | `page.js` | list and map, one offer, reserving with pickup or delivery, writing to the seller, "my pickups" with the live number, "my offers" with the requests and the handover |
-| `door.js` | signing in and signing up: Google button or a code by e-mail, in the dialog of the offers page and on `account.html` |
+| `door.js` | signing in and signing up, in the dialog of the offers page and on `account.html`: a button for Google ("soon" until the server has its number) and one for e-mail, which remembers the last address. The e-mail has a code and a button that leads back here (`account.html#go=…`) |
+| `live.js` `talk.js` | the chat: the open line to the server, and a conversation with "is writing", "read", "online", messages that wait for the network, and the switch that closes the chat |
 | `account.js` | the page `account.html` |
 | `ornament.js` | the ornament behind the first page and behind signing in: its lines are drawn when the page opens, then a soft light wanders behind them. In its light form (`cut`, first page) the colour of the page lies on the light as a finished tile, `img/veil-day.svg` and `img/veil-night.svg`, whose colour has to be the same as `--sky` in `style.css` |
 | `wheat.js` | the field of wheat behind signing in and signing up, a real film (`story/field.mp4`, 0.9 MB; `field-small.mp4`, 0.4 MB, for phones), silent: 30 pictures a second, two copies that melt into one another, started once all of it is here. No mask and no filter lies on it, only still sheets above it (`account.css`): with them a weak device drew 15 pictures a second instead of 30. With "reduce motion" or data saving only its first picture |
 | `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between. "Write it from the picture" is locked and says "soon" until the server has a key (`features.ai` in `/config`) |
 | `paid.js` | "Paid for somebody else": asking a verified shop, its price and its accounts, "I have paid", "it arrived", and the gift that goes up then. No money passes through the site |
-| `line.js` | the line for what somebody else has reserved: taking a place, my number, "it is your turn"; for the giver who reserved and who waits, with a way to write to each; and "my messages", all conversations in one place |
+| `line.js` | the line for what somebody else has reserved: taking a place, my number, "it is your turn"; for the giver who reserved and who waits, with a way to write to each |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
 | `spot.js` | The streets and the quarter under a pin, for `shop.js` and `sell.js` |
 | `units.js` | Kilo, litre, bundle, box: the names and how they are counted in both languages |

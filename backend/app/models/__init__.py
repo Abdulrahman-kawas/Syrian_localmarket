@@ -38,7 +38,7 @@ from app.models.market import (
     ProductName,
     SearchFact,
 )
-from app.models.messages import Conversation, ConversationRead, Message
+from app.models.messages import Conversation, ConversationRead, Message, Online
 from app.models.paid import PaidForward
 from app.models.places import GeoStreet
 from app.models.platform import Job, RateHits, WorkerBeat
@@ -71,6 +71,7 @@ __all__ = [
     "MediaFile",
     "Message",
     "Notice",
+    "Online",
     "PaidForward",
     "PartySnapshot",
     "Product",

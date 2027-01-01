@@ -137,6 +137,7 @@ class ProviderOut(Out):
     # For its members; null for everybody else.
     pay_to: list[PayAccount] | None
     billing: Billing | None
+    chat_open: bool | None
 
 
 BusinessKind = Literal[
@@ -186,6 +187,7 @@ class ProviderPatch(BaseModel):
     photo_media_id: uuid.UUID | None = None
     pay_to: list[PayAccountIn] | None = Field(default=None, max_length=4)
     billing: BillingIn | None = None
+    chat_open: bool | None = None
 
 
 class MemberIn(BaseModel):

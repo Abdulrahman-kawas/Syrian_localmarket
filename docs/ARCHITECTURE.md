@@ -131,6 +131,15 @@ About half of the places have coordinates from a data set derived from GeoNames.
 were placed by hand and checked only for lying in the right governorate (or within 5 km of
 it). They name areas; they are not addresses.
 
+### The live line
+
+`app/live` and `app/api/live.py` (contract section 28). Each open page holds one WebSocket. It
+carries hints only ("there is a new message in this conversation", with the message); writing,
+reading and keeping go over the ordinary routes, so the database stays the only source of
+truth and a broken line loses nothing. A route tells `signals`, after its transaction; the
+servers pass it to one another through PostgreSQL (`NOTIFY`), and each `hub` hands it to the
+pages that hang on it. One connection per process listens; the pages themselves hold none.
+
 ### Worker
 
 `app/worker.py` runs duties at their own pace: send due messages (1 s), end overdue claims
@@ -146,8 +155,8 @@ admin web. Several workers can run at the same time.
 
 The mobile app (`mobile/`) and the admin web (`admin-web/`) talk to the API only, except
 for map tiles, which the app loads from the address in `GET /config`. No client contains a
-secret. There are no sockets: open screens ask again every few seconds (contract sections
-8.3 and 10).
+secret. Open screens ask again every few seconds (contract section 8.3). Only the chat on the
+website has an open line to the server.
 
 ## Growing
 
@@ -158,6 +167,7 @@ Nothing here is needed at the start. The measured numbers are in
 |---|---|
 | More than 60 % of the database connections in use | PgBouncer (`DB_PGBOUNCER=true`, `MIGRATION_DATABASE_URL`) |
 | API processors busy | more copies of the API |
+| More than 5,000 open pages in one process | more processes or copies; `LIVE_CONNECTIONS` |
 | Map answers slower than 150 ms | a table with counts per tile, kept up to date by the worker |
 | Database processor above 60 % | a read copy for the feed and the map |
 | Custody record above 100 million rows | partitions per month |

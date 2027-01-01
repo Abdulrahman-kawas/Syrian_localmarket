@@ -397,7 +397,7 @@ def test_a_code_is_used_up_by_success_and_not_by_a_question(client, travel) -> N
 
 def test_the_answer_says_nothing_about_the_address(client, travel) -> None:
     new = ok(_start(client), 202)
-    assert new == {"expires_in": 600, "resend_after": 60, "dev_code": None}
+    assert new == {"expires_in": 600, "resend_after": 60, "dev_code": None, "button": False}
     assert 1 <= refused(_start(client), "RATE_LIMITED")["retry_after_s"] <= 61
     ok(_verify(client, _codes()[0], **NAMES))
     assert 1 <= refused(_start(client, LAYLA.upper()), "RATE_LIMITED")["retry_after_s"] <= 61
@@ -509,7 +509,8 @@ def test_the_code_is_mailed(client, monkeypatch) -> None:
     sent: list[tuple[str, str, str]] = []
 
     class Post:
-        def send(self, to: str, subject: str, body: str) -> None:
+        def send(self, to: str, subject: str, body: str, html: str | None = None) -> None:
+            assert html is None, "without an address of the website there is no button"
             sent.append((to, subject, body))
 
     monkeypatch.setattr(settings, "email_provider", "smtp")

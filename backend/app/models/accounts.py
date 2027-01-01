@@ -58,6 +58,8 @@ class User(Base):
     alias_set_at: Mapped[At | None]
     # Whose name stands on invoices, when it is not the alias: {name, tax_no}.
     bill_to: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
+    # May others write first? Who has something reserved with them always may.
+    chat_open: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     phone: Mapped[str | None] = mapped_column(String(16))
     email: Mapped[str | None] = mapped_column(String(254))
     # The same for every way to write the address of one mailbox; follows ``email``.

@@ -130,7 +130,9 @@ out of (contract 14.5).
 ## Talking
 
 `conversations` (one per listing and receiver), `messages`, `conversation_reads` (each
-member of a business has an own mark).
+member of a business has an own mark). `chat_open` on a person and on a business says whether
+others may write. `online` (unlogged) holds who has a page open at which server, and until
+when that is true without a new sign of life.
 
 ## Machinery
 
@@ -160,5 +162,6 @@ member of a business has an own mark).
 | `0014_streets` | addresses in parts, `geo_streets`, every shop findable by its place, requests to move; tells the planner what folding a name really costs |
 | `0015` to `0018` | complaints, portions paid for others, the line, a third place |
 | `0019_invoices` | `invoices`, `invoice_pulls`, `providers.billing`, `providers.invoice_seq`, `users.bill_to` |
+| `0020_live_chat` | `users.chat_open`, `providers.chat_open`, and who has a page open (`online`) |
 
 `alembic upgrade head` takes a lock, so several containers can start at the same time.

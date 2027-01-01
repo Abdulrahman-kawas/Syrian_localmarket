@@ -41,6 +41,7 @@ import type {
   Teaser,
   TeaserFilters,
   TeaserPage,
+  Thread,
   Tiles,
   Tokens,
   Uuid,
@@ -170,7 +171,7 @@ export const api = {
     post<Conversation>('/conversations', about),
   conversations: (cursor?: string) => get<Page<Conversation>>('/conversations', { cursor }),
   messages: (id: Uuid, where: { cursor?: string; after?: Uuid }) =>
-    get<Page<Message>>(`/conversations/${id}/messages`, where),
+    get<Thread>(`/conversations/${id}/messages`, where),
   sendMessage: (id: Uuid, client_id: Uuid, content: string) =>
     post<Message>(`/conversations/${id}/messages`, { client_id, content }),
   readConversation: (id: Uuid) => post<void>(`/conversations/${id}/read`),

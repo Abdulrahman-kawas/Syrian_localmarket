@@ -109,7 +109,8 @@ class Settings(BaseSettings):
     app_name_en: str = "Lamma"
     min_app_version: str = "1.0.0"
     api_prefix: str = "/api/v1"
-    # Where the website is, for the links printed on invoices. Empty: on this server.
+    # Where the website is, for the links on invoices and the button in the sign-in
+    # e-mail. Empty: invoices point at this server, and the e-mail has only the code.
     site_url: str = ""
     allowed_hosts: StrList = Field(default_factory=lambda: ["*"])
     cors_origins: StrList = Field(
@@ -148,6 +149,8 @@ class Settings(BaseSettings):
     # -1 = for ever.
     business_verify_grace_days: int = Field(default=30, ge=-1, le=3650)
     rate_limit_enabled: bool = True
+    # Pages with a live line that one process may hold. 0: no lines, pages ask now and then.
+    live_connections: int = Field(default=5_000, ge=0, le=60_000)
 
     # --- Getting in ----------------------------------------------------------
     # OAuth client ids of the website and the apps. The first is the website's.

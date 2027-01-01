@@ -178,7 +178,7 @@ def main() -> None:
     threading.Thread(target=background, daemon=True).start()
     if os.environ.get("TRIAL_SAMPLES", "yes") != "no":
         threading.Thread(target=samples, daemon=True).start()
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")), proxy_headers=False, access_log=False)
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")), proxy_headers=False, access_log=False, ws_max_size=16384, ws_per_message_deflate=False)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ from app.core.types import ts
 from app.models import Listing, Provider, User
 from app.reference import INDIVIDUAL
 from app.services.feed import matches
+from app.services.rude import is_rude
 
 CHANGE_EVERY = timedelta(days=30)
 
@@ -78,6 +79,8 @@ def check(db: Session, text: str) -> None:
         reason = "link"
     elif _claims_a_role(text):
         reason = "role"
+    elif is_rude(text):
+        reason = "rude"
     elif _belongs_to_a_business(db, text):
         reason = "business"
     if reason:

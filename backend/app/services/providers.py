@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import live
 from app.core import clock
 from app.core.address import line, street_key
 from app.core.config import settings
@@ -24,6 +25,7 @@ from app.schemas.catalog import ProviderIn, ProviderPatch
 from app.schemas.common import AddressIn
 from app.services import media, trust, verification
 from app.services.accounts import proven_holder, required_phone
+from app.services.notices import member_ids
 
 # --- Who may act --------------------------------------------------------------
 _NO_BILLING = {"legal_name": None, "register_no": None, "tax_no": None}
@@ -155,6 +157,7 @@ def describe(db: Session, provider: Provider, viewer: User) -> dict[str, Any]:
         "verify_pending": verification.pending(db, provider) if inside else None,
         "pay_to": (provider.pay_to or []) if role is not None and not home else None,
         "billing": (provider.billing or _NO_BILLING) if role is not None and not home else None,
+        "chat_open": provider.chat_open if role is not None and not home else None,
     }
 
 
@@ -217,7 +220,7 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
     # while we wait for it.
     open_offers = _lock_open_offers(db, provider_id)
     given = patch.model_fields_set
-    for field in ("name", "kind", "lat", "lng", "phone_public"):
+    for field in ("name", "kind", "lat", "lng", "phone_public", "chat_open"):
         if field in given and getattr(patch, field) is None:
             raise invalid(field, "cannot be empty")
     if ("lat" in given) != ("lng" in given):
@@ -241,6 +244,8 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
         provider.billing = {key: typed.get(key) or None for key in _NO_BILLING}
     if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
         provider.photo_id = _photo(db, user, patch.photo_media_id)
+    if "chat_open" in given and patch.chat_open is not None:
+        provider.chat_open = patch.chat_open
     lost = verification.loses_mark(provider, changed)
     asked = verification.forget_move(db, provider) if lost else None
     if asked and "lat" not in given:
@@ -261,6 +266,8 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
     db.flush()
     _update_offers(db, provider, open_offers)
     db.commit()
+    if "chat_open" in given:
+        live.again(member_ids(db, provider_id))
     if lost:
         verification.catch_up(db, provider)
     return describe(db, provider, user)

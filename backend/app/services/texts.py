@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 from typing import Any
 
 from app.core.config import settings
@@ -215,3 +216,55 @@ def code_email(locale: str, purpose: str, code: str) -> tuple[str, str]:
         "بيشتغل 10 دقايق. ما منطلبه منك أبداً بالتلفون أو برسالة.\n"
         "إذا مو إنت طلبته، تجاهل هالإيميل.\n",
     )
+
+
+_IN_EN = {
+    "title": "Sign in to {app}",
+    "press": "One press and you are in:",
+    "button": "Sign me in",
+    "code": "Or type this code on the page:",
+    "fine": "Both work for 10 minutes. We never ask for the code by phone or message. "
+    "If this was not you, ignore this e-mail.",
+}
+_IN_AR = {
+    "title": "الدخول على {app}",
+    "press": "كبسة وحدة وبتفوت:",
+    "button": "فوّتني",
+    "code": "أو اكتب هالرمز بالصفحة:",
+    "fine": "الاتنين بيمشوا 10 دقايق. ما منطلب الرمز منك أبداً بالتلفون أو برسالة. "
+    "إذا مو إنت طلبته، تجاهل هالإيميل.",
+}
+_PAGE = """<!doctype html>
+<html lang="{lang}" dir="{dir}"><body style="margin:0;padding:24px 12px;background:#F3F8F4">
+<div style="max-width:440px;margin:auto;padding:28px 24px;background:#fff;border-radius:16px;\
+font:16px/1.7 system-ui,'Segoe UI',Tahoma,Arial,sans-serif;color:#12312A;text-align:center">
+<h1 style="margin:0 0 12px;font-size:22px">{title}</h1>
+<p style="margin:0 0 14px">{press}</p>
+<p style="margin:0 0 22px"><a href="{link}" style="display:inline-block;padding:13px 40px;\
+background:#0B5A47;color:#fff;border-radius:12px;font-weight:bold;text-decoration:none">{button}</a></p>
+<p style="margin:0">{code}</p>
+<p dir="ltr" style="margin:4px 0 18px;font-size:28px;font-weight:bold;letter-spacing:6px">{digits}</p>
+<p style="margin:0;font-size:13px;color:#4C635B">{fine}</p>
+</div></body></html>
+"""
+
+
+def sign_in_email(locale: str, digits: str, link: str | None) -> tuple[str, str, str | None]:
+    """Subject, text and page: a button that signs in, and the code for another device."""
+    subject, plain = code_email(locale, "sign_in", digits)
+    if link is None:
+        return subject, plain, None
+    english = locale == "en"
+    app = settings.app_name_en if english else settings.app_name_ar
+    words = {k: v.format(app=app) for k, v in (_IN_EN if english else _IN_AR).items()}
+    text = "\n\n".join(
+        (words["title"], f"{words['press']}\n{link}", words["code"], digits, words["fine"])
+    )
+    page = _PAGE.format(
+        lang="en" if english else "ar",
+        dir="ltr" if english else "rtl",
+        link=escape(link),
+        digits=digits,
+        **{k: escape(v) for k, v in words.items()},
+    )
+    return subject, text + "\n", page

@@ -266,6 +266,15 @@ def shops_limit(request: Request, user_id: object | None) -> None:
         _refuse(wait)
 
 
+def live_limit(identity: str) -> None:
+    """New live lines from one address. A whole town may share it, so the number is high."""
+    if not settings.rate_limit_enabled:
+        return
+    wait = _memory.hit(f"live:{identity}", _ANONYMOUS_PER_MINUTE, 60)
+    if wait > 0:
+        _refuse(wait)
+
+
 async def flood_limit(request: Request) -> None:
     """Per-process budget for everything: by account when signed in, else by address."""
     if not settings.rate_limit_enabled:
