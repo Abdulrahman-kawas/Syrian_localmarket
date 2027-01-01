@@ -12,6 +12,7 @@ from app.api.deps import Caller, Db
 from app.api.media import image_slots
 from app.core.errors import AppError
 from app.core.rate_limit import spend
+from app.db.session import leave
 from app.media.upload import small_copy
 from app.providers.ai import ai
 from app.reference import Locale
@@ -34,6 +35,7 @@ async def post_draft(
     user_id = user.id
     # The connection goes back to the pool while others work.
     await run_in_threadpool(db.commit)
+    leave(db)
     raw = await file.read()
     picture = await anyio.to_thread.run_sync(
         small_copy, raw, file.content_type or "", limiter=image_slots

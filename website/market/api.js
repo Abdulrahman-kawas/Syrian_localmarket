@@ -15,13 +15,15 @@ export const user = () => session?.user ?? null;
 addEventListener('storage', (e) => { if (e.key === KEY) { session = read(); for (const f of listeners) f(session?.user ?? null); } });
 const keepTokens = (t) => write({ access: t.access_token, refresh: t.refresh_token, user: t.user });
 
-async function send(method, path, body, headers) {
+async function send(method, path, body, headers, again = false) {
   if (demo) return (await import('./demo.js')).answer(method, path, body, session?.access);
   let r;
   try { r = await fetch(API + path, { method, headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined }); }
   catch { throw new Refused(0, { code: 'OFFLINE' }); }
   const text = await r.text(); let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { throw new Refused(r.status, {}); }
+  // Many people at once: reading is tried once more, not by everybody in the same second.
+  if (r.status === 503 && method === 'GET' && !again) { await new Promise((f) => setTimeout(f, 1000 + Math.random() * 3000)); return send(method, path, body, headers, true); }
   if (!r.ok) throw new Refused(r.status, data?.error);
   return data;
 }

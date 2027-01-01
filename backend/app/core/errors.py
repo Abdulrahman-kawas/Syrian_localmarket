@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import get_logger
@@ -138,6 +139,12 @@ def register_error_handlers(app: FastAPI) -> None:
         first = exc.errors()[0] if exc.errors() else {}
         details = {"field": _field(first.get("loc", ())), "issue": first.get("msg", "invalid")}
         return JSONResponse(body("VALIDATION_ERROR", "Invalid input", details), 422)
+
+    @app.exception_handler(PoolTimeout)
+    async def _busy(_: Request, exc: PoolTimeout) -> JSONResponse:
+        logger.warning("no_free_connection")
+        busy = body("SERVICE_UNAVAILABLE", "Service unavailable")
+        return JSONResponse(busy, 503, headers={"Retry-After": "3"})
 
     @app.exception_handler(Exception)
     async def _unexpected(_: Request, exc: Exception) -> JSONResponse:

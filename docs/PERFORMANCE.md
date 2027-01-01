@@ -55,6 +55,47 @@ By kind of request, run of 30 December, 07:41 (migration 0007):
 The times contain a lot of waiting: 32 clients that never pause keep all 4 processors busy.
 One client alone, on the same data, waits 8 to 9 ms in the middle and about 20 ms at p95.
 
+## How many people at the same time
+
+Measured on 1 January 2027 with `loadtest.day`: 100,334 accounts and 430,000 live offers in the
+database, and people who do what people do, with the pauses people make. Of a hundred, 70 look
+around (a step every 7 s), 18 write with a shop (their page asks every 6 s) and 12 stand in front
+of it with the number on their screen (every 4 s); some reserve and cancel. One machine with 4
+processors held everything: four copies of the server, the worker, PostgreSQL and the people.
+
+| People online | Requests a second | Median | p95 | p99 | Failed |
+|---|---|---|---|---|---|
+| 500 | 102 | 12 ms | 28 ms | 41 ms | 0 |
+| 1,000 | 197 | 12 ms | 32 ms | 50 ms | 0 |
+| 1,500 | 293 | 55 ms | 253 ms | 337 ms | 0 |
+| 2,000 | 360 | 745 ms | 1.8 s | 2.2 s | 0 |
+| 4,000 (far too many) | 548 | 5.0 s | 5.2 s | 5.3 s | 33 %, each a plain "try again" |
+| 500, right after the 4,000 | 102 | 11 ms | 28 ms | 42 ms | 0 |
+
+So this one machine is comfortable up to about 1,500 people **in the same moment**. How many
+accounts that means is an estimate: if one or two of a hundred are online at the busiest
+minute, 100,000 accounts are 1,000 to 2,000 people. More machines carry more; the database
+becomes the limit last, and then a read copy or a larger one helps.
+
+**What this found.** Before the fix of the same day, 1,500 people brought errors: a request took
+its connection in one thread and went on in another, so the requests without a connection
+filled all threads while those with one waited for a thread. Now no more come in than can be
+served, the others queue without holding anything, and after 5 seconds they get a 503 with
+`Retry-After` (`app/db/session.py`, `tests/test_busy.py`).
+
+Not measured: pictures, e-mails with the codes, a real network in between, and handovers. One
+copy that gets most of the connections was slow at 1,000 people already (median 35 to 206 ms),
+so the load balancer has to deal them out evenly.
+
+```bash
+python -m loadtest.seed --listings 430000        # about 100,000 people, 100 s
+for port in 8941 8942 8943 8944; do
+  RATE_LIMIT_ENABLED=false DB_POOL_SIZE=6 DB_MAX_OVERFLOW=6 uvicorn app.main:app --port $port --no-access-log &
+done
+python -m loadtest.day --people 500,1000,1500 --seconds 20 \
+  --url http://127.0.0.1:8941,http://127.0.0.1:8942,http://127.0.0.1:8943,http://127.0.0.1:8944
+```
+
 ## The set-up
 
 | | |
