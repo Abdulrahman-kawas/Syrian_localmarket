@@ -219,6 +219,8 @@ QUERIES: dict[str, list[dict[str, Any]]] = {
     ],
     "GET /public/offers": [{}, {"offer_type": "free", "limit": 24}, {"governorate": "SY-DI"}],
     "GET /claims": [{}, {"role": "giver"}, {"role": "giver", "provider_id": "<home of سامية>"}],
+    "GET /invoices": [{}, {"side": "seller"}],
+    "GET /admin/invoices": [{}, {"q": "سامية"}],
     "GET /paid": [{}, {"side": "shop"}, {"side": "shop", "provider_id": "<home of سامية>"}],
     "GET /listings/mine": [{}, {"state": "past"}, {"provider_id": "<home of سامية>"}],
     "GET /admin/search": [{"q": "سامية"}],
@@ -329,10 +331,20 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     "POST /admin/users/{user_id}/suspend": lambda s: [{"on": True, **_WHY}],
 }
 # Path parameters of things that only administrators or the person themselves can name.
-_UNKNOWN = {"block_id", "paid_id", "report_id", "verification_id", "product_id", "name_id"}
+_UNKNOWN = {
+    "block_id",
+    "paid_id",
+    "invoice_id",
+    "report_id",
+    "verification_id",
+    "product_id",
+    "name_id",
+}
 # The link the giver sent to whoever keeps it is a secret, in nobody's answer but the giver's.
 # So all others can only guess (test_keeper.py guesses with the right offer as well).
 _FIXED = {"action": ["hide"], "job_id": ["1"], "link": [f"{NOBODY}.{'x' * 24}"]}
+# The code printed on an invoice is known to whoever holds it, and to nobody else.
+_FIXED["code"] = ["A" * 16]
 # Afterwards there is nobody left to ask as.
 _LAST = ("POST /auth/logout", "DELETE /users/me")
 

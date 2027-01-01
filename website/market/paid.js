@@ -71,7 +71,7 @@ function draw(at, p) {
   const line = (k, v) => v ? h('div', null, h('dt', null, k), h('dd', null, v)) : null, waits = !shop && (p.state === 'asked' || p.state === 'sent'), pause = demo ? 2500 : 8000;
   const box = h('div.paid', null, h('h2', null, named(p)), h('p.sub', null, t(`paidState.${p.state === 'closed' ? p.end_reason : `${p.side}_${p.state}`}`)),
     h('dl.facts', null, shop ? line(t('paidWho'), p.payer_name) : line(t('paidShopIs'), p.provider.name), line(t('sum'), p.amount && money(p.amount)), line(t('paidNote'), p.note)),
-    p.state === 'closed' ? h('p', null, t(`paidEnd.${p.side}_${p.end_reason}`)) : (shop ? keeper : payer)[p.state]().flat().filter(Boolean), demo && waits ? h('p.dev', null, t('paidDemo')) : null, say, h('p.row', null, all_(p.side)));
+    p.state === 'closed' ? h('p', null, t(`paidEnd.${p.side}_${p.end_reason}`)) : (shop ? keeper : payer)[p.state]().flat().filter(Boolean), p.invoice ? h('p.row', null, h('a.link', { href: `#bill=${p.invoice.id}` }, t(`billSee.${p.invoice.document}`))) : null, demo && waits ? h('p.dev', null, t('paidDemo')) : null, say, h('p.row', null, all_(p.side)));
   open([box], { shut: at.home }); if (waits) watch = setTimeout(async function look() { if (!box.isConnected || !$('#sheet').open) return; const now = document.visibilityState === 'visible' ? await get(`/paid/${p.id}`).catch(() => null) : null; if (!box.isConnected) return; if (now && now.state !== p.state) { draw(at, now); return at.done(); } watch = setTimeout(look, pause); }, pause);
 }
 

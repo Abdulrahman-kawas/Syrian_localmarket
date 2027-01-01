@@ -152,6 +152,31 @@ export interface AdminProvider {
   status: AccountStatus;
   owner_id: Uuid;
 }
+export interface InvoicePull {
+  side: 'buyer' | 'seller';
+  name: string;
+  lang: 'ar' | 'en';
+  at: Ts;
+}
+/** The fields of section 27 that this page shows. */
+export interface Invoice {
+  id: Uuid;
+  document: 'invoice' | 'receipt';
+  number: string;
+  claim_id: Uuid | null;
+  paid_id: Uuid | null;
+  seller: { id: Uuid; kind: ProviderKind; name: string };
+  buyer_name: string;
+  title: string;
+  total: Money;
+  issued_at: Ts;
+  voided_at: Ts | null;
+  void_reason: 'disputed' | 'returned' | null;
+  code: string;
+  pulls_count: number;
+  pulls: InvoicePull[];
+}
+
 export interface Point {
   lat: number;
   lng: number;

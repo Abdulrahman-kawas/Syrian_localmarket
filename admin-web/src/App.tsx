@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router';
 import { hasSession, onSessionEnd, signOut } from './api/client';
 import { AuditPage } from './pages/Audit';
 import { ChecksPage } from './pages/Checks';
+import { InvoicesPage } from './pages/Invoices';
 import { JobsPage } from './pages/Jobs';
 import { ListingsPage } from './pages/Listings';
 import { LoginPage } from './pages/Login';
@@ -45,6 +46,7 @@ export function App() {
         <Route path="names" element={<NamesPage />} />
         <Route path="market" element={<MarketPage />} />
         <Route path="offers" element={<ListingsPage />} />
+        <Route path="invoices" element={<InvoicesPage />} />
         <Route path="providers" element={<ProvidersPage />} />
         <Route path="providers/:id" element={<ProviderPage />} />
         <Route path="people" element={<UsersPage />} />

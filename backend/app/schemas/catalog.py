@@ -51,6 +51,7 @@ from app.schemas.common import (
     Trust,
     text,
 )
+from app.schemas.invoices import Billing, BillingIn
 
 AddressNote = Annotated[str, text(1, 300)]
 PhoneText = Annotated[str, text(6, 40)]
@@ -135,6 +136,7 @@ class ProviderOut(Out):
     verify_pending: bool | None
     # For its members; null for everybody else.
     pay_to: list[PayAccount] | None
+    billing: Billing | None
 
 
 BusinessKind = Literal[
@@ -183,6 +185,7 @@ class ProviderPatch(BaseModel):
     phone_public: bool | None = None
     photo_media_id: uuid.UUID | None = None
     pay_to: list[PayAccountIn] | None = Field(default=None, max_length=4)
+    billing: BillingIn | None = None
 
 
 class MemberIn(BaseModel):

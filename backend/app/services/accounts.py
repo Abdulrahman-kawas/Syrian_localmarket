@@ -494,6 +494,7 @@ def me(db: Session, user: User) -> dict[str, Any]:
         "last_name": user.last_name,
         "alias": user.alias,
         "alias_change_from": alias.changeable_from(user),
+        "bill_to": user.bill_to,
         "verified": user.checked_at is not None,
         "phone": user.phone,
         "phone_verified": user.phone_verified_at is not None,
@@ -558,7 +559,7 @@ def _unread_messages(user_id: uuid.UUID, provider_ids: list[uuid.UUID]) -> Any:
 def update_me(db: Session, user: User, patch: MePatch) -> dict[str, Any]:
     given = {name: getattr(patch, name) for name in patch.model_fields_set}
     for field, value in given.items():
-        if value is None and field not in ("governorate", "alias", "phone"):
+        if value is None and field not in ("governorate", "alias", "phone", "bill_to"):
             raise invalid(field, "cannot be empty")
     if "alias" in given:
         alias.change(db, user, given.pop("alias"))
@@ -568,6 +569,9 @@ def update_me(db: Session, user: User, patch: MePatch) -> dict[str, Any]:
         verification.mark_person(db, user, None)
     if "phone" in given:
         _change_phone(db, user, given.pop("phone"))
+    if patch.bill_to:
+        typed = patch.bill_to
+        given["bill_to"] = {"name": typed.name, "tax_no": typed.tax_no or None}
     for field, value in given.items():
         setattr(user, field, value)
     db.commit()
@@ -604,7 +608,7 @@ def confirm_password(user: User, password: str) -> None:
 def delete_me(db: Session, user: User) -> None:
     """Forget the person. What they gave and took stays in the custody record. The caller
     has checked that it is them."""
-    from app.services import paid, waits
+    from app.services import invoices, paid, waits
 
     owned = db.scalars(select(Provider.id).where(Provider.owner_id == user.id)).all()
     live = db.scalar(
@@ -633,6 +637,7 @@ def delete_me(db: Session, user: User) -> None:
     )
     now = clock.utcnow()
     waits.forget(db, user.id)
+    invoices.forget(db, user, owned)
     revoke_sessions(db, user.id)
     db.execute(delete(Device).where(Device.user_id == user.id))
     db.execute(

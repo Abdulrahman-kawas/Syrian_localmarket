@@ -223,6 +223,8 @@ _BUDGETS: dict[str, tuple[int, int]] = {
     "complaint": (5, 3600),
     "complaint_ip": (30, 3600),
     "paid": (10, 86400),
+    "invoice": (60, 3600),
+    "invoice_check": (60, 3600),
     "draft": (settings.ai_daily_limit_per_user, 86400),
     "draft_total": (settings.ai_daily_limit_total, 86400),
 }

@@ -20,6 +20,7 @@ from app.reference import (
 )
 from app.schemas.catalog import PayAccount
 from app.schemas.common import Out, ProviderRef, text
+from app.schemas.invoices import InvoiceRef
 
 
 class PaidIn(BaseModel):
@@ -103,6 +104,7 @@ class PaidOut(Out):
     due_at: Ts | None
     created_at: Ts
     received_at: Ts | None
+    invoice: InvoiceRef | None
 
 
 __all__ = ["GiftIn", "PaidIn", "PaidOut", "PriceIn", "SentIn"]

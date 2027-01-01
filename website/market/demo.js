@@ -84,6 +84,13 @@ function paid(method, p, body, q, no) {
   paidList(list.map((z) => z.id === pid ? y : z)); return y;
 }
 
+// One invoice, so that there is something to look at. The two sheets were made by website/tools/invoice.py.
+const SHEET = () => { const shop = samples.find((o) => o.title === 'كنافة نابلسية').provider; return { id: id(8001), side: 'buyer', document: 'invoice', number: '000012', source: 'handover', claim_id: null, paid_id: null, seller: { id: shop.id, kind: shop.kind, name: shop.name }, buyer_name: 'أحمد', title: 'كنافة نابلسية', quantity: 3, unit_label: 'كيلو', total: '1285.00', currency: 'SYP', issued_at: '2026-12-28T15:20:00Z', voided_at: null, void_reason: null, code: 'SAMPLELAMMA22345', pulls_count: kept('demo.pulls', []).length, pulls: kept('demo.pulls', []).slice(0, 20) }; };
+async function bills(method, p, q, no) {
+  const [, , bid, act] = p.split('/'), one = SHEET(); if (!bid) return { items: q.side === 'seller' ? [] : [one], has_more: false, next_cursor: null }; if (bid !== one.id) no(404, 'NOT_FOUND'); if (!act) return one;
+  const r = await fetch(`sample/invoice-${q.lang}.pdf`).catch(() => null); if (!r?.ok) no(0, 'OFFLINE'); hold('demo.pulls', [{ side: 'buyer', name: one.buyer_name, lang: q.lang, at: iso(Date.now()) }, ...one.pulls]); return r.blob();
+}
+
 export async function answer(method, path, body = {}, access) {
   await new Promise((r) => setTimeout(r, 120));
   const [p, qs] = path.split('?'), q = Object.fromEntries(new URLSearchParams(qs)), no = (status, code, details) => { throw new Refused(status, { code, details }); };
@@ -95,6 +102,7 @@ export async function answer(method, path, body = {}, access) {
   if (p === '/public/map') return { items: CODES.map((g) => ({ governorate: g, offers: free.filter((o) => o.governorate === g).length, free: 0 })), total: free.length };
   if (p === '/public/offers') { const all = pick(free); return { items: all.slice(0, Number(q.limit) || 12).map(teaser), total: all.length, capped: false }; }
   if (p.startsWith('/public/offers/')) return teaser(offers.find((o) => o.id === p.slice(15)) ?? no(404, 'NOT_FOUND'));
+  if (p.startsWith('/public/invoices/')) { const { document, number, seller, total, currency, issued_at, voided_at, void_reason, code } = SHEET(); if (decodeURIComponent(p.slice(17)).toUpperCase() !== code) no(404, 'NOT_FOUND'); return { document, number, seller_name: seller.name, total, currency, issued_at, voided_at, void_reason }; }
   if (p === '/complaints') return { id: crypto.randomUUID() };
   if (p === '/auth/email/start') return { expires_in: 600, resend_after: 60, dev_code: SAMPLE_CODE };
   if (p === '/auth/email/verify') { if (body.code !== SAMPLE_CODE) no(422, 'WRONG_CODE'); const old = person(); if (!body.first_name && !old) no(409, 'NAME_NEEDED', { first_name: null, last_name: null }); person({ alias: null, phone: null, governorate: null, first_name: body.first_name, last_name: body.last_name, ...old, email: body.email }); return { access_token: 'demo', refresh_token: 'demo', user: { id: id(1), ...person() } }; }
@@ -131,8 +139,9 @@ export async function answer(method, path, body = {}, access) {
     const c = [...store(), ...askers()].find((x) => x.id === body.claim_id), o = c?.listing ?? offers.find((x) => x.id === body.listing_id) ?? no(404, 'NOT_FOUND'); return c?.role === 'giver' ? roomOf(c.id, o.title, c.counterparty.first_name, 'giver') : roomOf(o.id, o.title, o.provider.name ?? 'صاحب البيت', 'receiver');
   }
   if (p.startsWith('/conversations/')) { const { list } = rooms.get(p.split('/')[2]) ?? no(404, 'NOT_FOUND'); if (p.endsWith('/read')) return null; if (method === 'POST') list.unshift({ id: crypto.randomUUID(), mine: true, content: body.content, created_at: iso(Date.now()) }); return method === 'POST' ? list[0] : { items: list }; }
+  if (p === '/invoices' || p.startsWith('/invoices/')) return bills(method, p, q, no);
   if (p === '/paid' || p.startsWith('/paid/')) return paid(method, p, body, q, no);
-  if (p.startsWith('/providers/')) { const list = added(), o = list.find((x) => x.id === p.slice(11)) ?? no(404, 'NOT_FOUND'); if (method === 'PATCH') { if (body.pay_to?.some((a) => /^\d{16}$/.test(a.account.replace(/\D/g, '')))) no(422, 'VALIDATION_ERROR'); Object.assign(o, body); added(list); } return { pay_to: [], ...o, trust: { verified: false } }; }
+  if (p.startsWith('/providers/')) { const list = added(), o = list.find((x) => x.id === p.slice(11)) ?? no(404, 'NOT_FOUND'); if (method === 'PATCH') { if (body.pay_to?.some((a) => /^\d{16}$/.test(a.account.replace(/\D/g, '')))) no(422, 'VALIDATION_ERROR'); Object.assign(o, body); added(list); } return { pay_to: [], billing: null, ...o, trust: { verified: false } }; }
   if (p === '/providers' && method === 'POST') { const o = { id: crypto.randomUUID(), name: body.name, kind: body.kind, lat: body.lat, lng: body.lng, verified: false, address: body.address, live_offers: 0 }; added([o, ...added()]); return o; }
   const mine = store(), seen = (o) => ({ ...o, distance_m: q.lat ? far(o.location, { lat: Number(q.lat), lng: Number(q.lng) }) : null, my_claim: mine.filter((c) => c.listing.id === o.id && c.state === 'reserved').map((c) => ({ id: c.id, state: c.state }))[0] ?? null, line: lineOf(o, mine.some((c) => c.listing.id === o.id && c.state === 'reserved')), ...(o.status === 'reserved' ? { claim_block: { code: 'ALREADY_TAKEN', until: null } } : {}), ...(o.is_mine ? ownCard(o) : {}) });
   if (p === '/listings') { const all = pick(q.held ? offers.filter((o) => o.status === 'reserved') : q.ids ? offers : free).map(seen); all.sort((a, b) => q.sort === 'nearest' ? a.distance_m - b.distance_m : q.sort === 'discount' ? (b.discount_percent ?? 100) - (a.discount_percent ?? 100) : a.pickup_end < b.pickup_end ? -1 : 1); const s = Number(q.cursor) || 0; return { items: all.slice(s, s + 20), has_more: all.length > s + 20, next_cursor: String(s + 20) }; }

@@ -22,7 +22,7 @@ from app.core.types import ts
 from app.models import Claim, HandoverEventRow, HandoverPresence, Listing, Provider, User
 from app.reference import LIVE_STATES
 from app.schemas.claims import HandoverEvent, SyncEvent
-from app.services import custody, lifecycle, providers, trust
+from app.services import custody, invoices, lifecycle, providers, trust
 from app.services.claims import (
     CODE_TRIES,
     CODE_TRIES_BEFORE_LOCK,
@@ -305,6 +305,7 @@ def _complete(
         .where(Provider.id == listing.provider_id)
         .values(handovers_count=Provider.handovers_count + 1)
     )
+    invoices.for_handover(db, listing, claim)
 
 
 def _note_failure(
@@ -417,6 +418,7 @@ def confirm(
         trust.count(db, claim)
     else:
         claim.disputed_at = now
+        invoices.void(db, "disputed", claim_id=claim.id)
         other = (
             claim.claimant_id
             if side == "giver"

@@ -9,6 +9,7 @@ import type {
   CustodyEvent,
   ExportGroup,
   Insights,
+  Invoice,
   Job,
   Overview,
   OwnerCard,
@@ -69,5 +70,6 @@ export const api = {
     download('/admin/insights/export', query),
   jobs: (state: 'dead' | 'due') => get<Job[]>('/admin/jobs', { state }),
   retryJob: (id: number) => post<undefined>(`/admin/jobs/${id}/retry`),
+  invoices: (query: Query) => get<Page<Invoice>>('/admin/invoices', query),
   audit: (query: Query) => get<Page<AuditRow>>('/admin/audit', query),
 };

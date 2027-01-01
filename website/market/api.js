@@ -20,6 +20,7 @@ async function send(method, path, body, headers, again = false) {
   let r;
   try { r = await fetch(API + path, { method, headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined }); }
   catch { throw new Refused(0, { code: 'OFFLINE' }); }
+  if (r.ok && r.headers.get('Content-Type') === 'application/pdf') return r.blob();
   const text = await r.text(); let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { throw new Refused(r.status, {}); }
   // Many people at once: reading is tried once more, not by everybody in the same second.

@@ -1326,3 +1326,48 @@ Card          += { street: string|null }                  // of a shop; a home's
 - `POST /paid` takes `unit_label` as well, and so does what comes of it.
 - **How much less**: 20 to 100 percent at a tap, or typed. The website works out the price from the usual price, or the percent from both prices; what was typed last wins. 100 percent is a gift. The server is sent both prices, as before, and computes the percent itself (section 15.1).
 - `market_facts.unit` keeps only words from a fixed list. A part of a unit ("half a kilo") is left out there, because it would be counted as a whole one.
+
+## 27. Invoices (added 1 Jan 2027)
+
+Asked for by the owner: real, professional invoices as PDF, kept in the database, with the moment every account took one out.
+
+The server writes one by itself, in the same transaction as what it is about: a handover with a total, or portions paid for somebody else whose money has arrived (section 23). A gift has none, unless its delivery was paid.
+
+```ts
+Invoice {
+  id, side: "buyer"|"seller"|"admin", document: "invoice"|"receipt", number: "000012", source: "handover"|"paid",
+  claim_id: uuid|null, paid_id: uuid|null, seller: {id, kind, name}, buyer_name, title, quantity, unit_label: string|null,
+  total: Money, currency: "SYP", issued_at, voided_at: Ts|null, void_reason: "disputed"|"returned"|null, code,
+  pulls_count: int, pulls: {side, name, lang, at}[]        // who took the PDF out and when, the newest 20
+}
+InvoiceRef { id, number, document, voided }
+Claim, Paid   += { invoice: InvoiceRef|null }
+Provider      += { billing: {legal_name, register_no, tax_no}|null }     // for its members; the owner changes it
+Me            += { bill_to: {name, tax_no}|null }                        // whose name my invoices carry
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/invoices?side=buyer\|seller&provider_id&limit&cursor` | U | mine, the newest first. Every member of a shop sees what it sold |
+| GET `/invoices/{id}` | buyer, seller | `Invoice`. For everybody else 404 |
+| POST `/invoices/{id}/pdf?lang=ar\|en` | buyer, seller | the sheet, `application/pdf`. Every call is written down: who, when, in which language. 60 in an hour |
+| GET `/public/invoices/{code}` | everybody | is this sheet real, and still good: `{document, number, seller_name, total, currency, issued_at, voided_at, void_reason}`. Never the buyer. 60 in an hour for one address |
+| GET `/admin/invoices?q=` | A | by the code, the record number or the name of the shop; in the audit log |
+
+- **A shop gives an invoice, a home a receipt.** The receipt carries the name and the quarter of the home, never its address or a number.
+- **Numbers run without a gap for every seller**, from 000001. They are given in the transaction that ends the handover, so a refused one leaves no hole.
+- **A sheet never changes.** It keeps the names, the address, the numbers and the prices of its day. What the seller or the buyer changes later is on the next ones.
+- **It can become void**: when the receiver says that a handover without a number did not take place, and when the shop gives back the money for portions nobody took. It keeps its number, says so across the page, and the check says so too.
+- **The PDF** is drawn by the server when somebody asks for it (`app/invoice`), one A4 page, in Arabic or English: seller, buyer, what, how many, usual price and reduction, delivery, the total in digits and in words, how it was paid, the record number, a place for stamp and signature, and a square that opens `{SITE_URL}/offers.html#receipt={code}`. The font is in the repository, nothing is fetched.
+- **The code** has 16 letters and digits without the ones that look alike. Small letters, spaces and dashes do not matter.
+- The buyer reads that the shop took the sheet out; the shop reads which of its people it was.
+- **Deleting an account** takes the name off its sheets ("—"). Sums and numbers stay, because they are the other side's as well.
+- Register and tax number are what the shop typed; nobody checks them. **The sheet is not connected to the tax authority.** What a shop has to register there, and how long sheets have to be kept, is for an accountant and the law firm.
+- **The website**: "my invoices" (`offers.html#bills`), one of them (`#bill=ID`), and the check (`#receipt`, without an account). The admin's page is "Invoices". The app has no page for it yet.
+
+### 27.1 Acceptance, added to the list
+
+95. Every handover with a total has exactly one sheet, also when the request is sent twice or the handover arrives later from a phone without a connection.
+96. Two handovers of one shop in the same moment get two numbers, one after the other, with none left out.
+97. Nobody but the two sides opens a sheet, and a wrong code says nothing about other sheets.
+98. Every PDF that leaves the server has its line: the account, the time, the language.

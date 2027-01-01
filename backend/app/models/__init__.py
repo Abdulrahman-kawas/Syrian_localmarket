@@ -29,6 +29,7 @@ from app.models.claims import (
     PartySnapshot,
     Report,
 )
+from app.models.invoices import Invoice, InvoicePull
 from app.models.market import (
     MarketFact,
     MarketGroup,
@@ -58,6 +59,8 @@ __all__ = [
     "GeoStreet",
     "HandoverEventRow",
     "HandoverPresence",
+    "Invoice",
+    "InvoicePull",
     "Job",
     "LegacyRow",
     "Listing",

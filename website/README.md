@@ -41,6 +41,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `spot.js` | The streets and the quarter under a pin, for `shop.js` and `sell.js` |
 | `units.js` | Kilo, litre, bundle, box: the names and how they are counted in both languages |
 | `keep.js` | Somebody else hands it over: the link for the giver to send, and the page it opens (`offers.html#keep=LINK`), without an account |
+| `bills.js` | "My invoices": what I bought and sold, the PDF in both languages, who took it out and when, whose name is on it, the numbers of a shop; and the check of a sheet (`offers.html#receipt=CODE`), without an account. The two sample sheets in `sample/` are made by `tools/invoice.py` |
 | `map.js` `syria.js` | the street map: open data (OpenStreetMap through OpenFreeMap) in our own drawing, light and dark. From far away the governorates with the number of their offers |
 | `ui.js` | what all pages share: a card, a price, a date, a distance, and making a photograph smaller in the browser (which also takes out where it was taken) |
 | `api.js` | session, renewal, one request per reservation (`Idempotency-Key`). Shares the session with the app's web version on the same address |

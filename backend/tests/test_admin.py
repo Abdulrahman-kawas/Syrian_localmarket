@@ -39,7 +39,7 @@ def test_every_admin_route_is_closed_to_others(world: World) -> None:
         if "/admin/" in path
         for method in methods
     ]
-    assert len(routes) == 29
+    assert len(routes) == 30
     person = world.person()
     for method, path in routes:
         real = path.removeprefix("/api/v1").replace("{action}", "hide")

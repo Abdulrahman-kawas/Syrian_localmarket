@@ -23,11 +23,11 @@ from app.core import clock
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
 from app.core.pages import decode_cursor, encode_cursor, page
-from app.models import Listing, PaidForward, Provider, User
+from app.models import Invoice, Listing, PaidForward, Provider, User
 from app.reference import INDIVIDUAL
 from app.schemas.catalog import ListingInput
 from app.schemas.paid import GiftIn, PaidIn, SentIn
-from app.services import blocks, lifecycle, listings, media, providers
+from app.services import blocks, invoices, lifecycle, listings, media, providers
 from app.services.notices import member_ids, notify
 
 MAX_OPEN = 5
@@ -49,7 +49,7 @@ def _rows(*conditions: Any) -> Any:
     )
 
 
-def _view(row: Any, side: str) -> dict[str, Any]:
+def _view(row: Any, side: str, invoice: dict[str, Any] | None) -> dict[str, Any]:
     paid, provider, payer, source, gift = row
     now = clock.utcnow()
     late = paid.due_at is not None and paid.due_at <= now
@@ -88,6 +88,7 @@ def _view(row: Any, side: str) -> dict[str, Any]:
         "due_at": None if late else paid.due_at,
         "created_at": paid.created_at,
         "received_at": paid.received_at,
+        "invoice": invoice,
     }
 
 
@@ -101,7 +102,8 @@ def view(db: Session, paid_id: uuid.UUID, user: User) -> dict[str, Any]:
     ).first()
     if row is None:
         raise AppError("NOT_FOUND")
-    return _view(row, _side(db, row[0], user))
+    sheets = invoices.refs(db, Invoice.paid_id, [paid_id])
+    return _view(row, _side(db, row[0], user), sheets.get(paid_id))
 
 
 def _side(db: Session, paid: PaidForward, user: User) -> str:
@@ -134,7 +136,8 @@ def search(
         conditions.append(PaidForward.id < before[0])
     rows = db.execute(_rows(*conditions).order_by(PaidForward.id.desc()).limit(limit + 1)).all()
     result = page(list(rows), limit, lambda row: encode_cursor(row[0].id))
-    result["items"] = [_view(row, side) for row in result["items"]]
+    sheets = invoices.refs(db, Invoice.paid_id, [row[0].id for row in result["items"]])
+    result["items"] = [_view(row, side, sheets.get(row[0].id)) for row in result["items"]]
     return result
 
 
@@ -301,6 +304,7 @@ def close(db: Session, paid_id: uuid.UUID, user: User) -> dict[str, Any]:
                 raise AppError("INVALID_STATE", state=paid.state)
             lifecycle.withdraw(db, gift, user, cancel_claims=False)
         _close(paid, reason, now)
+        invoices.void(db, "returned", paid_id=paid.id)
         _tell_payer(db, paid, reason)
     db.commit()
     return view(db, paid.id, user)
@@ -320,6 +324,7 @@ def received(db: Session, paid_id: uuid.UUID, user: User, data: GiftIn) -> dict[
         lifecycle.refresh_status(source)
     paid.state, paid.due_at = "received", None
     paid.received_at, paid.confirmed_by = clock.utcnow(), user.id
+    invoices.for_paid(db, paid)
     _tell_payer(db, paid, "received")
     db.commit()
     return view(db, paid.id, user)

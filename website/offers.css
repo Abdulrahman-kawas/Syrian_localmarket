@@ -119,3 +119,5 @@ form.paid { margin-top: 18px; } .paid > p, .paid > form, .paid > .btn { margin-t
 @media (max-width: 860px) { .full[open] { grid-template: minmax(230px, 44dvh) minmax(0, 1fr) / minmax(0, 1fr); } }
 @media (max-width: 359px) { .bar .brand { font-size: 1.4rem; } :root[lang=en] .bar .brand { font-size: 1.1rem; } .bar .btn.small { padding: 0 8px; } .bar select { max-width: 22vw; } }
 @media (prefers-reduced-motion: reduce) { ::before, ::after, ::view-transition-group(*) { animation: none !important; transition: none !important; } }
+.rowbtn.bill s { opacity: .7; } .rowbtn.bill > span:last-child { white-space: nowrap; text-align: end; } .pulls { margin-top: 8px; } .pulls li { display: grid; grid-template-columns: minmax(0, 1fr) auto 76px; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); } .pulls small { color: var(--soft); text-align: end; } .paid h3 { margin-top: 26px; }
+.found { margin-top: 16px; } .found > :first-child { margin-top: 0; }

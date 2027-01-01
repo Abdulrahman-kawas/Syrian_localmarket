@@ -24,6 +24,9 @@ dependencies = [
     "azure-communication-email>=1.0.0",
     "azure-communication-messages>=1.0.0",
     "Pillow>=10.2.0",
+    "fpdf2>=2.8",
+    "uharfbuzz>=0.45",
+    "segno>=1.6",
 ]
 
 [project.optional-dependencies]
@@ -97,4 +100,4 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["geo/*.json", "geo/*.csv"]
+app = ["geo/*.json", "geo/*.csv", "invoice/fonts/*"]

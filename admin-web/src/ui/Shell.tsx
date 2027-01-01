@@ -10,6 +10,7 @@ const LINKS: readonly (readonly [to: string, label: StringKey])[] = [
   ['/reports', 'nav.reports'],
   ['/checks', 'nav.checks'],
   ['/offers', 'nav.listings'],
+  ['/invoices', 'nav.invoices'],
   ['/providers', 'nav.providers'],
   ['/people', 'nav.users'],
   ['/names', 'nav.names'],

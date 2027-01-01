@@ -28,6 +28,7 @@ from app.schemas.common import (
     Trust,
     text,
 )
+from app.schemas.invoices import InvoiceRef
 
 
 class Counterparty(Out):
@@ -100,6 +101,8 @@ class ClaimOut(Out):
     proof_kit: ProofKit | None
     proof: ProofState
     handover: Handover | None
+    # When something was paid for it.
+    invoice: InvoiceRef | None
     conversation_id: uuid.UUID | None
     can_report_until: Ts | None
 

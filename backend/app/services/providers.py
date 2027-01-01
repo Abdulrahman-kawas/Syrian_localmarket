@@ -25,8 +25,10 @@ from app.schemas.common import AddressIn
 from app.services import media, trust, verification
 from app.services.accounts import proven_holder, required_phone
 
-
 # --- Who may act --------------------------------------------------------------
+_NO_BILLING = {"legal_name": None, "register_no": None, "tax_no": None}
+
+
 def role_in(db: Session, provider_id: uuid.UUID, user: User) -> str | None:
     return db.scalar(
         select(ProviderMember.role).where(
@@ -152,6 +154,7 @@ def describe(db: Session, provider: Provider, viewer: User) -> dict[str, Any]:
         "verify_by": verification.verify_by(provider) if inside else None,
         "verify_pending": verification.pending(db, provider) if inside else None,
         "pay_to": (provider.pay_to or []) if role is not None and not home else None,
+        "billing": (provider.billing or _NO_BILLING) if role is not None and not home else None,
     }
 
 
@@ -233,6 +236,9 @@ def edit(db: Session, provider_id: uuid.UUID, user: User, patch: ProviderPatch) 
         provider.phone = business_phone(patch.phone) if patch.phone else None
     if "pay_to" in given:
         provider.pay_to = [account.model_dump() for account in patch.pay_to or []] or None
+    if "billing" in given:
+        typed = patch.billing.model_dump() if patch.billing else {}
+        provider.billing = {key: typed.get(key) or None for key in _NO_BILLING}
     if "photo_media_id" in given and patch.photo_media_id != provider.photo_id:
         provider.photo_id = _photo(db, user, patch.photo_media_id)
     lost = verification.loses_mark(provider, changed)

@@ -32,6 +32,7 @@ PUBLIC = {
     "GET /geo/search",
     "GET /keeper/{link}",
     "GET /products",
+    "GET /public/invoices/{code}",
     "GET /public/map",
     "GET /public/offers",
     "GET /public/offers/{listing_id}",

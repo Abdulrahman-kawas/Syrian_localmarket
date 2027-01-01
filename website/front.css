@@ -78,3 +78,4 @@ main > section.sellers { background: var(--sky); } .sellers .wrap { display: gri
   .sellers .wrap, .touch { grid-template-columns: minmax(0, 1fr); } .touch { gap: 0; } #social { gap: 0 20px; border-top: 1px solid #ffffff26; } .ground { padding-bottom: 96px; }
 }
 @media (max-width: 380px) { .sky .btn { font-size: 1rem; gap: 6px; } #people p { font-size: .96rem; } }
+.ground .small { display: flex; flex-wrap: wrap; gap: 0 28px; }

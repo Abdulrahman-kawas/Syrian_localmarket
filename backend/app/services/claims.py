@@ -20,11 +20,11 @@ from app.core.pages import decode_cursor, encode_cursor, page
 from app.core.text import normalize_phone
 from app.core.types import ts
 from app.geo import distance_km
-from app.models import Claim, Conversation, Listing, Provider, User, Wait
+from app.models import Claim, Conversation, Invoice, Listing, Provider, User, Wait
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.claims import ClaimIn, ReportIn
 from app.schemas.common import DeviceLocation
-from app.services import blocks, cards, custody, lifecycle, media, providers, trust
+from app.services import blocks, cards, custody, invoices, lifecycle, media, providers, trust
 from app.services.notices import member_ids, notify
 
 MAX_LIVE = 3
@@ -640,6 +640,8 @@ def views(db: Session, claims: list[Claim], user: User) -> list[dict[str, Any]]:
             )
         )
     }
+    paid_for = [c.id for c in claims if c.state == "completed" and c.total_price]
+    sheets = invoices.refs(db, Invoice.claim_id, paid_for)
     asking = {c.claimant_id for c in claims if c.claimant_id != user.id}
     takers = trust.of_takers(db, [people[person_id] for person_id in asking])
     absences = trust.no_shows(
@@ -658,6 +660,7 @@ def views(db: Session, claims: list[Claim], user: User) -> list[dict[str, Any]]:
             taker=takers.get(claim.claimant_id),
             absences=absences.get(claim.claimant_id, 0),
             conversation_id=talks.get((claim.listing_id, claim.claimant_id)),
+            invoice=sheets.get(claim.id),
         )
         for claim in claims
     ]
@@ -675,6 +678,7 @@ def _view(
     taker: dict[str, Any] | None,
     absences: int,
     conversation_id: uuid.UUID | None,
+    invoice: dict[str, Any] | None,
 ) -> dict[str, Any]:
     now = clock.utcnow()
     receiving = claim.claimant_id == user.id
@@ -720,6 +724,7 @@ def _view(
             ),
         },
         "handover": _handover(claim, people, now, receiving=receiving),
+        "invoice": invoice,
         "conversation_id": conversation_id,
         "can_report_until": claim.closed_at + AFTERWARDS if claim.closed_at else None,
     }

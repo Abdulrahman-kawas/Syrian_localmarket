@@ -109,6 +109,8 @@ class Settings(BaseSettings):
     app_name_en: str = "Lamma"
     min_app_version: str = "1.0.0"
     api_prefix: str = "/api/v1"
+    # Where the website is, for the links printed on invoices. Empty: on this server.
+    site_url: str = ""
     allowed_hosts: StrList = Field(default_factory=lambda: ["*"])
     cors_origins: StrList = Field(
         default_factory=lambda: [

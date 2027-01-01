@@ -77,6 +77,9 @@ provider in the same transaction.
 | `handover_presence` | what the receiver's screen shows right now | unlogged: a crash empties it and the phones fill it again |
 | `handover_events` | the answer given to each handover attempt | a repeated attempt gets the same answer |
 
+| `invoices` | one sheet for every handover or payment with a total | `content` is what was true that day and never changes, except that a deleted account leaves "—" for its name. `seq` counts for each provider (`providers.invoice_seq`) without a gap; `code` is what the square on the paper holds |
+| `invoice_pulls` | who took a sheet out as PDF, when, in which language | one row for each time |
+
 These indexes are the promise "one portion, one person":
 
 | Index | Refuses |
@@ -155,5 +158,7 @@ member of a business has an own mark).
 | `0012_media_files` | a table for pictures, empty unless `STORAGE_PROVIDER=database` |
 | `0013_delivery` | `listings.delivery` (`{pickup, fee}` or nothing) and `claims.delivery` (`{address, phone, fee}`), which the worker clears 48 hours after the claim has closed |
 | `0014_streets` | addresses in parts, `geo_streets`, every shop findable by its place, requests to move; tells the planner what folding a name really costs |
+| `0015` to `0018` | complaints, portions paid for others, the line, a third place |
+| `0019_invoices` | `invoices`, `invoice_pulls`, `providers.billing`, `providers.invoice_seq`, `users.bill_to` |
 
 `alembic upgrade head` takes a lock, so several containers can start at the same time.

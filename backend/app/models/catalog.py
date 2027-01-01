@@ -89,6 +89,10 @@ class Provider(Base):
     # Where a business is paid for portions that go to somebody else: [{service, label,
     # account, holder}]. Only for its people and for whoever pays (contract, section 23).
     pay_to: Mapped[list[dict[str, str | None]] | None] = mapped_column(JSONB(none_as_null=True))
+    # What a business wants on its invoices: {legal_name, register_no, tax_no}, as typed.
+    billing: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
+    # The number of its newest invoice (contract, section 27).
+    invoice_seq: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     handovers_count: Mapped[int] = mapped_column(default=0)
     # What was given, to how many people, and when last: only handovers that count (contract
     # 14.1), written with ``deal_pairs`` in the transaction that completes a claim.

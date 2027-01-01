@@ -10,6 +10,7 @@ from pydantic import BaseModel, EmailStr, Field, StringConstraints
 from app.core.types import Digits, Ts
 from app.reference import Channel, GovernorateCode, Locale, MemberRole, NoticeType, UserRole
 from app.schemas.common import Name, Out, text
+from app.schemas.invoices import BillTo, BillToIn
 
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 Credential = Annotated[str, text(1, 8192)]
@@ -107,6 +108,7 @@ class Me(Out):
     last_name: str
     alias: str | None
     alias_change_from: Ts | None
+    bill_to: BillTo | None
     verified: bool
     phone: str | None
     phone_verified: bool
@@ -136,6 +138,8 @@ class MePatch(BaseModel):
     first_name: Name | None = None
     last_name: Name | None = None
     alias: Annotated[str, text(2, 30)] | None = None
+    # The name on invoices, a company's for example. Null: the alias or the first name.
+    bill_to: BillToIn | None = None
     phone: Annotated[str, text(0, 40)] | None = None
     locale: Locale | None = None
     governorate: GovernorateCode | None = None
