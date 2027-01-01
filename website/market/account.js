@@ -1,15 +1,18 @@
 // The account's own page: sign in, sign up the first time (#new), and, for whoever is in, their page.
 import { get, post, put, user, onSession, setUser, signOut, demo } from './api.js';
 import { $, $$, h, t, lang, setLang, when, root, wrong } from './ui.js';
+import { wheat } from './wheat.js';
 import { signing, busy, codeField, typedCode, shownCode, nameFields, placeField } from './door.js';
 
 const main = $('#main'); let config = null, bye = '', view = 0;
 const STAR = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path fill="currentColor" d="M0-12L3.5-8.5H8.5V-3.5L12 0L8.5 3.500V8.500H3.500L0 12L-3.500 8.500H-8.500V3.500L-12 0L-8.500-3.500V-8.500H-3.500Z"/></svg>';
+const SIGHTS = [['deir', 507], ['bosra', 522], ['tartus', 494], ['hama', 470], ['aleppo', 357], ['damascus', 345], ['palmyra', 479], ['homs', 516], ['raqqa', 117], ['latakia', 256]];  // as at the end of the first page
 const tab = (to, on, key) => h('a', { href: to, 'aria-current': on ? 'page' : null }, t(key));
 
 function outside() {
   const fresh = location.hash === '#new', box = h('div.door'), tabs = h('nav.ways', null, tab('#in', !fresh, 'enter'), tab('#new', fresh, 'newTab')), note = bye ? h('p.dev', { role: 'status' }, bye) : null; bye = '';
-  main.className = 'enter'; main.replaceChildren(h('section.form', null, tabs, note, box), h('aside', null, h('div.motif', { 'aria-hidden': 'true' }), h('div.say-so', null, h('h2', null, t('asideH')), h('ul', null, t('aside').map((x) => h('li', null, x)))), h('img', { src: 'story/wheat.webp', alt: '', width: 1024, height: 683 })));
+  const both = h('div.both', null, h('section.form', null, tabs, note, box), h('aside.say-so', null, h('h2', null, t('asideH')), h('ul', null, t('aside').map((x) => h('li', null, x)))));
+  if (main.className === 'enter') $('.both').replaceWith(both); else { main.className = 'enter'; main.replaceChildren(wheat(), both, h('div.gather', { 'aria-hidden': 'true' }, h('div.row', null, SIGHTS.map(([n, w]) => h('img', { src: `sight/${n}.webp`, alt: '', width: w, height: 320 }))))); }
   signing({ config: () => config, fresh, show: (kids) => { box.replaceChildren(...kids.flat().filter(Boolean)); const top = $('h2', box); if (top) top.outerHTML = top.outerHTML.replace(/h2/g, 'h1'); return box; }, done: () => { history.replaceState(null, '', location.pathname); draw(); scrollTo(0, 0); } });
 }
 

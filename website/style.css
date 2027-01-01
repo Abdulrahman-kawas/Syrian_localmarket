@@ -133,6 +133,13 @@ footer { padding: 56px 0; } footer .wrap { display: grid; gap: 28px; }
 #cases { display: grid; gap: 8px; margin-top: 24px; } #cases button { text-align: start; border: 0; border-radius: 12px; padding: 12px 20px; background: var(--card); min-height: 54px; box-shadow: inset 0 0 0 1px var(--line); } #cases button:hover { box-shadow: inset 0 0 0 1px var(--tone); } #cases button[aria-pressed=true] { background: var(--tone); color: var(--onbtn); font-weight: 600; }
 #route { border-radius: 12px; padding: clamp(24px, 4vw, 44px); background: var(--card); box-shadow: 0 0 0 1px var(--line); } #route h3 { font: 400 1.9rem/1.3 Lalezar, Plex, sans-serif; color: var(--tone); } #route[data-to=no] h3, #route[data-to=feed] h3 { color: var(--less); }
 
+/* The sights of Syria standing together on the ground: at the end of the first page and of signing in */
+:root { --sky: #E3EFE6; --table: #0C4435; --on: #F2F7F3; --onsoft: #B9D2C7; --sand: #E3C27A; --orna: .075; --beat: .4; --dim: 1; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --sky: #0A2620; --table: #113F33; --orna: .1; --beat: .38; --dim: .88; } }
+:root[data-theme=dark] { --sky: #0A2620; --table: #113F33; --orna: .1; --beat: .38; --dim: .88; }
+.gather { position: relative; height: clamp(210px, 19vw, 320px); background: var(--sky); overflow: hidden; } .gather .row { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; direction: ltr; } .gather img { position: relative; display: block; width: auto; height: clamp(104px, 12.6vw, 212px); max-width: none; margin: 0 -.5vw; filter: brightness(var(--dim)); } .gather img:nth-child(even) { z-index: 1; }
+@media (max-width: 699px) { .gather { height: 190px; } .gather img { height: 112px; margin: 0 -4px; } }
+
 .credits { padding-block: 40px 80px; } .credits ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; margin-top: 28px; } .credits h2 { margin-top: 44px; }
 .credits li { display: flex; gap: 14px; align-items: center; } .credits li img { border-radius: 12px; } .credits li p { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; } .credits > p:first-child a { display: inline-block; padding: 9px 0; font: 400 2rem/1 Lalezar, sans-serif; }
 

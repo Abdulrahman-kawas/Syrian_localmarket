@@ -32,6 +32,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `page.js` | list and map, one offer, reserving with pickup or delivery, writing to the seller, "my pickups" with the live number, "my offers" with the requests and the handover |
 | `door.js` | signing in and signing up: Google button or a code by e-mail, in the dialog of the offers page and on `account.html` |
 | `account.js` | the page `account.html` |
+| `wheat.js` | the field of wheat behind signing in and signing up, swaying by a few pixels (WebGL, no film) |
 | `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
 | `map.js` `syria.js` | the street map: open data (OpenStreetMap through OpenFreeMap) in our own drawing, light and dark. From far away the governorates with the number of their offers |

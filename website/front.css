@@ -1,8 +1,5 @@
 /* The first page, from top to bottom: the sky with its pictures, the table with the offers, the streets, who we are, how it works,
    your own offer, the sights of Syria on one line, the ground. Everything else is in style.css. */
-:root { --sky: #E3EFE6; --table: #0C4435; --on: #F2F7F3; --onsoft: #B9D2C7; --sand: #E3C27A; --orna: .075; --beat: .4; --dim: 1; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --sky: #0A2620; --table: #113F33; --orna: .1; --beat: .38; --dim: .88; } }
-:root[data-theme=dark] { --sky: #0A2620; --table: #113F33; --orna: .1; --beat: .38; --dim: .88; }
 #main { font-size: 1.05rem; }
 .top { height: 72px; } .top:not(.on) button { background: transparent; box-shadow: none; } .top .brand { font-size: 2.6rem; } :root[lang=en] .top .brand { font-size: 2.1rem; }
 .top nav { gap: 10px; }
@@ -43,8 +40,6 @@
 #safety { margin-top: 64px; scroll-margin-top: 90px; }
 main > .give { background: var(--sky); } .give .start { background: none; box-shadow: none; padding: 0; } .give .snap { aspect-ratio: 3 / 2; border: 2px dashed var(--gold); background: color-mix(in srgb, var(--paper) 45%, transparent); }
 
-/* The sights of Syria standing together on the ground */
-.gather { position: relative; height: clamp(210px, 19vw, 320px); background: var(--sky); overflow: hidden; } .gather .row { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; direction: ltr; } .gather img { position: relative; display: block; width: auto; height: clamp(104px, 12.6vw, 212px); max-width: none; margin: 0 -.5vw; filter: brightness(var(--dim)); } .gather img:nth-child(even) { z-index: 1; }
 .ground { --tone: var(--on); --gold: var(--sand); background: var(--table); color: var(--on); border-top: 2px solid #C2A05A; }
 .tabs { display: none; }
 
@@ -58,6 +53,6 @@ main > .give { background: var(--sky); } .give .start { background: none; box-sh
   .story, :root[lang=en] .story { order: 2; position: relative; inset: auto; width: 100%; height: clamp(250px, 40vh, 340px); margin-top: 6px; } .story img { -webkit-mask: linear-gradient(transparent, #000 34%); mask: linear-gradient(transparent, #000 34%); } .veins i, :root[lang=en] .veins i { left: 50%; top: 70%; width: 1000px; height: 1000px; margin: -500px; }
   .table { padding: 12px 0 32px; } .line { padding-bottom: 12px; } .table .btn { min-height: 46px; padding: 0 16px; } .in { font-size: 1.1rem; } .strip li { width: 236px; } .strip .wait { height: 290px; }
   .streets { height: auto; } .streets .panel { position: static; transform: none; width: auto; padding: 48px 20px 24px; border-radius: 0; } .streets .mapbox { position: relative; height: 360px; }
-  .about { display: block; padding: 0; } .about > div { padding: 52px 20px 28px; } .about img { min-height: 0; height: 260px; } #how #steps li { display: block; padding: 16px 0; } .gather { height: 190px; } .gather img { height: 112px; margin: 0 -4px; } .ground { padding-bottom: 110px; }
+  .about { display: block; padding: 0; } .about > div { padding: 52px 20px 28px; } .about img { min-height: 0; height: 260px; } #how #steps li { display: block; padding: 16px 0; } .ground { padding-bottom: 110px; }
 }
 @media (max-width: 360px) { :root[lang=en] #lines { font-size: 2.25rem; } .table .btn { padding: 0 12px; } .in { font-size: 1rem; } }
