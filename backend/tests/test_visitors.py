@@ -30,6 +30,7 @@ PUBLIC = {
     "GET /geo/coverage",
     "GET /geo/places",
     "GET /geo/search",
+    "GET /keeper/{link}",
     "GET /products",
     "GET /public/map",
     "GET /public/offers",
@@ -48,6 +49,7 @@ PUBLIC = {
     "POST /auth/signup",
     "POST /auth/verify",
     "POST /complaints",
+    "POST /keeper/{link}/handover",
 }
 # Where a point or a price is about Syria or a shop, and not about an offer. What the shops
 # on the map may say is checked in test_streets.py.

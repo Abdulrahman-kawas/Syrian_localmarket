@@ -149,6 +149,16 @@ def sweep(db: Session) -> dict[str, int]:
         .where(Claim.delivery.is_not(None), Claim.closed_at < now - AFTERWARDS)
         .values(delivery=null())
     )
+    # Numbers that were left for people who come, once nobody comes any more.
+    steps["numbers"] = (
+        update(Listing)
+        .where(
+            or_(Listing.keeper.is_not(None), Listing.contact_phone.is_not(None)),
+            Listing.pickup_end < now - AFTERWARDS,
+            Listing.qty_reserved == 0,
+        )
+        .values(keeper=null(), contact_phone=null())
+    )
     steps["paid"] = paid.lapsed(now)
     if settings.custody_contact_days:
         steps["contacts"] = _forget_contacts(now - timedelta(days=settings.custody_contact_days))

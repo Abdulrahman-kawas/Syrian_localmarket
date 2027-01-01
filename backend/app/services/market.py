@@ -48,8 +48,15 @@ _UNITS = {
 }
 
 
+# "Half a kilo" is no kilo: a price for it would be half of what it seems.
+_PARTS = {phrase(word) for word in ("نص", "نصف", "ربع", "تلت", "ثلث", "half", "quarter", "third")}
+
+
 def unit_word(label: str | None) -> str | None:
-    for word in phrase(label or "").split():
+    words = phrase(label or "").split()
+    if _PARTS & set(words):
+        return None
+    for word in words:
         if word in _UNITS:
             return _UNITS[word]
     return None

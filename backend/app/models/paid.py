@@ -44,6 +44,8 @@ class PaidForward(Base):
     title: Mapped[str] = mapped_column(String(80))
     category: Mapped[str] = mapped_column(String(20))
     quantity: Mapped[int]
+    # What one portion is: a kilo, a litre, a bag.
+    unit_label: Mapped[str | None] = mapped_column(String(30))
     # For all portions together. Null until the shop has said how much.
     amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     note: Mapped[str | None] = mapped_column(String(300))

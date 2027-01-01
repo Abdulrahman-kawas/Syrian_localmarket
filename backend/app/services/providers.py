@@ -62,13 +62,18 @@ def syrian_point(lat: float, lng: float) -> Coverage:
 
 
 def _move(provider: Provider, lat: float, lng: float) -> None:
+    provider.lat, provider.lng = lat, lng
+    where = place_of(lat, lng, private=provider.kind == INDIVIDUAL)
+    provider.governorate, provider.area_ar, provider.area_en = where
+
+
+def place_of(lat: float, lng: float, *, private: bool) -> tuple[str, str, str]:
+    """Governorate and area. A private place is named after its public point, so that the
+    name of the area cannot say more than the point does."""
     governorate = syrian_point(lat, lng).governorate
     assert governorate
-    provider.lat, provider.lng, provider.governorate = lat, lng, governorate
-    # Named after the public point, so the name of a home's area cannot say more than it.
-    seen = home_public_point(lat, lng) if provider.kind == INDIVIDUAL else (lat, lng)
-    area = area_name(*seen, governorate)
-    provider.area_ar, provider.area_en = area.name_ar, area.name_en
+    area = area_name(*(home_public_point(lat, lng) if private else (lat, lng)), governorate)
+    return governorate, area.name_ar, area.name_en
 
 
 def household(db: Session, user: User, lat: float, lng: float) -> Provider:

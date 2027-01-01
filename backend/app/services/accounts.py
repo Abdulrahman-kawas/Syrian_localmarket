@@ -623,6 +623,14 @@ def delete_me(db: Session, user: User) -> None:
     ).all()
     for listing_id in open_listings:
         lifecycle.withdraw(db, lifecycle.locked(db, listing_id), user, cancel_claims=False)
+    db.execute(
+        update(Listing)
+        .where(
+            Listing.provider_id.in_(owned),
+            or_(Listing.keeper.is_not(None), Listing.contact_phone.is_not(None)),
+        )
+        .values(keeper=null(), contact_phone=null())
+    )
     now = clock.utcnow()
     waits.forget(db, user.id)
     revoke_sessions(db, user.id)

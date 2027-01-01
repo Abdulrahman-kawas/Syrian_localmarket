@@ -226,6 +226,12 @@ function AcceptOrDecline({ claim }: { claim: Claim }) {
   );
 }
 
+const PLACES = {
+  door: 'claim.atDoor',
+  landmark: 'claim.atLandmark',
+  third: 'claim.atThird',
+} as const;
+
 function Reserved({ claim }: { claim: Claim }) {
   const i18n = useI18n();
   const { t } = i18n;
@@ -241,9 +247,14 @@ function Reserved({ claim }: { claim: Claim }) {
               addressText(pickup.address, pickup.address_note, i18n),
               pickup.place === 'premises'
                 ? null
-                : t(pickup.place === 'door' ? 'claim.atDoor' : 'claim.atLandmark'),
+                : t(PLACES[pickup.place]),
             ]),
           },
+          Boolean(pickup?.keeper) && {
+            label: t('claim.keeper'),
+            value: i18n.list([pickup?.keeper?.name, pickup?.keeper?.phone]),
+          },
+          Boolean(pickup?.phone) && { label: t('claim.phone'), value: pickup?.phone },
           claim.total_price !== null && {
             label: t('claim.total'),
             value: i18n.list([i18n.price(Number(claim.total_price)), t('claim.totalHint')]),

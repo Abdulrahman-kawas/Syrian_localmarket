@@ -300,6 +300,10 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
             ]
         }
     ],
+    "POST /keeper/{link}/handover": lambda s: [
+        {"client_event_id": NOBODY, "claim_id": i, "number": "1234"}
+        for i in s.ids["claim_id"].values()
+    ],
     "POST /conversations": lambda s: [
         *({"claim_id": i} for i in s.ids["claim_id"].values()),
         *({"listing_id": i} for i in s.ids["listing_id"].values()),
@@ -326,7 +330,9 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
 }
 # Path parameters of things that only administrators or the person themselves can name.
 _UNKNOWN = {"block_id", "paid_id", "report_id", "verification_id", "product_id", "name_id"}
-_FIXED = {"action": ["hide"], "job_id": ["1"]}
+# The link the giver sent to whoever keeps it is a secret, in nobody's answer but the giver's.
+# So all others can only guess (test_keeper.py guesses with the right offer as well).
+_FIXED = {"action": ["hide"], "job_id": ["1"], "link": [f"{NOBODY}.{'x' * 24}"]}
 # Afterwards there is nobody left to ask as.
 _LAST = ("POST /auth/logout", "DELETE /users/me")
 

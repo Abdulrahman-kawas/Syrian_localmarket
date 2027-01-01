@@ -24,7 +24,8 @@ EndReason = Literal[
     "displaced_by_proof",
 ]
 ProofMethod = Literal["qr", "live_tap", "live_type", "pickup_code", "attest", "legacy"]
-PickupPlace = Literal["premises", "door", "landmark"]
+# ``third``: somebody else keeps it and hands it over (section 25).
+PickupPlace = Literal["premises", "door", "landmark", "third"]
 ExpiryClass = Literal["best_before", "use_by"]
 Contains = Literal[
     "gluten", "milk", "egg", "nuts", "peanut", "sesame", "soy", "fish", "shellfish", "meat"

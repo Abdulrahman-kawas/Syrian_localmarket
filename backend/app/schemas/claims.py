@@ -22,6 +22,7 @@ from app.schemas.common import (
     ClaimDeliveryOut,
     DeliveryTo,
     DeviceLocation,
+    Keeper,
     Out,
     ProviderRef,
     Trust,
@@ -44,6 +45,10 @@ class Pickup(Out):
     lng: float
     address: Address | None
     address_note: str | None
+    # The number the giver left for whoever comes.
+    phone: str | None
+    # Somebody else hands it over.
+    keeper: Keeper | None
 
 
 class ProofKit(Out):

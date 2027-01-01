@@ -2,12 +2,13 @@
 // The money goes straight to the shop, by hand or to its own account. Here both only write down what they did.
 import { get, post, put, user, demo } from './api.js';
 import { $, h, t, lang, when, day, isoDay, money, wrong } from './ui.js';
+import { NAMES, USUAL, unit, amount, per } from './units.js';
 import { open, door } from './page.js';
 
 const LONGEST = 29, WAYS = ['sham_cash', 'bank', 'other'];  // an offer lasts to the 30th day at most
 const number = (v) => Number(String(v).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[^\d.]/g, '')) || 0;
 const field = (label, control, small) => h('label.field', null, h('span', null, label), control, small ? h('small', null, small) : null), maybe = (label) => `${label} (${t('optional')})`;
-const way = (a) => a.service === 'sham_cash' ? t('payBy.sham_cash') : a.label || t(`payBy.${a.service}`), named = (p) => p.quantity > 1 ? `${p.title} × ${p.quantity}` : p.title;
+const way = (a) => a.service === 'sham_cash' ? t('payBy.sham_cash') : a.label || t(`payBy.${a.service}`), named = (p) => p.quantity > 1 ? `${p.title} · ${amount(p.quantity, p.unit_label)}` : p.title;
 const bad = (say, text, control) => { say.textContent = text; say.classList.add('bad'); control?.setAttribute('aria-invalid', 'true'); control?.focus(); };
 const oops = (say, e) => bad(say, wrong(e));
 
@@ -16,15 +17,16 @@ export function ask(at, { offer, shop, back }) {
   if (!user()) return door(() => ask(at, { offer, shop, back }));
   const once = crypto.randomUUID(), most = Math.min(offer?.quantity_available ?? 100, 100), say = h('p.fine', { role: 'alert' }), sum = h('p.sum', { role: 'status' });
   const count = h('input', { name: 'count', type: 'number', min: 1, max: most, value: 1, inputMode: 'numeric', oninput: () => add() }), add = () => sum.replaceChildren(h('span', null, t('sum')), h('b', null, money(Number(offer.price) * Math.max(1, number(count.value))))); if (offer) add();
-  const cat = h('select', { name: 'category' }, h('option', { value: '' }, t('cat'))), fill = (l) => cat.append(...l.map((c) => h('option', { value: c.slug }, c[`name_${lang}`]))); if (shop) at.S.cats.length ? fill(at.S.cats) : get('/categories').then(fill).catch(() => {});
+  const units = h('select', { name: 'unit', onchange: () => { units.chosen = true; } }, NAMES.map((u) => h('option', { value: u }, unit(u))));
+  const cat = h('select', { name: 'category', onchange: () => { if (!units.chosen) units.value = USUAL[cat.value] ?? NAMES[0]; } }, h('option', { value: '' }, t('cat'))), fill = (l) => cat.append(...l.map((c) => h('option', { value: c.slug }, c[`name_${lang}`]))); if (shop) at.S.cats.length ? fill(at.S.cats) : get('/categories').then(fill).catch(() => {});
   const what = h('input', { name: 'title', maxLength: 80, autocomplete: 'off', placeholder: t('paidWhatEg') }), note = h('input', { name: 'note', maxLength: 300, autocomplete: 'off' }), go = h('button.btn.wide', { type: 'submit' }, t(offer ? 'paidGo' : 'paidAskGo'));
-  open([h('h2', null, t('paidFor')), h('p.by', null, h('b', null, offer?.provider.name ?? shop.name), offer ? ` · ${offer.title} · ${money(offer.price)}` : ''), h('p.sub', null, t(offer ? 'paidHow' : 'paidAskP')),
-    h('form.fields.paid', { noValidate: true, onsubmit: send }, offer ? null : field(t('paidWhat'), what), offer ? null : field(t('cat'), cat), field(t('portions'), count), field(maybe(t('paidNote')), note), offer ? sum : null, h('p.fine', null, t('paidDirect')), say, go),
+  open([h('h2', null, t('paidFor')), h('p.by', null, h('b', null, offer?.provider.name ?? shop.name), offer ? ` · ${offer.title} · ${money(offer.price)} ${per(offer.unit_label)}` : ''), h('p.sub', null, t(offer ? 'paidHow' : 'paidAskP')),
+    h('form.fields.paid', { noValidate: true, onsubmit: send }, offer ? null : field(t('paidWhat'), what), offer ? null : field(t('cat'), cat), offer ? field(t('count') + (per(offer.unit_label) ? ` (${unit(offer.unit_label)})` : ''), count) : h('div.two', null, field(t('count'), count), field(t('unit'), units)), field(maybe(t('paidNote')), note), offer ? sum : null, h('p.fine', null, t('paidDirect')), say, go),
     back ? h('p.row', null, h('button.link', { type: 'button', onclick: back }, t('back'))) : null], { shut: at.home });
   async function send(e) {
     e.preventDefault(); say.className = 'fine'; for (const x of [what, cat, count]) x.removeAttribute('aria-invalid'); const n = number(count.value);
     if (shop && what.value.trim().length < 2) return bad(say, t('bad.title'), what); if (shop && !cat.value) return bad(say, t('bad.cat'), cat); if (!(n >= 1 && n <= most)) return bad(say, t('paidMost', { n: most }), count);
-    go.disabled = true; try { const p = await post('/paid', { ...(offer ? { listing_id: offer.id } : { provider_id: shop.id, title: what.value.trim(), category: cat.value }), quantity: Math.round(n), ...(note.value.trim() ? { note: note.value.trim() } : {}) }, { once }); location.hash = `paid=${p.id}`; } catch (x) { go.disabled = false; oops(say, x); }
+    go.disabled = true; try { const p = await post('/paid', { ...(offer ? { listing_id: offer.id } : { provider_id: shop.id, title: what.value.trim(), category: cat.value, unit_label: units.value }), quantity: Math.round(n), ...(note.value.trim() ? { note: note.value.trim() } : {}) }, { once }); location.hash = `paid=${p.id}`; } catch (x) { go.disabled = false; oops(say, x); }
   }
 }
 

@@ -21,7 +21,7 @@ export type EndReason =
   | 'admin_cancelled'
   | 'displaced_by_proof';
 export type ProofMethod = 'qr' | 'live_tap' | 'live_type' | 'pickup_code' | 'attest' | 'legacy';
-export type PickupPlace = 'premises' | 'door' | 'landmark';
+export type PickupPlace = 'premises' | 'door' | 'landmark' | 'third';
 export type ExpiryClass = 'best_before' | 'use_by';
 export type SyncResult = 'completed' | 'already_completed' | 'downgraded' | 'conflict' | 'rejected';
 export type TilesState = 'receiver_absent' | 'syncing' | 'ready' | 'disabled';
@@ -185,6 +185,8 @@ export interface Card {
   provider: { id: Uuid; name: string | null; kind: ProviderKind; verified: boolean; deals: number };
   area: Area;
   governorate: GovernorateCode;
+  /** Of a shop. A home's comes with the reservation. */
+  street?: string | null;
   price: Money | null;
   original_price: Money | null;
   discount_percent: number | null;
@@ -400,7 +402,17 @@ export interface Claim {
     no_shows_90d: number | null;
   };
   my_phone_shared: boolean;
-  pickup: (Point & { place: PickupPlace; address: Address | null; address_note: string | null }) | null;
+  pickup:
+    | (Point & {
+        place: PickupPlace;
+        address: Address | null;
+        address_note: string | null;
+        /** The number the giver left for whoever comes (section 25). */
+        phone?: string | null;
+        /** Somebody else hands it over. */
+        keeper?: { name: string; phone: string | null } | null;
+      })
+    | null;
   proof_kit: ProofKit | null;
   proof: {
     tap_allowed: boolean;

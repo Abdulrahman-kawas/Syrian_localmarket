@@ -47,6 +47,7 @@
 | حجز | **حجز** | Reserve |
 | يلي عم يعرض | **صاحب العرض** | the giver |
 | ناطر يفضى | **بالدور**، و**إجا دورك** | in line, it is your turn |
+| حدا تاني محتفظ فيه | **مكان تالت**، و**بيسلّم عنك** | a third place, hands it over for you |
 | يلي حجز | **صاحب الحجز**، وبالكلام الدافي **الضيف** | the person who reserved, the guest |
 | قرب آخر يوم إلو | **تاريخه قريب**، وأحسن منها **لحد {اليوم}** | close to its date, until {day} |
 | بعد التاريخ | **مرّ تاريخه** | past its date |

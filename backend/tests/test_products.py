@@ -321,6 +321,7 @@ def test_units_keep_a_word_from_the_list_and_nothing_else() -> None:
     }
     assert {label: market.unit_word(label) for label in kept} == kept
     assert market.unit_word(None) is None
+    assert market.unit_word("نص كيلو") is market.unit_word("half a kilo") is None
 
 
 @pytest.mark.parametrize("action", ["link", "ignore"])

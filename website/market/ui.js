@@ -1,5 +1,6 @@
 // What both pages share: the language, small helpers, dates, money, and the card of an offer.
 import { WORDS, CODES } from './words.js';
+import { per } from './units.js';
 
 export const $ = (s, at = document) => at.querySelector(s), $$ = (s, at = document) => [...at.querySelectorAll(s)], root = document.documentElement;
 export const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -33,6 +34,9 @@ export function day(d, year) {
 }
 
 export const area = (a) => a?.[`name_${lang}`] ?? a?.name_ar ?? '';
+/** "Al-Mazzeh, Damascus, Yasmin Street": the quarter, the governorate unless it says so already, and a shop's street. */
+const bare = (x) => x.toLowerCase().replace(/^a[a-z]{1,2}-/, '');
+export const whereabouts = (o) => { const g = GOVS[CODES.indexOf(o.governorate)], a = area(o.area); return [a, g && !bare(a).includes(bare(mine(g))) ? mine(g) : '', o.street].filter(Boolean).join(t('comma')); };
 export const coloured = (e, i) => { const [slug, , , deep, light] = GOVS[i]; for (const [k, v] of [['--g', deep], ['--gl', light], ['--motif', `url(${new URL(`img/motif_${slug}.png`, document.baseURI)})`]]) e.style.setProperty(k, v); return e; };
 export const shot = (o) => { const i = o.image ?? o.images?.[0]; return i?.url ?? i?.w640 ?? i?.w240 ?? null; };
 /** The giver's own photograph. Without one, a plain tile that says so: no other picture ever stands in for it. */
@@ -46,8 +50,8 @@ export const beside = (...parts) => parts.filter(Boolean).map((x) => `\u2068${x}
 export function card(o, { i = 0, signed = false, to = '' } = {}) {
   const at = CODES.indexOf(o.governorate), away = signed && far(o.distance_m), giver = o.provider && (o.provider.name ?? t('house'));
   const e = h('a.card', { href: `${to}#offer=${o.id}`, 'data-id': o.id }, pic(o, { width: 480, height: 360, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async' }), o.status === 'reserved' ? h('b.tag.held', null, t('heldTag')) : o.offer_type === 'free' ? h('b.tag', null, t(o.paid_forward ? 'paidTag' : 'free')) : null,
-    h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [area(o.area), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join(t('comma')))),
-      signed ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.price ? lessBy(o) : null) : h('span.cost', null, o.offer_type === 'free' ? h('b', null, t('free')) : lessBy(o)),
+    h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [signed ? whereabouts(o) : at < 0 ? '' : mine(GOVS[at]), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join(t('comma')))),
+      signed ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.price && per(o.unit_label) ? h('small', null, per(o.unit_label)) : null, o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.price ? lessBy(o) : null) : h('span.cost', null, o.offer_type === 'free' ? h('b', null, t('free')) : lessBy(o)),
       h('span.till', null, o.expiry_date ? t('good', { d: day(o.expiry_date) }) : t('till', { t: when(o.pickup_end) }), o.delivery || o.delivers ? ` · ${t('delivers')}` : '')));
   return h('li', null, at < 0 ? e : coloured(e, at));
 }

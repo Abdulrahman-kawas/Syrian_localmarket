@@ -30,12 +30,13 @@ class PaidIn(BaseModel):
     title: Annotated[str, text(2, 80)] | None = None
     category: CategorySlug | None = None
     quantity: int = Field(ge=1, le=100)
+    unit_label: Annotated[str, text(0, 30)] | None = None
     note: Annotated[str, text(0, 300)] | None = None
 
     @model_validator(mode="after")
     def _one_of_the_two(self) -> PaidIn:
         if self.listing_id:
-            if self.provider_id or self.title or self.category:
+            if self.provider_id or self.title or self.category or self.unit_label:
                 raise ValueError("an offer already says which shop and what")
         elif not (self.provider_id and self.title and self.category):
             raise ValueError("send listing_id, or provider_id with title and category")
@@ -86,6 +87,7 @@ class PaidOut(Out):
     title: str
     category: CategorySlug
     quantity: int
+    unit_label: str | None
     amount: Money | None
     currency: Literal["SYP"]
     note: str | None

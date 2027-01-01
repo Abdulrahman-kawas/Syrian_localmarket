@@ -767,8 +767,8 @@ def _brought_to(claim: Claim, now: datetime, *, receiving: bool) -> dict[str, An
 
 
 def _pickup(claim: Claim, listing: Listing, now: datetime) -> dict[str, Any] | None:
-    """A home's address is lent for the pickup, not given away."""
-    if listing.provider_kind == INDIVIDUAL:
+    """A private address is lent for the pickup, not given away."""
+    if listing.private_place:
         recent = claim.completed_at is not None and claim.completed_at + AFTERWARDS > now
         if claim.state != "reserved" and not (claim.state == "completed" and recent):
             return None
@@ -778,6 +778,12 @@ def _pickup(claim: Claim, listing: Listing, now: datetime) -> dict[str, Any] | N
         "lng": listing.lng,
         "address": listing.address,
         "address_note": listing.address_note,
+        "phone": listing.contact_phone,
+        "keeper": (
+            {"name": listing.keeper["name"], "phone": listing.keeper["phone"]}
+            if listing.keeper
+            else None
+        ),
     }
 
 

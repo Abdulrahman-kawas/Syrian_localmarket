@@ -66,6 +66,7 @@ def _view(row: Any, side: str) -> dict[str, Any]:
         "title": paid.title,
         "category": paid.category,
         "quantity": paid.quantity,
+        "unit_label": paid.unit_label,
         "amount": paid.amount,
         "currency": "SYP",
         "note": paid.note,
@@ -184,6 +185,7 @@ def ask(db: Session, user: User, data: PaidIn, key: uuid.UUID) -> dict[str, Any]
         title=offer.title if offer else data.title,
         category=offer.category if offer else data.category,
         quantity=data.quantity,
+        unit_label=(offer.unit_label if offer else data.unit_label) or None,
         amount=price * data.quantity if price else None,
         note=data.note or None,
         # An offer says how much. Anything else the shop has to answer first.
@@ -357,8 +359,9 @@ def _put_up(
         raise AppError("FORBIDDEN", "This business is suspended")
     values: dict[str, Any] = {"category": paid.category}
     if like:
-        for name in (*_KEPT, "product_id", "unit_label", "feeds_people"):
+        for name in (*_KEPT, "product_id", "feeds_people"):
             values[name] = getattr(like, name)
+    values["unit_label"] = paid.unit_label
     values |= {name: value for name in _KEPT if (value := getattr(data, name)) is not None}
     if data.pickup_end:
         values |= {name: getattr(data, name) for name in _DATES}

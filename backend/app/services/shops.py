@@ -72,7 +72,7 @@ def on_map(
     if q:
         query = query.where(matches(func.ar_tokens(Provider.name), q))
     middle = _nearest_first((box.south + box.north) / 2, (box.west + box.east) / 2, bool(q))
-    found = db.scalars(query.order_by(middle).limit(MAX_SHOPS + 1)).all()
+    found = db.scalars(query.order_by(middle, Provider.id).limit(MAX_SHOPS + 1)).all()
     return {"items": _pins(db, viewer, found[:MAX_SHOPS]), "capped": len(found) > MAX_SHOPS}
 
 
@@ -135,7 +135,7 @@ def on_street(db: Session, viewer: User | None, street: str, lat: float, lng: fl
             Provider.street_key.in_([key for key in keys if key]),
             *_for(db, viewer),
         )
-        .order_by(_nearest_first(lat, lng))
+        .order_by(_nearest_first(lat, lng), Provider.id)
         .limit(MAX_SHOPS)
     ).all()
     close = [s for s in found if distance_km(lat, lng, s.lat, s.lng) <= ON_STREET_KM]
@@ -165,7 +165,7 @@ def near(db: Session, lat: float, lng: float) -> list[dict[str, Any]]:
     rows = db.execute(
         select(Provider.id, Provider.name, Provider.kind, Provider.lat, Provider.lng)
         .where(_OPEN, in_box(around(lat, lng, NEAR_KM)))
-        .order_by(_nearest_first(lat, lng))
+        .order_by(_nearest_first(lat, lng), Provider.id)
         .limit(MAX_NEAR)
     )
     found = [(distance_km(lat, lng, row.lat, row.lng), row) for row in rows]

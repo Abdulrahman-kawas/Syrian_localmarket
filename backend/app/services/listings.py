@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import uuid
 from datetime import datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
@@ -16,6 +17,7 @@ from app.core import clock
 from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
 from app.core.pages import decode_cursor, encode_cursor, page
+from app.core.text import normalize_landline, normalize_phone
 from app.geo import home_public_point, search_point, tile_of
 from app.models import Claim, Listing, Provider, User, Wait
 from app.reference import INDIVIDUAL, LIVE_STATES
@@ -76,10 +78,13 @@ def check(
         _check_expiry(data)
     if changed & {"cooked_at", "category"}:
         _check_cooked(data, home=home, now=now)
-    if home:
+    third = data.pickup_place == "third"
+    if third != (data.keeper is not None):
+        raise invalid("keeper", "who keeps it, together with pickup_place third")
+    if home or third:
         for field in ("lat", "lng", "address_note"):
             if not getattr(data, field) and getattr(data, field) != 0:
-                raise invalid(field, "needed so that people can find you")
+                raise invalid(field, "needed so that people can find it")
         if data.auto_accept and data.pickup_place == "door":
             raise invalid("auto_accept", "only possible at a landmark")
 
@@ -227,9 +232,7 @@ def put_up(
     listing.id = uuid7()
     listing.product_chosen = data.product_id is not None
     _apply(listing, data, home=home)
-    _place(listing, provider, home=home)
-    if not home:
-        listing.address, listing.address_note = provider.address, provider.address_note
+    _place(listing, provider)
     db.add(listing)
     db.flush()
     detail: dict[str, Any] = {
@@ -277,26 +280,50 @@ def _apply(listing: Listing, data: ListingFields, *, home: bool) -> None:
     listing.delivery = data.delivery.model_dump(mode="json") if data.delivery else None
     if listing.offer_type == "free":
         listing.hold_minutes = data.hold_minutes or lifecycle.FREE_HOLD_MINUTES
-    if home:
+    listing.contact_phone = _phone("contact_phone", data.contact_phone)
+    listing.keeper = _keeper(data, listing.keeper)
+    if home or data.keeper:
         assert data.lat is not None and data.lng is not None
         listing.lat, listing.lng = data.lat, data.lng
         listing.address = data.address.model_dump() if data.address else None
         listing.address_note = data.address_note
         listing.pickup_place = data.pickup_place or "landmark"
-        listing.auto_accept = data.auto_accept
     else:
         listing.pickup_place = "premises"
-        listing.auto_accept = True
+    listing.auto_accept = data.auto_accept if home else True
 
 
-def _place(listing: Listing, provider: Provider, *, home: bool) -> None:
-    if home:
+def _phone(field: str, raw: str | None) -> str | None:
+    if not raw:
+        return None
+    phone = normalize_phone(raw) or normalize_landline(raw)
+    if phone is None:
+        raise invalid(field, "not a phone number")
+    return phone
+
+
+def _keeper(data: ListingFields, before: dict[str, Any] | None) -> dict[str, str | None] | None:
+    """Somebody else gets a page of their own, and the one before loses theirs."""
+    if data.keeper is None:
+        return None
+    who = {"name": data.keeper.name, "phone": _phone("keeper.phone", data.keeper.phone)}
+    if before and {**before, **who} == before:
+        return before
+    return {**who, "code": secrets.token_urlsafe(18)}
+
+
+def _place(listing: Listing, provider: Provider) -> None:
+    listing.governorate = provider.governorate
+    listing.area_ar, listing.area_en = provider.area_ar, provider.area_en
+    if listing.private_place:
         listing.public_lat, listing.public_lng = home_public_point(listing.lat, listing.lng)
+        if provider.kind != INDIVIDUAL:
+            where = providers.place_of(listing.lat, listing.lng, private=True)
+            listing.governorate, listing.area_ar, listing.area_en = where
     else:
         listing.lat = listing.public_lat = provider.lat
         listing.lng = listing.public_lng = provider.lng
-    listing.governorate = provider.governorate
-    listing.area_ar, listing.area_en = provider.area_ar, provider.area_en
+        listing.address, listing.address_note = provider.address, provider.address_note
     listing.geo = geography(listing.id, listing.public_lat, listing.public_lng)  # type: ignore[assignment]
     listing.tile_x, listing.tile_y = tile_of(listing.public_lat, listing.public_lng)
 
@@ -331,7 +358,7 @@ def detail(
     viewpoint: cards.Viewpoint | None = None,
 ) -> dict[str, Any]:
     images = media.by_id(db, listing.media_ids)
-    home = listing.provider_kind == INDIVIDUAL
+    hidden = listing.private_place
     provider = db.get_one(Provider, listing.provider_id)
     mine = providers.role_in(db, listing.provider_id, viewer) is not None
     newest = db.execute(
@@ -348,11 +375,23 @@ def detail(
         "contains": listing.contains,
         "cooked_at": listing.cooked_at,
         "images": [images[i] for i in listing.media_ids if i in images],
-        "location": {"lat": listing.public_lat, "lng": listing.public_lng, "exact": not home},
+        "location": {"lat": listing.public_lat, "lng": listing.public_lng, "exact": not hidden},
         "pickup_place": listing.pickup_place,
-        "address": None if home else listing.address,
-        "address_note": None if home else listing.address_note,
-        "phone": provider.phone if provider.phone_public and not home else None,
+        "keeper": (
+            {
+                "name": listing.keeper["name"],
+                "phone": listing.keeper["phone"],
+                "link": f"{listing.id}.{listing.keeper['code']}",
+            }
+            if listing.keeper and mine
+            else None
+        ),
+        "contact_phone": listing.contact_phone if mine else None,
+        "address": None if hidden else listing.address,
+        "address_note": None if hidden else listing.address_note,
+        "phone": (
+            provider.phone if provider.phone_public and provider.kind != INDIVIDUAL else None
+        ),
         "delivery": listing.delivery,
         "hold_minutes": listing.hold_minutes,
         "max_per_person": listing.max_per_person,
@@ -443,12 +482,15 @@ def _current(listing: Listing) -> dict[str, Any]:
     values = {
         name: getattr(listing, name)
         for name in ListingFields.model_fields
-        if name not in ("quantity", "pickup_place", "auto_accept", "delivery")
+        if name not in ("quantity", "pickup_place", "auto_accept", "delivery", "keeper")
     }
     return {
         **values,
         "quantity": listing.qty_total,
-        "pickup_place": listing.pickup_place if home else None,
+        "pickup_place": listing.pickup_place if listing.private_place else None,
+        "keeper": (
+            {name: listing.keeper[name] for name in ("name", "phone")} if listing.keeper else None
+        ),
         "auto_accept": listing.auto_accept if home else False,
         "delivery": (
             DeliveryOffer.model_validate(listing.delivery).model_dump()
@@ -463,10 +505,14 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
     home = listing.provider_kind == INDIVIDUAL
     before = _current(listing)
     given = {name: getattr(patch, name) for name in patch.model_fields_set if name != "status"}
-    if not home:
-        # A business offer is always at the business, whatever the form sent.
-        for field in ("lat", "lng", "address", "address_note", "pickup_place", "auto_accept"):
+    if "pickup_place" in given and given["pickup_place"] != "third":
+        given["keeper"] = None
+    if not home and given.get("pickup_place", before["pickup_place"]) != "third":
+        # Otherwise a business offer is at the business, whatever the form sent.
+        for field in ("lat", "lng", "address", "address_note", "auto_accept"):
             given.pop(field, None)
+        if "pickup_place" in given:
+            given["pickup_place"] = None
     elif "address" not in given and given.get("address_note", before["address_note"]) != (
         before["address_note"]
     ):
@@ -499,9 +545,12 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
         _apply(listing, data, home=home)
     if changed & {"title", "category"}:
         products.renamed(db, listing)
-    if changed & {"lat", "lng"}:
-        assert data.lat is not None and data.lng is not None
-        _place(listing, providers.household(db, user, data.lat, data.lng), home=True)
+    if changed & {"lat", "lng", "pickup_place"}:
+        if home:
+            assert data.lat is not None and data.lng is not None
+            _place(listing, providers.household(db, user, data.lat, data.lng))
+        else:
+            _place(listing, db.get_one(Provider, listing.provider_id))
     _switch(listing, patch.status)
     lifecycle.next_in_line(db, listing)
     db.commit()

@@ -51,6 +51,8 @@ CARD_COLUMNS = (
     Listing.public_lng,
     Listing.created_at,
     Listing.delivery,
+    Listing.pickup_place,
+    Listing.address,
     Listing.paid_forward,
 )
 
@@ -71,7 +73,7 @@ def card(
     viewpoint: Viewpoint | None = None,
 ) -> dict[str, Any]:
     """``giver`` is the provider, or a row with ``checked_at`` and ``deals_count``."""
-    exact = row.provider_kind != INDIVIDUAL
+    exact = row.provider_kind != INDIVIDUAL and row.pickup_place != "third"
     distance: int | None = None
     within: bool | None = None
     if viewpoint:
@@ -94,6 +96,7 @@ def card(
             "deals": giver.deals_count,
         },
         "area": {"name_ar": row.area_ar, "name_en": row.area_en},
+        "street": (row.address or {}).get("street") if exact else None,
         "governorate": row.governorate,
         "price": row.price,
         "original_price": row.original_price,

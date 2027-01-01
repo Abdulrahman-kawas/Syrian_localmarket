@@ -84,7 +84,7 @@ main > section:not(.sky, .table, .streets, .about, .gather, .page, .stage, .side
 i.ok { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--tone); color: var(--onbtn); font: 600 .7rem/1 Plex, sans-serif; }
 .cost { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 4px; }
 .cost b, .cost strong { font: 400 1.5rem/1.3 Lalezar, Plex, sans-serif; color: var(--tone); }
-.cost s { color: var(--soft); font-size: .95rem; }
+.cost s { color: var(--soft); font-size: .95rem; } .cost small { margin-inline-start: -4px; color: var(--soft); font-size: .95rem; }
 .less { color: var(--less); font-weight: 600; }
 .till { font-size: .92rem; color: var(--soft); }
 .rows { gap: 12px; } .rows .card { flex-direction: row; } .rows .pic { width: 132px; aspect-ratio: auto; min-height: 118px; } .rows .txt { align-content: center; }

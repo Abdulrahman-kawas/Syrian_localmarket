@@ -250,8 +250,10 @@ def _complete(
     *,
     occurred_at: datetime,
     distance_m: int | None,
+    keeper: bool = False,
 ) -> None:
-    """Held units become handed ones. The caller settled that they are there."""
+    """Held units become handed ones. The caller settled that they are there. ``keeper``:
+    whoever keeps it for the giver did this, on their own page (section 25)."""
     now = clock.utcnow()
     if claim.state == "reserved":
         listing.qty_reserved -= claim.quantity
@@ -281,8 +283,11 @@ def _complete(
         by_delegate=verdict.by_delegate,
         distance_m=distance_m,
         occurred_at=occurred_at,
+        **({"keeper": True} if keeper else {}),
     )
     others = [claim.claimant_id] if side == "giver" else member_ids(db, listing.provider_id)
+    if keeper:
+        others += member_ids(db, listing.provider_id)
     notify(
         db,
         others,
@@ -350,11 +355,26 @@ def finish(db: Session, claim_id: uuid.UUID, user: User, event: HandoverEvent) -
     side = side_of(db, claim, user)
     if side == "receiver" and event.method != "attest":
         raise AppError("FORBIDDEN", "The giver finishes the handover")
+    settle(db, listing, claim, user, side, event)
+    return view(db, claim, user)
+
+
+def settle(
+    db: Session,
+    listing: Listing,
+    claim: Claim,
+    user: User,
+    side: str,
+    event: HandoverEvent,
+    *,
+    keeper: bool = False,
+) -> None:
+    """Judge what was presented just now, and finish the handover if it is good."""
     before = _earlier(db, user, event)
     if before:
         if before.code:
             raise AppError(before.code, **before.details)
-        return view(db, claim, user)
+        return
     now = clock.utcnow()
     _require_reserved(claim, now)
     verdict = _judge(db, claim, event, now, live=True)
@@ -372,10 +392,10 @@ def finish(db: Session, claim_id: uuid.UUID, user: User, event: HandoverEvent) -
         verdict,
         occurred_at=now,
         distance_m=distance_to_pickup(listing, event.device_location),
+        keeper=keeper,
     )
     _remember(db, user, event, claim, "completed", None)
     db.commit()
-    return view(db, claim, user)
 
 
 def confirm(

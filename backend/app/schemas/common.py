@@ -52,6 +52,13 @@ class DeliveryOffer(BaseModel):
     fee: Decimal = Field(default=Decimal(0), ge=0, le=10_000_000, decimal_places=2)
 
 
+class KeeperIn(BaseModel):
+    """Whoever keeps it for the giver: a neighbour, a relative, another shop."""
+
+    name: Annotated[str, text(2, 60)]
+    phone: Annotated[str, text(1, 30)] | None = None
+
+
 class DeliveryAddress(BaseModel):
     street: Annotated[str, text(0, 80)] | None = None
     building: Annotated[str, text(0, 80)] | None = None
@@ -66,6 +73,11 @@ class DeliveryTo(BaseModel):
 
 class Out(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class Keeper(Out):
+    name: str
+    phone: str | None
 
 
 class Image(Out):

@@ -54,7 +54,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | `end_reason` | `receiver_cancelled`, `giver_cancelled`, `giver_declined`, `giver_silent`, `receiver_no_show`, `giver_absent`, `listing_withdrawn`, `safety_freeze`, `admin_cancelled`, `displaced_by_proof` |
 | `proof_method` | `qr`, `live_tap`, `live_type`, `pickup_code`, `attest`, `legacy` (migrated rows only) |
 | `proof_strength` | integers 1, 2, 3 |
-| `pickup_place` | `premises` (businesses), `door`, `landmark` (individuals) |
+| `pickup_place` | `premises` (businesses), `door`, `landmark` (individuals), `third` (somebody else keeps it, section 25) |
 | `expiry_class` | `best_before`, `use_by` |
 | `contains` | `gluten`, `milk`, `egg`, `nuts`, `peanut`, `sesame`, `soy`, `fish`, `shellfish`, `meat` |
 | `member_role` | `owner`, `staff` |
@@ -1290,3 +1290,39 @@ InLine { id, place: int, first_name /* the name people see */, since, trust: Tru
 89. Nobody in line learns who the others are; they learn how many.
 90. Two people are never given the same portion, also when a reservation ends while somebody reserves.
 91. A home and the people in its line cannot write to one another before the home has agreed.
+
+## 25. A third place, a street, and a phone number (added 1 Jan 2027)
+
+Asked for by the owner: the product does not have to wait at the giver's home or be brought. It may be **with somebody else**: a neighbour, a relative, another shop. The address should say more than the governorate, and a phone number may be left, or not.
+
+```ts
+KeeperIn { name: 2-60, phone?: string|null }              // who keeps it
+ListingInput  += { pickup_place?: "door"|"landmark"|"third", keeper?: KeeperIn, contact_phone?: string|null }
+Listing       += { keeper: {name, phone, link}|null, contact_phone: string|null }   // both only for the giver
+Claim.pickup  += { phone: string|null, keeper: {name, phone}|null }                 // for whoever reserved
+Card          += { street: string|null }                  // of a shop; a home's or a third place's comes with the reservation
+```
+
+- **`third` and `keeper` go together**, one without the other is a 422. `lat`, `lng` and an address or a note are needed, as for a home. A business may use it too: then this one offer is somewhere else, and the shop's own street is not shown for it.
+- **A third place is as private as a home**: a point moved by some hundred metres, the quarter, and nothing else until there is a reservation. The address, the keeper's name and both numbers come with it and go again 48 hours after the pickup time.
+- **The keeper needs no account.** The giver sends them `offers.html#keep={link}`. Whoever has the link is the keeper; it opens this one offer and nothing else, and it ends when the giver names somebody else, takes the offer down, or 48 hours after the end.
+- `contact_phone` belongs to the offer, not to the account. It is never on a card, never on the page of the offer, and only whoever reserved sees it.
+- The worker clears the keeper and the number of an offer 48 hours after its end, and deleting the account clears them at once.
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/keeper/{link}` | the link | `{title, image, giver_name, keeper_name, unit_label, pickup_start, pickup_end, status, handed, people: [{claim_id, first_name, quantity, total_price, until}]}`. Never a phone number, an address or a last name. Unknown or ended: 404 |
+| POST `/keeper/{link}/handover` | the link | `{client_event_id, claim_id, number}`: the four digits that change, or the six of the pickup code. The same rules, limits and record as in section 8, with `keeper: true` in the audit line. Answers with the page |
+
+### 25.1 Acceptance, added to the list
+
+92. Without a reservation nobody learns the address, the keeper or a number, neither from a card, a pin, the page of the offer, nor from a refusal.
+93. A handover by the keeper is the same record as any other, and the giver and the receiver are told.
+94. A link of one offer opens no other one, and the link before a change opens nothing.
+
+## 26. Units, and how much less (added 1 Jan 2027)
+
+- `unit_label` says what one portion is: a kilo, a litre, a bundle, a box, or whatever the giver types (30 characters). The website offers a list that fits the kind of food and counts properly in both languages ("3 kilos", "5 bundles"). The server still stores what was written, so an unknown unit is shown as "3 × 5 kg bag".
+- `POST /paid` takes `unit_label` as well, and so does what comes of it.
+- **How much less**: 20 to 100 percent at a tap, or typed. The website works out the price from the usual price, or the percent from both prices; what was typed last wins. 100 percent is a gift. The server is sent both prices, as before, and computes the percent itself (section 15.1).
+- `market_facts.unit` keeps only words from a fixed list. A part of a unit ("half a kilo") is left out there, because it would be counted as a whole one.

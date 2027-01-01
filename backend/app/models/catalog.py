@@ -262,6 +262,12 @@ class Listing(Base):
             "pickup_end",
             postgresql_where=text("status IN ('active', 'reserved', 'sold_out')"),
         ),
+        # Numbers that are forgotten after the pickup.
+        Index(
+            "ix_listings_numbers",
+            "pickup_end",
+            postgresql_where=text("keeper IS NOT NULL OR contact_phone IS NOT NULL"),
+        ),
         Index("ix_listings_name", "name_id", postgresql_where=text("name_id IS NOT NULL")),
         # Work that app.worker still has to do; both are nearly empty.
         Index("ix_listings_uncounted", "id", postgresql_where=text("NOT title_counted")),
@@ -339,6 +345,10 @@ class Listing(Base):
     area_en: Mapped[str] = mapped_column(String(80))
     address_note: Mapped[str | None] = mapped_column(String(300))
     address: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
+    # For whoever has a reservation, when the giver left one.
+    contact_phone: Mapped[str | None] = mapped_column(String(16))
+    # {name, phone, code} of whoever keeps it for the giver; ``code`` opens their page.
+    keeper: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
     # {pickup: bool, fee: "25.00"} when the giver also brings it to people.
     delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Free because somebody paid the shop for it. The shop owes these portions.
@@ -361,6 +371,11 @@ class Listing(Base):
     @property
     def available(self) -> int:
         return self.qty_total - self.qty_reserved - self.qty_handed
+
+    @property
+    def private_place(self) -> bool:
+        """A home, or somebody else's place: where it is, only people with a reservation learn."""
+        return self.provider_kind == "individual" or self.pickup_place == "third"
 
 
 class LegacyRow(Base):

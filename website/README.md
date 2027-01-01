@@ -38,6 +38,9 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `paid.js` | "Paid for somebody else": asking a verified shop, its price and its accounts, "I have paid", "it arrived", and the gift that goes up then. No money passes through the site |
 | `line.js` | the line for what somebody else has reserved: taking a place, my number, "it is your turn"; for the giver who reserved and who waits, with a way to write to each; and "my messages", all conversations in one place |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
+| `spot.js` | The streets and the quarter under a pin, for `shop.js` and `sell.js` |
+| `units.js` | Kilo, litre, bundle, box: the names and how they are counted in both languages |
+| `keep.js` | Somebody else hands it over: the link for the giver to send, and the page it opens (`offers.html#keep=LINK`), without an account |
 | `map.js` `syria.js` | the street map: open data (OpenStreetMap through OpenFreeMap) in our own drawing, light and dark. From far away the governorates with the number of their offers |
 | `ui.js` | what all pages share: a card, a price, a date, a distance, and making a photograph smaller in the browser (which also takes out where it was taken) |
 | `api.js` | session, renewal, one request per reservation (`Idempotency-Key`). Shares the session with the app's web version on the same address |

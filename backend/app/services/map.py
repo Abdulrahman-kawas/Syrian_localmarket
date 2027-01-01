@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Double, case, func, literal_column, select
+from sqlalchemy import Double, case, func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
@@ -70,7 +70,8 @@ def view(db: Session, viewer: User, box: Box, zoom: int, filters: Filters) -> di
 def _places(
     db: Session, box: Box, filters: Filters, hidden: list[uuid.UUID]
 ) -> list[dict[str, Any]]:
-    home = Listing.provider_kind == INDIVIDUAL
+    # What somebody else keeps is shown like a home: nobody's name, about where.
+    home = or_(Listing.provider_kind == INDIVIDUAL, Listing.pickup_place == "third")
     soonest: Any = aggregate_order_by(literal_column("listings.id"), Listing.pickup_end, Listing.id)
     is_free = Listing.offer_type == "free"
     # A business is one place; so are all homes of a cell, which share a public point.

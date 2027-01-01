@@ -1,7 +1,8 @@
 // Putting a shop on the map: the pin stands still, the map moves under it, the streets under it become buttons.
-import { get, post, user, demo } from './api.js';
+import { get, post, user } from './api.js';
 import { t, h, addressLine, wrong } from './ui.js';
 import { CODES } from './words.js';
+import { around, streetButtons } from './spot.js';
 
 const box = document.querySelector('#add'); let street = null, leave = null;
 box.addEventListener('close', () => { street?.remove(); street = null; const f = leave; leave = null; f?.(); });
@@ -22,10 +23,9 @@ export async function addShop({ S, sight, centre, home, door, done }) {
   function look(zoom) {
     hint.hidden = zoom >= 16; clearTimeout(wait); map.parentElement.classList.add('moving');
     wait = setTimeout(async () => {
-      map.parentElement.classList.remove('moving'); const mine = ++turn, here = await get('/geo/address', { lat: at.lat.toFixed(6), lng: at.lng.toFixed(6) }).catch(() => null); if (mine !== turn || !street) return;
-      near = here?.near ?? []; sure = false; const own = street.streetsAt(at), list = here?.streets?.length && !(demo && own.length) ? here.streets : own, ar = document.documentElement.lang === 'ar', input = form.elements.street;
-      streets.replaceChildren(...list.map((s) => { const n = ar ? s.name_ar : s.name_en ?? s.name_ar; return h('button', { type: 'button', 'aria-pressed': input.value === s.name_ar, onclick: (e) => { input.value = s.name_ar; for (const b of streets.children) b.setAttribute('aria-pressed', b === e.currentTarget); } }, n, h('small', null, ` ${t('m', { n: s.distance_m })}`)); }));
-      if (!list.length && zoom >= 16) streets.replaceChildren(h('p.fine', null, t('nostreet'))); if (here?.quarter && !form.elements.quarter.value) form.elements.quarter.value = here.quarter;
+      map.parentElement.classList.remove('moving'); const mine = ++turn, here = await around(at, street); if (mine !== turn || !street) return;
+      near = here.near; sure = false; const list = here.streets; streets.replaceChildren(...streetButtons(list, form.elements.street));
+      if (!list.length && zoom >= 16) streets.replaceChildren(h('p.fine', null, t('nostreet'))); if (here.quarter && !form.elements.quarter.value) form.elements.quarter.value = here.quarter;
     }, 300);
   }
   let typed = 0; find.addEventListener('input', () => { clearTimeout(typed); typed = setTimeout(async () => {

@@ -194,6 +194,18 @@ def test_the_view_of_shops(world: World, monkeypatch) -> None:
 
 
 @requires_db
+def test_shops_at_one_and_the_same_door_keep_their_order(world: World) -> None:
+    owners = [world.person() for _ in range(4)]
+    shops = [o.open_shop(name=f"دكان {n}") for n, o in enumerate(owners, 1)]
+    names = [shop["name"] for shop in shops]
+    for owner, shop in zip(reversed(owners), reversed(shops), strict=True):
+        ok(owner.request("PATCH", f"/providers/{shop['id']}", json={"phone": "0944555666"}))
+        assert [s["name"] for s in ok(_anybody(world, "/shops", **VIEW))["items"]] == names
+        near = ok(world.look("/geo/address", params={"lat": LAT, "lng": LNG}))["near"]
+        assert [s["name"] for s in near] == names
+
+
+@requires_db
 def test_a_suspended_or_blocked_shop_is_not_shown(world: World) -> None:
     owner, viewer = world.person(), world.person()
     shop = owner.open_shop(address=BAGHDAD)

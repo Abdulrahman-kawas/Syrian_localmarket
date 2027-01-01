@@ -40,6 +40,8 @@ from app.schemas.common import (
     DeliveryOffer,
     DeliveryOut,
     Image,
+    Keeper,
+    KeeperIn,
     Latitude,
     Longitude,
     Out,
@@ -248,6 +250,7 @@ class Card(Out):
     image: Image | None
     provider: CardProvider
     area: Area
+    street: str | None  # of a shop; a home's comes with the reservation
     governorate: str
     price: Money | None
     original_price: Money | None
@@ -320,6 +323,12 @@ class InLineList(Out):
     items: list[InLine]
 
 
+class MyKeeper(Keeper):
+    """Only for the giver: ``link`` opens the page on which the keeper hands over."""
+
+    link: str
+
+
 class ListingOut(Card):
     description: str | None
     storage_note: str | None
@@ -328,6 +337,8 @@ class ListingOut(Card):
     images: list[Image]
     location: PublicPoint
     pickup_place: PickupPlace
+    keeper: MyKeeper | None
+    contact_phone: str | None
     address: Address | None
     address_note: str | None
     phone: str | None
@@ -371,7 +382,10 @@ class ListingFields(BaseModel):
     lng: Longitude | None = None
     address: AddressIn | None = None
     address_note: Annotated[str, text(0, 300)] | None = None
-    pickup_place: Literal["door", "landmark"] | None = None
+    pickup_place: Literal["door", "landmark", "third"] | None = None
+    keeper: KeeperIn | None = None
+    # Only whoever has a reservation sees it.
+    contact_phone: Annotated[str, text(0, 30)] | None = None
     auto_accept: bool = False
     delivery: DeliveryOffer | None = None
 
