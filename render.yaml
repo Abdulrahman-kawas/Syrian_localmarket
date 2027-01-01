@@ -23,5 +23,3 @@ services:
         generateValue: true
       - key: SEED_ADMIN_PASSWORD
         generateValue: true    # for /admin/, shown in the service under Environment
-      - key: TRIAL_CODE
-        sync: false            # the word for your friends: asked once when you set it up
