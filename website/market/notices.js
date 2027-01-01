@@ -10,14 +10,14 @@ export const what = ({ data: d }) => `\u2068${d.title}\u2069${rest(d)}`;
 export function text({ type, data: d }) {
   const o = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof v === 'string' ? `\u2068${v}\u2069` : v])); let key = type;
   if (type === 'verification_result') { o.name ??= t('me'); key = d.state === 'rejected' ? d.move ? 'stayed' : 'refused' : d.move ? 'moved' : 'verified'; }
-  else if (type === 'turn_ready') key = d.state === 'reserved' ? 'turn_ready' : 'turn_asked'; else if (type === 'paid_shop' || type === 'paid_payer') key = `${type}_${d.state}`;
+  else if (type === 'turn_ready') key = d.state === 'reserved' ? 'turn_ready' : 'turn_asked'; else if (type === 'shipping') { key = `shipping_${d.state}`; o.company = `\u2068${d[`company_${document.documentElement.lang}`] ?? d.company_ar}\u2069`; } else if (type === 'paid_shop' || type === 'paid_payer') key = `${type}_${d.state}`;
   const own = d[`note_${document.documentElement.lang}`];
   return [t(`notices.${key}`, o) ?? '', type === 'shop_news' ? rest(d) : '', own ? ` ${own}` : ''].join('');
 }
 /** Where it leads on this page, or nothing. */
 export function way({ type, data: d }) {
   if (type === 'shop_news') return d.count > 1 ? `#shop=${d.provider_id}` : `#offer=${d.listing_id}`;
-  if (['claim_new', 'claim_awaiting', 'wait_new'].includes(type)) return `#who=${d.listing_id}`;
+  if (['claim_new', 'claim_awaiting', 'wait_new'].includes(type) || (type === 'shipping' && d.state === 'changed')) return `#who=${d.listing_id}`;
   if (type === 'paid_shop') return '#paid=shop'; if (type === 'paid_payer') return `#paid=${d.paid_id}`;
   if (type === 'phone_moved') return 'account.html'; if (type.startsWith('food_')) return '#mine';
   return d.claim_id ? `#claim=${d.claim_id}` : d.listing_id ? `#offer=${d.listing_id}` : null;

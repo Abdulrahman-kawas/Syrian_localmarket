@@ -307,10 +307,12 @@ def test_every_notice_has_words_in_both_languages() -> None:
     from typing import get_args
 
     data = {"title": "مجدرة", "name": "سامية", "state": "verified"}
+    data |= {"company_ar": "شركة التجربة", "company_en": "Example Shipping"}
     states = {
         "paid_shop": ("asked", "agreed", "sent", "cancelled", "left"),
         "paid_payer": ("agreed", "declined", "missing", "received", "returned"),
         "turn_ready": ("reserved", "awaiting_giver"),
+        "shipping": ("changed", "sent", "returned", "late", "ask"),
     }
     for kind in get_args(NoticeType):
         for state in states.get(kind, ("verified",)):

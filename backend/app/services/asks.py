@@ -30,7 +30,7 @@ TOPICS: dict[str, str] = {
     "reserve": "how to reserve an offer, how long a reservation is kept",
     "pickup": "how the handover works: the number, the QR code, a phone without a connection",
     "pay": "how and when to pay, cards, paying in advance, where the money goes",
-    "deliver": "delivery to an address, who delivers, what it costs",
+    "deliver": "delivery to an address or by a shipping company, who delivers, what it costs",
     "line": "an offer is already reserved by somebody else, waiting in line for it",
     "cancel": "cancelling a reservation, being late, not being able to come",
     "address": "the address or phone number of a giver is not shown yet",

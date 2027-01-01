@@ -149,6 +149,17 @@ def _scene(world: World, *, samia_takes: bool, later: Callable[..., None]) -> Sc
             ok(giver.finish(claim, "attest"))
             ok(taker.act(claim, "confirm", {"agree": True}))
     scene.keep("claim_id", "bought", world.deal(baker, bread, taker, quantity=4))
+
+    # And a company is bringing something to one of them (section 31).
+    company = {"name_ar": "شركة التجربة", "name_en": "Example Shipping", "days": 2}
+    company |= {"governorates": ["SY-DI", "SY-HL"], "collects": True}
+    carrier = ok(world.admin().post("/admin/carriers", company), 201)["id"]
+    flour = scene.keep("listing_id", "flour", baker.sell(shop["id"], carriers=[carrier]))
+    to = {"carrier_id": carrier, "governorate": "SY-HL", "town": "حلب", "office": True}
+    to |= {"name": f"{taker.first_name} بالشحن", "phone": "0955111222"}
+    parcel = ok(taker.post("/claims", {"listing_id": flour["id"], "shipping": to}), 201)
+    scene.keep("claim_id", "parcel", parcel)
+    ok(baker.act(parcel, "sent"))
     ok(taker.post("/conversations", {"claim_id": scene.ids["claim_id"]["bought"]}), 201)
     return scene
 
@@ -164,6 +175,7 @@ def build(client, monkeypatch) -> Iterator[Callable[[bool], Scene]]:
     from app.services import teasers
 
     monkeypatch.setattr(settings, "free_cooldown_hours", 0)
+    monkeypatch.setattr(settings, "shipping", True)
     numbers = people._numbers
     now = [datetime(2027, 1, 4, 9, 0, tzinfo=UTC)]
     monkeypatch.setattr(clock, "utcnow", lambda: now[0])
@@ -287,6 +299,17 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
     "POST /listings/{listing_id}/report": lambda s: [{"kind": "other"}],
     "POST /claims": lambda s: [{"listing_id": i} for i in s.ids["listing_id"].values()],
     "POST /claims/{claim_id}/cancel": lambda s: [None],
+    "PUT /claims/{claim_id}/shipping": lambda s: [
+        {
+            "carrier_id": NOBODY,
+            "governorate": "SY-DI",
+            "town": "دمشق",
+            "name": "غريب",
+            "phone": "0944555666",
+            "address": {"street": "شارع بغداد"},
+        }
+    ],
+    "POST /claims/{claim_id}/sent": lambda s: [{}, {"ref": "A-1"}],
     "POST /claims/{claim_id}/share-phone": lambda s: [{"on": True}],
     "POST /claims/{claim_id}/giver-absent": lambda s: [None],
     "POST /claims/{claim_id}/presence": lambda s: [{}],
@@ -320,6 +343,10 @@ BODIES: dict[str, Callable[[Scene], list[Any]]] = {
         {"provider_id": s.ids["provider_id"]["home of سامية"]},
         {"provider_id": s.ids["provider_id"]["bakery"]},
     ],
+    "POST /admin/carriers": lambda s: [
+        {"name_ar": "شركة", "name_en": "Company", "governorates": ["SY-DI"], "days": 2}
+    ],
+    "PATCH /admin/carriers/{carrier_id}": lambda s: [{"is_on": False}],
     "POST /admin/products": lambda s: [{"name_ar": "خبز", "name_en": "Bread", "category": "bread"}],
     "PATCH /admin/products/{product_id}": lambda s: [{"name_ar": "خبز"}],
     "POST /admin/product-names/{name_id}/link": lambda s: [{"product_id": NOBODY}],
@@ -341,6 +368,7 @@ _UNKNOWN = {
     "verification_id",
     "product_id",
     "name_id",
+    "carrier_id",
 }
 # The link the giver sent to whoever keeps it is a secret, in nobody's answer but the giver's.
 # So all others can only guess (test_keeper.py guesses with the right offer as well).

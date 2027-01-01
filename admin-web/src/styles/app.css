@@ -440,6 +440,29 @@ td.long {
 .product-form input {
   width: 12rem;
 }
+.ticks {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ticks legend {
+  padding: 0;
+}
+.ticks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+.ticks input {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+}
 .finder {
   max-width: 32rem;
 }

@@ -14,6 +14,8 @@ import type {
   Overview,
   OwnerCard,
   Page,
+  Carrier,
+  CarrierInput,
   Product,
   ProductInput,
   ProductName,
@@ -61,6 +63,10 @@ export const api = {
     post<Product>('/admin/products', { ...product, from_name_id }),
   changeProduct: (id: Uuid, body: Partial<ProductInput> & { active?: boolean }) =>
     request<Product>('PATCH', `/admin/products/${id}`, { body }),
+  carriers: () => get<{ open: boolean; items: Carrier[] }>('/admin/carriers'),
+  addCarrier: (body: CarrierInput) => post<Carrier>('/admin/carriers', body),
+  changeCarrier: (id: Uuid, body: CarrierInput) =>
+    request<Carrier>('PATCH', `/admin/carriers/${id}`, { body }),
   names: (query: Query) => get<Page<ProductName>>('/admin/product-names', query),
   linkName: (id: Uuid, product_id: Uuid) =>
     post<ProductName>(`/admin/product-names/${id}/link`, { product_id }),

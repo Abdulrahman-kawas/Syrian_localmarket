@@ -17,7 +17,7 @@ from app.core import clock
 from app.geo import distance_km, shown_distance
 from app.models import Listing, Provider
 from app.reference import INDIVIDUAL
-from app.services import media
+from app.services import carriers, media
 from app.services.lifecycle import status_now
 
 # Exactly what a card needs; the feed selects these and nothing else.
@@ -54,6 +54,8 @@ CARD_COLUMNS = (
     Listing.pickup_place,
     Listing.address,
     Listing.paid_forward,
+    Listing.cooked_at,
+    Listing.carriers,
 )
 
 
@@ -71,6 +73,8 @@ def card(
     images: dict[uuid.UUID, dict[str, Any]],
     giver: Any,
     viewpoint: Viewpoint | None = None,
+    *,
+    ships: bool,
 ) -> dict[str, Any]:
     """``giver`` is the provider, or a row with ``checked_at`` and ``deals_count``."""
     exact = row.provider_kind != INDIVIDUAL and row.pickup_place != "third"
@@ -114,6 +118,7 @@ def card(
         "location_exact": exact,
         "within_radius": within,
         "delivers": row.delivery is not None,
+        "ships": ships,
         "paid_forward": row.paid_forward,
     }
 
@@ -135,4 +140,8 @@ def cards(
         return []
     images = media.by_id(db, (row.media_ids[0] for row in rows if row.media_ids))
     givers = _givers(db, {row.provider_id for row in rows})
-    return [card(row, images, givers[row.provider_id], viewpoint) for row in rows]
+    shipped = carriers.for_offers(db, rows)
+    return [
+        card(row, images, givers[row.provider_id], viewpoint, ships=bool(shipped.get(row.id)))
+        for row in rows
+    ]

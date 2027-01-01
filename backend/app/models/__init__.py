@@ -43,6 +43,7 @@ from app.models.messages import Conversation, ConversationRead, Message, Online
 from app.models.paid import PaidForward
 from app.models.places import GeoStreet
 from app.models.platform import Job, RateHits, WorkerBeat
+from app.models.shipping import Carrier
 from app.models.waits import Wait
 
 __all__ = [
@@ -52,6 +53,7 @@ __all__ = [
     "AuthSession",
     "Base",
     "Block",
+    "Carrier",
     "Claim",
     "Conversation",
     "ConversationRead",

@@ -149,7 +149,7 @@ def of(db: Session, listings: Sequence[Listing], viewer: User) -> dict[uuid.UUID
         row[0]: row[1]
         for row in db.execute(
             select(Claim.listing_id, func.min(Claim.hold_expires_at))
-            .where(Claim.listing_id.in_(ids), Claim.state == "reserved")
+            .where(Claim.listing_id.in_(ids), Claim.state == "reserved", Claim.sent_at.is_(None))
             .group_by(Claim.listing_id)
         )
     }

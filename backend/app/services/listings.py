@@ -26,6 +26,7 @@ from app.schemas.common import DeliveryOffer
 from app.services import (
     alerts,
     cards,
+    carriers,
     claims,
     custody,
     lifecycle,
@@ -52,7 +53,7 @@ _MAX_QUANTITY = {
     ("sale", False): 60_000,
 }
 # With open claims only these may change; people already planned around the rest.
-_ALWAYS_EDITABLE = {"description", "storage_note", "media_ids"}
+_ALWAYS_EDITABLE = {"description", "storage_note", "media_ids", "carriers"}
 
 
 def geography(listing_id: uuid.UUID, lat: float, lng: float) -> str:
@@ -234,6 +235,7 @@ def put_up(
     listing.product_chosen = data.product_id is not None
     _apply(listing, data, home=home)
     _place(listing, provider)
+    carriers.check_choice(db, listing)
     db.add(listing)
     db.flush()
     detail: dict[str, Any] = {
@@ -277,6 +279,7 @@ def _apply(listing: Listing, data: ListingFields, *, home: bool) -> None:
         setattr(listing, field, getattr(data, field) or None)
     listing.contains = list(dict.fromkeys(data.contains))
     listing.media_ids = list(dict.fromkeys(data.media_ids))
+    listing.carriers = list(dict.fromkeys(data.carriers))
     listing.discount_percent = _discount(data.price, data.original_price)
     listing.qty_total = data.quantity
     listing.delivery = data.delivery.model_dump(mode="json") if data.delivery else None
@@ -370,8 +373,9 @@ def detail(
         .limit(1)
     ).first()
     block = claims.obstacle(db, viewer, listing, quantity=1)
+    companies = carriers.for_offers(db, [listing]).get(listing.id, [])
     return {
-        **cards.card(listing, images, provider, viewpoint),
+        **cards.card(listing, images, provider, viewpoint, ships=bool(companies)),
         "description": listing.description,
         "storage_note": listing.storage_note,
         "contains": listing.contains,
@@ -395,6 +399,8 @@ def detail(
             provider.phone if provider.phone_public and provider.kind != INDIVIDUAL else None
         ),
         "delivery": listing.delivery,
+        "carriers": [carriers.view(company) for company in companies],
+        "carrier_ids": listing.carriers if mine else None,
         "hold_minutes": listing.hold_minutes,
         "max_per_person": listing.max_per_person,
         "created_at": listing.created_at,
@@ -553,6 +559,8 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
             _place(listing, providers.household(db, user, data.lat, data.lng))
         else:
             _place(listing, db.get_one(Provider, listing.provider_id))
+    if "carriers" in changed:
+        carriers.check_choice(db, listing, before["carriers"])
     _switch(listing, patch.status)
     lifecycle.next_in_line(db, listing)
     db.commit()

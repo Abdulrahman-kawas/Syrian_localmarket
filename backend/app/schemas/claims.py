@@ -29,6 +29,7 @@ from app.schemas.common import (
     text,
 )
 from app.schemas.invoices import InvoiceRef
+from app.schemas.shipping import ShippingOut, ShippingTo
 
 
 class Counterparty(Out):
@@ -98,6 +99,8 @@ class ClaimOut(Out):
     my_phone_shared: bool
     pickup: Pickup | None
     delivery: ClaimDeliveryOut | None
+    # When a company brings it.
+    shipping: ShippingOut | None
     proof_kit: ProofKit | None
     proof: ProofState
     handover: Handover | None
@@ -111,6 +114,7 @@ class ClaimIn(BaseModel):
     listing_id: uuid.UUID
     quantity: int = Field(default=1, ge=1, le=60_000)
     delivery: DeliveryTo | None = None
+    shipping: ShippingTo | None = None
 
 
 class CancelIn(BaseModel):

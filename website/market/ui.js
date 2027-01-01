@@ -55,7 +55,7 @@ export function card(o, { i = 0, signed = false, to = '' } = {}) {
   const e = h('a.card', { href: `${to}#offer=${o.id}`, 'data-id': o.id }, pic(o, { width: 480, height: 360, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async' }), o.status === 'reserved' ? h('b.tag.held', null, t('heldTag')) : o.offer_type === 'free' ? h('b.tag', null, t(o.paid_forward ? 'paidTag' : 'free')) : null,
     h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [signed ? whereabouts(o) : at < 0 ? '' : mine(GOVS[at]), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join(t('comma')))),
       signed ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.price && per(o.unit_label) ? h('small', null, per(o.unit_label)) : null, o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.price ? lessBy(o) : null) : h('span.cost', null, o.offer_type === 'free' ? h('b', null, t('free')) : lessBy(o)),
-      h('span.till', null, o.expiry_date ? t('good', { d: day(o.expiry_date) }) : t('till', { t: when(o.pickup_end) }), o.delivery || o.delivers ? ` · ${t('delivers')}` : '')));
+      h('span.till', null, o.expiry_date ? t('good', { d: day(o.expiry_date) }) : t('till', { t: when(o.pickup_end) }), o.delivery || o.delivers ? ` · ${t('delivers')}` : '', o.ships ? ` · ${t('ships')}` : '')));
   return h('li', null, at < 0 ? e : coloured(e, at));
 }
 export const addressLine = (a) => !a ? '' : [a.quarter, a.street, a.building && `${t('building')} ${a.building}`, a.floor && `${t('floor')} ${a.floor}`, a.landmark].filter(Boolean).join(t('comma'));

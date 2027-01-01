@@ -217,6 +217,10 @@ class Settings(BaseSettings):
     openai_api_key: str = _secret()
     openai_base_url: str = "https://api.openai.com/v1"
 
+    # --- Shipping companies (contract, section 31) ----------------------------
+    # Off: the choice is shown and locked. The companies are kept in the admin pages.
+    shipping: bool = False
+
     # --- Reserved for later versions -----------------------------------------
     geocoder_provider: str = "builtin"
     routing_provider: str = "none"

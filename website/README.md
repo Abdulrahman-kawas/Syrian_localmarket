@@ -41,6 +41,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between. "Write it from the picture" is locked and says "soon" until the server has a key (`features.ai` in `/config`) |
 | `paid.js` | "Paid for somebody else": asking a verified shop, its price and its accounts, "I have paid", "it arrived", and the gift that goes up then. No money passes through the site |
 | `line.js` | the line for what somebody else has reserved: taking a place, my number, "it is your turn"; for the giver who reserved and who waits, with a way to write to each |
+| `ship.js` | Shipping with a company: which ones the seller works with, which one the customer picks and to where, and who has it now. Locked and marked "soon" until the server says `features.shipping`; the samples never say so |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
 | `spot.js` | The streets and the quarter under a pin, for `shop.js` and `sell.js`, and the field that looks for a place on the map |
 | `units.js` | Kilo, litre, bundle, box: the names and how they are counted in both languages |

@@ -62,3 +62,10 @@ it('one conversation is told once, whatever else happened between', () => {
   ];
   expect(oncePerChat(list).map(({ id }) => id)).toEqual(['5', '4', '3']);
 });
+
+it('names the shipping company in the language of the app', () => {
+  const data = { claim_id: 'c', title: 'برغل', company_ar: 'شركة التجربة', company_en: 'Example Shipping' };
+  expect(text('shipping', { ...data, state: 'sent' })).toBe('في جديد بالشحن مع شركة التجربة: برغل');
+  expect(text('shipping', { ...data, state: 'ask' })).toBe('صار له أسبوع مع شركة التجربة. وصلك؟ برغل');
+  expect(noticeTarget({ type: 'shipping', data })).toEqual({ pathname: '/claim/[id]', params: { id: 'c' } });
+});

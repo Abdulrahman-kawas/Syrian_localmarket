@@ -52,6 +52,7 @@ from app.schemas.common import (
     text,
 )
 from app.schemas.invoices import Billing, BillingIn
+from app.schemas.shipping import CarrierOut
 
 AddressNote = Annotated[str, text(1, 300)]
 PhoneText = Annotated[str, text(6, 40)]
@@ -226,6 +227,7 @@ class Teaser(Out):
     expiry_class: ExpiryClass | None
     pickup_end: Ts
     delivers: bool
+    ships: bool
 
 
 class Teasers(Out):
@@ -273,6 +275,7 @@ class Card(Out):
     location_exact: bool
     within_radius: bool | None
     delivers: bool
+    ships: bool
     paid_forward: bool
 
 
@@ -348,6 +351,9 @@ class ListingOut(Card):
     address_note: str | None
     phone: str | None
     delivery: DeliveryOut | None
+    # The companies that can take it today, and for the giver what they chose.
+    carriers: list[CarrierOut]
+    carrier_ids: list[uuid.UUID] | None
     hold_minutes: int | None
     max_per_person: int | None
     created_at: Ts
@@ -393,6 +399,7 @@ class ListingFields(BaseModel):
     contact_phone: Annotated[str, text(0, 30)] | None = None
     auto_accept: bool = False
     delivery: DeliveryOffer | None = None
+    carriers: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _one_line(self) -> ListingFields:

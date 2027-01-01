@@ -357,6 +357,10 @@ class Listing(Base):
     keeper: Mapped[dict[str, str | None] | None] = mapped_column(JSONB(none_as_null=True))
     # {pickup: bool, fee: "25.00"} when the giver also brings it to people.
     delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The shipping companies the giver works with, for this offer (section 31).
+    carriers: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(Uuid), default=list, server_default=text("'{}'")
+    )
     # Free because somebody paid the shop for it. The shop owes these portions.
     paid_forward: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # Position on a 2^20 grid; shifted right it names the map tile of any zoom.

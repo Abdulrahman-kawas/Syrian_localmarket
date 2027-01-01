@@ -72,6 +72,7 @@ TEASER = {
     "expiry_class",
     "pickup_end",
     "delivers",
+    "ships",
 }
 
 

@@ -20,6 +20,7 @@ class Features(Out):
     email: bool
     ai: bool
     delivery: bool
+    shipping: bool
 
 
 class SignIn(Out):

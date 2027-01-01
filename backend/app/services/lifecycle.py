@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.errors import AppError
-from app.models import Claim, Listing, Provider, Report, User
+from app.models import Carrier, Claim, Listing, Provider, Report, User
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.services import custody
 from app.services.notices import member_ids, notify
@@ -24,6 +24,9 @@ from app.services.notices import member_ids, notify
 GRACE = timedelta(minutes=10)
 FREE_HOLD_MINUTES = 60
 SALE_HOLD = timedelta(hours=24)
+# With a shipping company (section 31): to give it to them, and until somebody hears of it.
+TO_COMPANY = timedelta(hours=48)
+ON_THE_WAY = timedelta(days=7)
 ACCEPT_SOON = timedelta(minutes=15)
 ACCEPT_LATER = timedelta(minutes=120)
 LATER = timedelta(hours=2)
@@ -107,7 +110,20 @@ def start_hold(listing: Listing, claim: Claim, now: datetime) -> None:
     claim.state = "reserved"
     claim.accepted_at = now
     claim.hold_expires_at = min(listing.pickup_end, max(now, listing.pickup_start) + hold)
+    if claim.carrier_id:
+        # Nobody comes for it, so the hours of the pickup do not matter.
+        claim.hold_expires_at = max(now, listing.pickup_start) + TO_COMPANY
     claim.due_at = claim.hold_expires_at + GRACE
+
+
+def in_time(claim: Claim, latest: datetime | None) -> None:
+    """A company must have it early enough to bring it before its expiry date."""
+    if latest is None:
+        return
+    if claim.accept_by and claim.state == "awaiting_giver":
+        claim.accept_by = claim.due_at = min(claim.accept_by, latest)
+    elif claim.hold_expires_at and claim.hold_expires_at > latest:
+        claim.hold_expires_at, claim.due_at = latest, latest + GRACE
 
 
 # --- People -------------------------------------------------------------------
@@ -144,7 +160,10 @@ def cancel(
     """Give the units back and say why."""
     _close(claim, "cancelled", reason, clock.utcnow())
     claim.cancelled_by = actor.id if actor else None
-    listing.qty_reserved -= claim.quantity
+    if claim.sent_at:  # a company has it, so it counts as handed
+        listing.qty_handed -= claim.quantity
+    else:
+        listing.qty_reserved -= claim.quantity
     refresh_status(listing)
     receiver = receiver_of(db, claim)
     giver = household_giver(db, listing)
@@ -165,21 +184,30 @@ def cancel(
 
 
 def cancel_live(
-    db: Session, listing: Listing, reason: str, *, actor: User | None, but: uuid.UUID | None = None
+    db: Session,
+    listing: Listing,
+    reason: str,
+    *,
+    actor: User | None,
+    but: uuid.UUID | None = None,
+    sent: bool = False,
 ) -> int:
-    """End every open claim on a listing and tell its receivers."""
-    claims = live_claims(db, listing.id)
+    """End every open claim on a listing and tell its receivers. ``sent``: also those a
+    company is bringing."""
+    claims = live_claims(db, listing.id, sent=sent)
     for claim in claims:
         if claim.id != but:
             cancel(db, listing, claim, reason, actor=actor, tell=[claim.claimant_id])
     return len(claims)
 
 
-def live_claims(db: Session, listing_id: uuid.UUID) -> list[Claim]:
+def live_claims(db: Session, listing_id: uuid.UUID, *, sent: bool = False) -> list[Claim]:
+    """Those the goods are still here for. What a company has is only among them if asked."""
+    here = [] if sent else [Claim.sent_at.is_(None)]
     return list(
         db.scalars(
             select(Claim)
-            .where(Claim.listing_id == listing_id, Claim.state.in_(LIVE_STATES))
+            .where(Claim.listing_id == listing_id, Claim.state.in_(LIVE_STATES), *here)
             .order_by(Claim.id)
             .with_for_update(key_share=True)
             .execution_options(populate_existing=True)
@@ -210,11 +238,13 @@ def expire_overdue(
     for claim in late:
         if claim.id == keep:
             continue
-        if claim.state == "awaiting_giver":
+        if claim.sent_at:
+            _not_a_word(db, listing, claim)
+        elif claim.state == "awaiting_giver":
             _lapse(db, listing, claim)
         else:
             _miss(db, listing, claim)
-            if claim.is_free:
+            if claim.is_free and claim.carrier_id is None:
                 absent.add(claim.claimant_id)
     refresh_status(listing)
     db.flush()
@@ -253,9 +283,21 @@ def _lapse(db: Session, listing: Listing, claim: Claim) -> None:
         notify(db, givers, "listing_paused", listing_id=listing.id, title=listing.title)
 
 
+def _not_a_word(db: Session, listing: Listing, claim: Claim) -> None:
+    """A company has had it for a week, and its receiver has not said anything."""
+    from app.services import handover  # it needs this module itself
+
+    handover.presume(db, listing, claim)
+
+
 def _miss(db: Session, listing: Listing, claim: Claim) -> None:
-    _expire(db, listing, claim, "receiver_no_show")
+    # A company never got it: that is not up to whoever waits for it.
+    _expire(db, listing, claim, "not_sent" if claim.carrier_id else "receiver_no_show")
     people = [claim.claimant_id, *member_ids(db, listing.provider_id)]
+    if carrier := claim.carrier_id and db.get(Carrier, claim.carrier_id):
+        from app.services import shipping  # it needs this module itself
+
+        return shipping.tell(db, listing, claim, people, carrier, "late")
     notify(
         db,
         people,
@@ -341,7 +383,7 @@ def freeze(db: Session, listing: Listing, actor: User, reason: str) -> None:
     if listing.status in ("frozen", "withdrawn"):  # withdrawn food is gone for good
         return
     listing.status = "frozen"
-    cancel_live(db, listing, "safety_freeze", actor=actor)
+    cancel_live(db, listing, "safety_freeze", actor=actor, sent=True)
     custody.record(db, listing, "frozen", actor=actor, reason=reason)
     givers = member_ids(db, listing.provider_id)
     notify(db, givers, "listing_frozen", listing_id=listing.id, title=listing.title)
@@ -357,13 +399,15 @@ def unfreeze(db: Session, listing: Listing, actor: User, reason: str) -> None:
 def recent_takers(
     db: Session, listing: Listing, *, but: uuid.UUID | None = None
 ) -> list[uuid.UUID]:
-    """Everybody who collected from this listing in the last week."""
+    """Everybody who collected from this listing in the last week, or to whom a company is
+    bringing something from it."""
+    since = clock.utcnow() - FOOD_WARNING_WINDOW
+    coming = (Claim.sent_at > since) & (Claim.end_reason.is_distinct_from("returned"))
     takers = db.scalars(
         select(Claim.claimant_id)
         .where(
             Claim.listing_id == listing.id,
-            Claim.state == "completed",
-            Claim.completed_at > clock.utcnow() - FOOD_WARNING_WINDOW,
+            ((Claim.state == "completed") & (Claim.completed_at > since)) | coming,
         )
         .distinct()
     ).all()

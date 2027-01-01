@@ -220,6 +220,25 @@ export interface Product {
   unit_label: string | null;
 }
 export type ProductInput = Omit<Product, 'id'>;
+/** A shipping company (contract, section 31). */
+export interface CarrierInput {
+  name_ar: string;
+  name_en: string;
+  phone: string | null;
+  governorates: string[];
+  days: number;
+  to_door: boolean;
+  collects: boolean;
+  cold: boolean;
+  fee_same: string | null;
+  fee_other: string | null;
+  is_on: boolean;
+}
+export interface Carrier extends CarrierInput {
+  id: Uuid;
+  offers: number;
+  on_the_way: number;
+}
 export interface ProductName {
   id: Uuid;
   text: string;

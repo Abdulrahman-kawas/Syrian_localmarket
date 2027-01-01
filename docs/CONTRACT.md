@@ -37,7 +37,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `REFRESH_INVALID` |
 | 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN`, `CHAT_CLOSED` {by: "me"\|"them"} (section 28) |
 | 404 | `NOT_FOUND` |
-| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23), `WAIT_LIMIT` {max}, `WAIT_FULL` {max}, `FOLLOW_LIMIT` {max} (section 29) |
+| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23), `WAIT_LIMIT` {max}, `WAIT_FULL` {max}, `FOLLOW_LIMIT` {max} (section 29), `ALREADY_SENT` (section 31) |
 | 410 | `HOLD_EXPIRED`, `TILES_EXPIRED`, `CODE_EXPIRED` |
 | 413, 415 | `FILE_TOO_LARGE` {max_mb}, `UNSUPPORTED_MEDIA` |
 | 422 | `VALIDATION_ERROR` {field, issue}, `WRONG_CODE` {method, attempts_left}, `QR_INVALID`, `QR_OTHER_CLAIM` {claim_id}, `PAST_USE_BY`, `DISCOUNT_TOO_SMALL` {min_percent}, `COUNTRY_NOT_SUPPORTED` {country_code, country_name_ar, country_name_en} |
@@ -51,7 +51,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | `offer_type` | `sale`, `free` (`free` is shown as سكبة / Sakbeh) |
 | `listing_status` | `active`, `reserved` (nothing left but some held), `sold_out`, `paused`, `expired`, `frozen` (food safety), `hidden` (moderation), `withdrawn` |
 | `claim_state` | `awaiting_giver`, `reserved`, `completed`, `cancelled`, `expired` |
-| `end_reason` | `receiver_cancelled`, `giver_cancelled`, `giver_declined`, `giver_silent`, `receiver_no_show`, `giver_absent`, `listing_withdrawn`, `safety_freeze`, `admin_cancelled`, `displaced_by_proof` |
+| `end_reason` | `receiver_cancelled`, `giver_cancelled`, `giver_declined`, `giver_silent`, `receiver_no_show`, `giver_absent`, `listing_withdrawn`, `safety_freeze`, `admin_cancelled`, `displaced_by_proof`, `not_sent`, `returned` (section 31) |
 | `proof_method` | `qr`, `live_tap`, `live_type`, `pickup_code`, `attest`, `legacy` (migrated rows only) |
 | `proof_strength` | integers 1, 2, 3 |
 | `pickup_place` | `premises` (businesses), `door`, `landmark` (individuals), `third` (somebody else keeps it, section 25) |
@@ -63,8 +63,8 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | `report_status` | `open`, `reviewing`, `resolved`, `dismissed` |
 | `sync_result` | `completed`, `already_completed`, `downgraded`, `conflict`, `rejected` |
 | `tiles_state` | `receiver_absent`, `syncing`, `ready`, `disabled` |
-| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new`, `paid_shop`, `paid_payer`, `wait_new` (giver), `turn_ready`, `turn_over` (section 23) |
-| `custody_event` | `published`, `claimed`, `accepted`, `declined`, `address_released`, `phone_shared`, `cancelled`, `expired`, `proof_failed`, `handed_over`, `attested`, `confirmed`, `disputed`, `giver_absent`, `reported`, `frozen`, `unfrozen`, `takers_notified`, `displaced`, `late_proof_conflict`, `withdrawn`, `legacy` |
+| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new`, `paid_shop`, `paid_payer`, `wait_new` (giver), `turn_ready`, `turn_over` (section 23), `shop_news` (section 29), `shipping` (section 31) |
+| `custody_event` | `published`, `claimed`, `accepted`, `declined`, `address_released`, `phone_shared`, `cancelled`, `expired`, `proof_failed`, `handed_over`, `attested`, `confirmed`, `disputed`, `giver_absent`, `reported`, `frozen`, `unfrozen`, `takers_notified`, `displaced`, `late_proof_conflict`, `withdrawn`, `legacy`, `shipping_changed`, `shipped`, `returned` |
 
 **`provider_kind`** (slug, Arabic, English)
 
@@ -179,7 +179,7 @@ Visibility of `pickup`: businesses, always. Individuals: `null` until `accepted_
 
 ```ts
 Config { app: { name_ar, name_en, min_version }, server_time: Ts,
-  features: { push: bool, whatsapp: bool, email: bool, ai: bool },
+  features: { push: bool, whatsapp: bool, email: bool, ai: bool, delivery: bool /* section 20 */, shipping: bool /* section 31 */ },
   map: { provider: "openfreemap"|"selfhosted"|"maptiler"|"none", tilejson_url: string|null, glyphs_url: string|null, attribution: string },
   qr_public_keys: [{ kid: int, key: string /* base64url, 32 bytes */ }],
   supported_countries: ["SY"], default_governorate: "SY-DI",
@@ -1505,3 +1505,76 @@ Wanted { q: string|null, category: string|null, offer_type: "sale"|"free"|null, 
 109. Whatever the service answers, only filters and topics of ours reach the page, and no sentence of its own.
 110. A phone number and an e-mail address in a question do not leave the server.
 111. Every topic the server knows has its answer on the website in both languages.
+
+## 31. Shipping companies (added 1 Jan 2027)
+
+Asked for by the owner: everything ready, and **the button locked** ("soon") until there are companies to work with. `SHIPPING=true` opens it. His rules: the seller says which companies they work with, the customer picks one of them when reserving, either may step back until the company has the goods, and **the customer pays the company's fee, by hand, when it arrives**.
+
+**Who decides what**
+
+| | Who | Until when |
+|---|---|---|
+| Which companies there are | the administrator, in the admin pages. None is made up, none is in the code | any time; a reservation keeps the company it has |
+| Which of them carry this offer | the seller, on the offer | any time; a reservation keeps the company it has |
+| Which one brings it, and to where | the customer, when reserving | changes it until the company has the goods |
+| To cancel | either side, the seller with a reason | until the company has the goods |
+| That the company has it | the seller, with the number on the slip if there is one | |
+| That it arrived | the customer | |
+| That it came back | the seller | while it is on its way |
+
+**What is paid.** No money passes through Lamma. At the door the customer gives the company two things: its fee, and the price of the goods, which the company brings to the seller. So nobody pays before they have it in their hands, and **an offer with a price can only go with a company that collects for the seller** (`collects`). The fee is between the customer and the company: it is not part of `total_price` and not on the seller's invoice. `fee_same` and `fee_other` are what the company charges from, within one governorate and into another, for information.
+
+```ts
+Carrier { id, name_ar, name_en, phone: string|null, governorates: GovernorateCode[], days: 1-14,
+          to_door: bool, collects: bool, cold: bool, fee_same: Money|null, fee_other: Money|null }
+AdminCarrier = Carrier + { is_on: bool, offers: int, on_the_way: int }
+
+ListingInput += { carriers?: uuid[] (max 20) }
+Listing      += { carriers: Carrier[],            // those that can take it today; empty while locked
+                  carrier_ids: uuid[]|null }      // what the seller has chosen, for the seller only
+Card, Teaser += { ships: bool }
+ShippingTo   { carrier_id, governorate, town: 2-80, office: bool = false, name: 2-60, phone,
+               address?: { street?, building?, floor?, landmark? } }
+POST /claims += { shipping?: ShippingTo }         // instead of delivery
+Claim.shipping: { carrier: Carrier, governorate: string|null, town: string|null, office: bool,
+                  name: string|null, fee_from: Money|null, sent_at: Ts|null, ref: string|null } | null
+Claim.delivery                                    // then the address and the phone, as in section 20, with fee "0"
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/carriers` | U | `{items: Carrier[], mine: uuid[]}`. `mine`: what I chose for my newest offer that is shipped, to begin with. 501 `FEATURE_OFF` while locked |
+| PUT `/claims/{id}/shipping` | receiver | `ShippingTo`: another company, another address. 409 `ALREADY_SENT` |
+| POST `/claims/{id}/sent` | giver | `{ref?: 0-40}`. The company has it. Sent again, it only corrects the number |
+| POST `/claims/{id}/returned` | giver | It came back: the claim is cancelled (`returned`), the units are free again, and it is nobody's fault |
+| GET, POST `/admin/carriers` | admin | `{open: bool, items: AdminCarrier[]}`: all of them, also those that are off, and whether shipping is open. Works while locked, so that the companies can be there first; a new one |
+| PATCH `/admin/carriers/{id}` | admin | any of its fields, `is_on` among them |
+
+### 31.1 Rules
+
+- **A company can take an offer** when it serves the seller's governorate, `collects` if there is a price, is `cold` for meat, fish, dairy and frozen food, and would arrive before the expiry date: more than `days` days are left. Cooked food is never shipped. A portion somebody paid for (section 23) is not shipped either. Choosing a company that cannot take it: 422 `carriers`. If that changes later, the company is left out of the offer.
+- It brings to the governorates it serves. `to_door: false`: only to its office there. With `office: true` the town is enough, otherwise a street or something near it is needed.
+- **The seller has 48 hours** from the reservation, or from the first day of the offer, to give it to the company, and no longer than to arrive in time. After that it ends as `not_sent`: units free, both told, no mark against the customer. If the company did get it in time and the seller only says so later, it counts after all within 48 hours, as long as the units are still there.
+- **From `sent` on** the goods have left: they no longer count as reserved, the offer can be taken down, and the customer is free for other reservations. Nobody can cancel or change, and there is no number and no QR code to show (409 `ALREADY_SENT` for the giver).
+- **The customer says that it arrived** (`POST /claims/{id}/handover`, `attest`). Both have now spoken, so it is complete at once, strength 2, as if the giver had confirmed.
+- **Not a word for 7 days**: the handover is written down on the seller's word (strength 1) and the customer is asked. They have 72 hours to say no, and then a person looks into it. Without an answer it stays at strength 1 and counts for nobody's trust.
+- **Food that may be unsafe** (section 7): a parcel on its way is cancelled too, and its receiver is warned like everybody who has already collected.
+- The home of a seller is not shown to a customer who has it shipped, and a home sees name, door and phone only once it has agreed. Name, address and phone go 48 hours after the end, as in section 20.
+- Switching the whole thing off, or one company, stops new choices only. What is reserved or on its way goes on.
+- Audit line: `claimed` and `accepted` as before, then `shipping_changed`, `shipped` (company, number on the slip), `returned`. Notice `shipping` `{claim_id, listing_id, title, state: "changed"|"sent"|"returned"|"late"|"ask", company_ar, company_en, ref?}`.
+
+### 31.2 The website
+
+- While locked, the seller's form and the page of an offer show the choice with "soon" beside it, and it cannot be pressed. In the sample as well.
+- The seller's form lists the companies, with those that cannot take this offer greyed out and why.
+- The customer picks the company, door or office, and sees what will be paid at the door before reserving.
+- "My pickups" and "my offers" say who has it now and what comes next. The app shows the claim, and the choice is on the website only, so far.
+
+### 31.3 Acceptance, added to the list
+
+112. While locked nothing can be shipped, on no route, and the choice is visible and cannot be pressed.
+113. The fee of a company appears in no total and on no invoice.
+114. Until the company has it either side can cancel and the customer can change; afterwards neither can, and the units go back only when the seller says that it came back.
+115. A customer who never answers loses nothing, and neither does one whose seller never sent it.
+116. An offer with a price is never shipped with a company that does not collect, food that needs cold never with one that does not keep it cold, and nothing with one that would arrive after the date.
+117. Nobody but the two of them sees name, address and phone, and 49 hours after the end they are in no table.

@@ -99,10 +99,11 @@ function Appointment({ claim, fresh, stale, refresh, refreshing }: AppointmentPr
         {claim.state === 'cancelled' || claim.state === 'expired' ? (
           <Banner kind="urgent" text={claim.end_reason ? t(`end.${claim.end_reason}`) : t('claim.ended')} />
         ) : null}
-        {reserved ? <Reserved claim={claim} /> : null}
+        {reserved ? claim.shipping ? <Shipped claim={claim} /> : <Reserved claim={claim} /> : null}
         {reserved || finished ? <Contact claim={claim} /> : null}
-        {reserved && receiver ? <PickupCode claim={claim} /> : null}
-        {reserved && !saved ? <OtherWays claim={claim} /> : null}
+        {reserved && receiver && !claim.shipping ? <PickupCode claim={claim} /> : null}
+        {reserved && !saved && !claim.shipping ? <OtherWays claim={claim} /> : null}
+        {reserved && claim.shipping && !claim.shipping.sent_at ? <Cancel claim={claim} /> : null}
         {waiting && receiver ? <Cancel claim={claim} /> : null}
         {finished ? (
           <Button
@@ -123,6 +124,8 @@ function dockFor(claim: Claim, saved: boolean, t: ReturnType<typeof useI18n>['t'
   if (claim.state === 'awaiting_giver' && claim.role === 'giver') return <AcceptOrDecline claim={claim} />;
   if (claim.state !== 'reserved') return undefined;
   const receiver = claim.role === 'receiver';
+  // Nobody stands at the door with a phone to look at.
+  if (claim.shipping) return receiver && claim.shipping.sent_at ? <Arrived claim={claim} /> : undefined;
   return (
     <Button
       icon={receiver ? 'keys' : 'give'}
@@ -152,6 +155,7 @@ function Subject({ claim }: { claim: Claim }) {
   const live = claim.state === 'awaiting_giver' || claim.state === 'reserved';
   const course = deadline ? courseState(new Date(from), new Date(deadline), now) : null;
   const until = deadline ? i18n.until(new Date(deadline), now) : '';
+  const parcel = claim.state === 'reserved' ? claim.shipping : null;
   return (
     <>
       <parts.Row
@@ -174,11 +178,18 @@ function Subject({ claim }: { claim: Claim }) {
               ? giver
                 ? t('claim.awaiting.giver', { name: other })
                 : t('claim.awaiting')
-              : giver
-                ? t('claim.reserved.giverBody', { until })
-                : t('claim.reserved', { until })}
+              : parcel
+                ? parcel.sent_at
+                  ? t('claim.ships.goneTitle', { company: companyOf(parcel, i18n) })
+                  : t('claim.ships.waitTitle')
+                : giver
+                  ? t('claim.reserved.giverBody', { until })
+                  : t('claim.reserved', { until })}
           </Txt>
-          <parts.TimeLeft wide {...course} text={timeLeft(deadline, now, i18n)} />
+          {/* The time to bring it to the company is up to the giver alone. */}
+          {parcel && (parcel.sent_at || !giver) ? null : (
+            <parts.TimeLeft wide {...course} text={timeLeft(deadline, now, i18n)} />
+          )}
         </View>
       ) : null}
     </>
@@ -245,9 +256,7 @@ function Reserved({ claim }: { claim: Claim }) {
             label: t('claim.address'),
             value: i18n.list([
               addressText(pickup.address, pickup.address_note, i18n),
-              pickup.place === 'premises'
-                ? null
-                : t(PLACES[pickup.place]),
+              pickup.place === 'premises' ? null : t(PLACES[pickup.place]),
             ]),
           },
           Boolean(pickup?.keeper) && {
@@ -275,6 +284,64 @@ function Reserved({ claim }: { claim: Claim }) {
           }
         />
       ) : null}
+    </>
+  );
+}
+
+const companyOf = ({ carrier }: NonNullable<Claim['shipping']>, { language }: ReturnType<typeof useI18n>) =>
+  language === 'ar' ? carrier.name_ar : carrier.name_en;
+
+/** A company brings it (section 31). */
+function Shipped({ claim }: { claim: Claim }) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { shipping } = claim;
+  if (!shipping) return null;
+  const { carrier, sent_at, ref } = shipping;
+  const receiver = claim.role === 'receiver';
+  const now = sent_at
+    ? receiver
+      ? 'claim.ships.onWay'
+      : 'claim.ships.onWayGiver'
+    : receiver
+      ? 'claim.ships.waiting'
+      : 'claim.ships.giver';
+  return (
+    <>
+      <Txt>{t(now)}</Txt>
+      <Facts
+        facts={[
+          {
+            label: t('claim.ships'),
+            value: i18n.list([companyOf(shipping, i18n), carrier.phone]),
+          },
+          Boolean(ref) && { label: t('claim.ships.ref'), value: ref ?? '' },
+          claim.total_price !== null && {
+            label: t('claim.total'),
+            value: i18n.price(Number(claim.total_price)),
+          },
+          { label: t('receipt.record'), value: claim.record_no },
+        ]}
+      />
+    </>
+  );
+}
+
+function Arrived({ claim }: { claim: Claim }) {
+  const { t } = useI18n();
+  const arrived = useClaimAction(() =>
+    api.handover(claim.id, { client_event_id: newId(), method: 'attest', occurred_at: toTs(serverNow()) }),
+  );
+  return (
+    <>
+      <ErrorNote error={arrived.error} />
+      <Button
+        icon="check"
+        label={t('claim.ships.got')}
+        note={t('claim.ships.gotNote')}
+        busy={arrived.isPending}
+        onPress={() => arrived.mutate()}
+      />
     </>
   );
 }

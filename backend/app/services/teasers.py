@@ -21,7 +21,7 @@ from app.core.text import without_long_numbers
 from app.geo import GOVERNORATES
 from app.models import Listing
 from app.reference import CATEGORIES
-from app.services import media, verification
+from app.services import carriers, media, verification
 
 MOST = 24
 _COUNTED = 1000
@@ -39,6 +39,10 @@ _COLUMNS = (
     Listing.expiry_class,
     Listing.pickup_end,
     Listing.delivery,
+    Listing.price,
+    Listing.cooked_at,
+    Listing.paid_forward,
+    Listing.carriers,
 )
 
 _lists: Kept[dict[str, Any]] = Kept(_KEEP_SECONDS, 1000)
@@ -109,6 +113,7 @@ def offer(db: Session, listing_id: uuid.UUID) -> dict[str, Any]:
 
 def _describe(db: Session, rows: Any) -> list[dict[str, Any]]:
     images = media.by_id(db, (row.media_ids[0] for row in rows if row.media_ids))
+    shipped = carriers.for_offers(db, rows)
     return [
         {
             "id": row.id,
@@ -123,6 +128,7 @@ def _describe(db: Session, rows: Any) -> list[dict[str, Any]]:
             "expiry_class": row.expiry_class,
             "pickup_end": row.pickup_end,
             "delivers": row.delivery is not None,
+            "ships": bool(shipped.get(row.id)),
         }
         for row in rows
     ]

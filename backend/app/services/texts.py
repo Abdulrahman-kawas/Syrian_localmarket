@@ -151,6 +151,26 @@ _PUSH: dict[str, dict[str, tuple[str, str]]] = {
         "ar": ("جديد بـ{name}", "{title}"),
         "en": ("New at {name}", "{title}"),
     },
+    "shipping_changed": {
+        "ar": ("تغيّر الشحن", "{title}: الشحن صار مع {company}. العنوان عندك بالحجز."),
+        "en": ("Shipping has changed", "{title}: it goes with {company} now."),
+    },
+    "shipping_sent": {
+        "ar": ("غرضك صار مع شركة الشحن", "{title} مع {company}. لما يوصلك اضغط وصلتني."),
+        "en": ("On its way", "{title} is with {company}. Tell us once you have it."),
+    },
+    "shipping_returned": {
+        "ar": ("رجع لعند صاحبه", "{title}: {company} رجّعته لصاحب العرض."),
+        "en": ("It went back", "{title}: {company} brought it back to the giver."),
+    },
+    "shipping_late": {
+        "ar": ("وقت الشحن مرّ", "{title} ما وصل لـ{company} بالوقت، فالحجز سكّر."),
+        "en": ("Not shipped in time", "{title} did not reach {company} in time. It is closed."),
+    },
+    "shipping_ask": {
+        "ar": ("وصلك الغرض؟", "{title} مع {company} من أسبوع. خبّرنا إذا وصلك."),
+        "en": ("Did it arrive?", "{title} has been with {company} for a week. Tell us."),
+    },
     # Neutral on purpose: no name of a business and no cause (contract section 7).
     "food_hold": {
         "ar": ("استنى شوي", "في بلاغ عم نتأكد منه على غرض أخدته. لا تاكل منه لحد ما نخبرك."),
@@ -189,6 +209,9 @@ def push(kind: str, locale: str, data: dict[str, Any]) -> tuple[str, str]:
         kind = f"{'move' if data.get('move') else 'verification'}_{data['state']}"
     elif kind in ("paid_shop", "paid_payer", "turn_ready"):
         kind = f"{kind}_{data['state']}"
+    elif kind == "shipping":
+        kind = f"shipping_{data['state']}"
+        data = {**data, "company": data.get(f"company_{locale}", "")}
     title, body = _PUSH[kind]["en" if locale == "en" else "ar"]
     if kind == "shop_news" and (more := data.get("count", 1) - 1):
         body += f", and {more} more" if locale == "en" else f"، ومعه {more} كمان"

@@ -77,6 +77,7 @@ provider in the same transaction.
 | Table | Holds | Worth knowing |
 |---|---|---|
 | `claims` | one person's right to units of an offer | states `awaiting_giver`, `reserved`, `completed`, `cancelled`, `expired` |
+| `carriers` | shipping companies, entered by an administrator | never deleted, only switched off: a claim keeps the company it has. A claim keeps name, phone and address of whoever receives it in `claims.delivery`, which is cleared 48 hours after the end |
 | `handover_presence` | what the receiver's screen shows right now | unlogged: a crash empties it and the phones fill it again |
 | `handover_events` | the answer given to each handover attempt | a repeated attempt gets the same answer |
 
@@ -167,5 +168,6 @@ when that is true without a new sign of life.
 | `0019_invoices` | `invoices`, `invoice_pulls`, `providers.billing`, `providers.invoice_seq`, `users.bill_to` |
 | `0020_live_chat` | `users.chat_open`, `providers.chat_open`, and who has a page open (`online`) |
 | `0021_shop_alerts` | `follows`, `alert_settings`, `shop_news` |
+| `0022_shipping` | `carriers`, `listings.carriers`, and with which company a claim travels, since when and under which number |
 
 `alembic upgrade head` takes a lock, so several containers can start at the same time.

@@ -352,7 +352,11 @@ def suspend_user(
         waits.forget(db, user.id)
         db.commit()
         for claim_id in db.scalars(
-            select(Claim.id).where(Claim.claimant_id == user.id, Claim.state.in_(LIVE_STATES))
+            select(Claim.id).where(
+                Claim.claimant_id == user.id,
+                Claim.state.in_(LIVE_STATES),
+                Claim.sent_at.is_(None),  # a company has it: it arrives or comes back
+            )
         ).all():
             _cancel(db, admin, claim_id)
     if home:

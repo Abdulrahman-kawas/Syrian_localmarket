@@ -25,7 +25,7 @@ from app.core.errors import AppError
 from app.core.pages import decode_cursor, encode_cursor, page
 from app.geo import GOVERNORATES
 from app.invoice.sheet import Paper
-from app.models import Claim, Invoice, InvoicePull, Listing, PaidForward, Provider, User
+from app.models import Carrier, Claim, Invoice, InvoicePull, Listing, PaidForward, Provider, User
 from app.reference import INDIVIDUAL
 from app.services import providers
 from app.services.audit import audit
@@ -46,6 +46,10 @@ def for_handover(db: Session, listing: Listing, claim: Claim) -> None:
     each = goods / claim.quantity
     usual = listing.original_price
     way = "third" if listing.pickup_place == "third" else "pickup"
+    if claim.delivery:
+        way = "delivery"
+    # Its own fee is between the company and the buyer, and not on this sheet (section 31).
+    company = db.get(Carrier, claim.carrier_id) if claim.carrier_id and claim.sent_at else None
     _write(
         db,
         listing.provider_id,
@@ -66,7 +70,8 @@ def for_handover(db: Session, listing: Listing, claim: Claim) -> None:
             "delivery_fee": str(fee) if fee else None,
             "record_no": claim.record_no,
             "at": (claim.occurred_at or clock.utcnow()).isoformat(),
-            "way": "delivery" if claim.delivery else way,
+            "way": "shipping" if company else way,
+            "company": {"ar": company.name_ar, "en": company.name_en} if company else None,
             "pay": "cash",
             "pay_ref": None,
         },

@@ -63,11 +63,16 @@ const TONE: Record<string, string> = {
 /** What an event carries besides its columns. Kinds of report get their words; free text is shown as written. */
 function Detail({ event }: { event: CustodyEvent }) {
   const { t, word } = useI18n();
-  const { kind, reason, note, people } = event.detail as Record<string, string | number | undefined>;
+  const { kind, reason, note, people, company, ref } = event.detail as Record<
+    string,
+    string | number | undefined
+  >;
   const parts = [
     kind && event.event === 'reported' ? word('report', String(kind) as ReportKind) : null,
     kind && event.event === 'takers_notified' ? word('notice', String(kind)) : null,
     reason ? word('reason', String(reason)) : null,
+    company,
+    ref,
     note,
     people === undefined ? null : t('act.notified', { n: Number(people) }),
   ].filter(Boolean);

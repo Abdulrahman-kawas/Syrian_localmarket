@@ -55,7 +55,7 @@ class Claim(Base):
             "uq_claims_one_free",
             "claimant_id",
             unique=True,
-            postgresql_where=text(f"is_free AND {_LIVE}"),
+            postgresql_where=text(f"is_free AND {_LIVE} AND sent_at IS NULL"),
         ),
         UniqueConstraint("claimant_id", "idempotency_key"),
         Index("ix_claims_listing", "listing_id", "id"),
@@ -70,6 +70,7 @@ class Claim(Base):
         ),
         Index("ix_claims_due", "due_at", postgresql_where=text(_LIVE)),
         Index("ix_claims_addresses", "closed_at", postgresql_where=text("delivery IS NOT NULL")),
+        Index("ix_claims_carrier", "carrier_id", postgresql_where=text("carrier_id IS NOT NULL")),
         Index("ix_claims_completed", "completed_at", postgresql_where=text("state = 'completed'")),
         one_of("state", ClaimState),
         one_of("end_reason", EndReason),
@@ -78,6 +79,7 @@ class Claim(Base):
             f"NOT (is_free AND {_COUNTED}) OR (unit_no IS NOT NULL AND quantity = 1)", name="unit"
         ),
         CheckConstraint("quantity > 0", name="quantity"),
+        CheckConstraint("sent_at IS NULL OR carrier_id IS NOT NULL", name="sent"),
         CheckConstraint(
             "state <> 'completed' OR (completed_at IS NOT NULL AND method IS NOT NULL"
             " AND strength IS NOT NULL)",
@@ -96,8 +98,14 @@ class Claim(Base):
     unit_no: Mapped[int | None] = mapped_column(SmallInteger)
     quantity: Mapped[int]
     total_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
-    # {address, phone, fee} when it is brought to the receiver; cleared soon after.
+    # {address, phone, fee} when it is brought to the receiver, and {name, governorate, town,
+    # office} with them when a company brings it; cleared soon after.
     delivery: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The company, since when it has the goods, and the number on its slip (section 31). Once
+    # it has them they count as handed, and ``due_at`` is when we stop waiting for a word.
+    carrier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("carriers.id"))
+    sent_at: Mapped[At | None]
+    sent_ref: Mapped[str | None] = mapped_column(String(40))
     state: Mapped[str] = mapped_column(String(14))
     end_reason: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[CreatedAt]

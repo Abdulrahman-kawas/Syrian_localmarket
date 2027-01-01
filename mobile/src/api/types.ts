@@ -19,7 +19,9 @@ export type EndReason =
   | 'listing_withdrawn'
   | 'safety_freeze'
   | 'admin_cancelled'
-  | 'displaced_by_proof';
+  | 'displaced_by_proof'
+  | 'not_sent'
+  | 'returned';
 export type ProofMethod = 'qr' | 'live_tap' | 'live_type' | 'pickup_code' | 'attest' | 'legacy';
 export type PickupPlace = 'premises' | 'door' | 'landmark' | 'third';
 export type ExpiryClass = 'best_before' | 'use_by';
@@ -129,6 +131,7 @@ export const NOTICE_TYPES = [
   'turn_ready',
   'turn_over',
   'shop_news',
+  'shipping',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 
@@ -414,6 +417,12 @@ export interface Claim {
         keeper?: { name: string; phone: string | null } | null;
       })
     | null;
+  /** A company brings it (section 31). Chosen on the website only, so far. */
+  shipping?: {
+    carrier: { name_ar: string; name_en: string; phone: string | null };
+    sent_at: Ts | null;
+    ref: string | null;
+  } | null;
   proof_kit: ProofKit | null;
   proof: {
     tap_allowed: boolean;
@@ -661,6 +670,9 @@ export interface Notice {
     days_left?: number;
     /** `shop_news` (section 29): how many offers the shop has put up; `listing_id` is the newest. */
     count?: number;
+    /** `shipping` (section 31): who brings it. */
+    company_ar?: string;
+    company_en?: string;
   };
   read: boolean;
   created_at: Ts;

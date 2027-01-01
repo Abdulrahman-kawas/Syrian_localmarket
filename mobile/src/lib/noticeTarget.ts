@@ -17,7 +17,10 @@ export function noticeTarget({ type, data }: Pick<Notice, 'type' | 'data'>): Hre
   return '/dates';
 }
 
-export function noticeText({ type, data }: Pick<Notice, 'type' | 'data'>, { t, count }: I18n): string {
+export function noticeText(
+  { type, data }: Pick<Notice, 'type' | 'data'>,
+  { t, count, language }: I18n,
+): string {
   const { title = '', reason = '' } = data;
   if (type === 'verify_reminder') {
     return t(`notice.${type}`, { name: data.name ?? '', left: count('time.daysLeft', data.days_left ?? 1) });
@@ -30,6 +33,10 @@ export function noticeText({ type, data }: Pick<Notice, 'type' | 'data'>, { t, c
     return data.state === 'rejected'
       ? t('notice.verification_refused', { name, reason })
       : t(`notice.${type}`, { name });
+  }
+  if (type === 'shipping') {
+    const company = (language === 'ar' ? data.company_ar : data.company_en) ?? '';
+    return t(data.state === 'ask' ? 'notice.shipping_ask' : `notice.${type}`, { title, company });
   }
   const more = (data.count ?? 1) - 1;
   if (type === 'shop_news' && more > 0)

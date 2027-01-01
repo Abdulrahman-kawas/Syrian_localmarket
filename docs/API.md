@@ -39,6 +39,7 @@ Who may call: **-** everybody, **U** signed in,
 | `GET /config` | - | names, map addresses, limits, public keys for QR codes |
 | `GET /governorates` | - | the 14, with their number of offers |
 | `GET /categories` | - | kinds of food |
+| `GET /carriers` | U | shipping companies to choose from; 501 while shipping is locked |
 | `GET /geo/coverage` | - | is this point supported, and in which governorate |
 | `GET /geo/places` | - | towns by name or governorate |
 | `GET /geo/address` | - | what lies under a pin: governorate, quarter, streets within 60 m, shops within 40 m |
@@ -120,6 +121,9 @@ administrators only.
 | `POST /claims/{claim_id}/accept` | G | |
 | `POST /claims/{claim_id}/decline` | G | |
 | `POST /claims/{claim_id}/cancel` | E | |
+| `PUT /claims/{claim_id}/shipping` | R | another shipping company or address, until the company has it |
+| `POST /claims/{claim_id}/sent` | G | the company has it, with the number on the slip |
+| `POST /claims/{claim_id}/returned` | G | the company brought it back |
 | `POST /claims/{claim_id}/share-phone` | E | show my number to the other side |
 | `POST /claims/{claim_id}/giver-absent` | R | nobody opened the door |
 | `POST /claims/{claim_id}/presence` | R | the open screen reports every 4 seconds |
@@ -167,6 +171,9 @@ administrators only.
 | `GET /admin/products` | A | the whole list, stopped ones included |
 | `POST /admin/products` | A | a new product, if wanted from a name |
 | `PATCH /admin/products/{product_id}` | A | change, stop, bring back |
+| `GET /admin/carriers` | A | the shipping companies, and whether shipping is open |
+| `POST /admin/carriers` | A | a new one |
+| `PATCH /admin/carriers/{carrier_id}` | A | change it, switch it on or off |
 | `GET /admin/insights` | A | what the market shows, the running month included; never leaves the house |
 | `GET /admin/insights/export` | A | CSV of closed months, only groups of 5 givers and more |
 | `GET /admin/jobs` | A | messages that wait or failed for good |

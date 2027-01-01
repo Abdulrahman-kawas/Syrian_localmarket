@@ -22,6 +22,9 @@ EndReason = Literal[
     "safety_freeze",
     "admin_cancelled",
     "displaced_by_proof",
+    # With a shipping company (section 31): never given to it, or brought back.
+    "not_sent",
+    "returned",
 ]
 ProofMethod = Literal["qr", "live_tap", "live_type", "pickup_code", "attest", "legacy"]
 # ``third``: somebody else keeps it and hands it over (section 25).
@@ -79,6 +82,7 @@ NoticeType = Literal[
     "turn_ready",
     "turn_over",
     "shop_news",
+    "shipping",
 ]
 # Portions somebody pays for and somebody else takes (contract, section 23).
 PaidState = Literal["asked", "agreed", "sent", "received", "closed"]
@@ -115,6 +119,9 @@ CustodyEventName = Literal[
     "displaced",
     "late_proof_conflict",
     "withdrawn",
+    "shipping_changed",
+    "shipped",
+    "returned",
     "legacy",
 ]
 ProviderKind = Literal[
