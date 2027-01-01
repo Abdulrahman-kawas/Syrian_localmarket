@@ -17,7 +17,7 @@ from app.core.errors import AppError, invalid
 from app.core.ids import uuid7
 from app.core.pages import decode_cursor, encode_cursor, page
 from app.geo import home_public_point, search_point, tile_of
-from app.models import Claim, Listing, Provider, User
+from app.models import Claim, Listing, Provider, User, Wait
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.catalog import ListingFields, ListingInput
 from app.schemas.common import DeliveryOffer
@@ -31,6 +31,7 @@ from app.services import (
     providers,
     trust,
     verification,
+    waits,
 )
 
 MIN_DISCOUNT_PERCENT = 10
@@ -361,6 +362,7 @@ def detail(
         "auto_accept": listing.auto_accept,
         "my_claim": {"id": newest.id, "state": newest.state} if newest else None,
         "claim_block": {"code": block.code, "until": claims.until(block)} if block else None,
+        "line": waits.line(db, listing, viewer, block),
     }
 
 
@@ -370,6 +372,13 @@ _LIVE_CLAIMS = (
     .correlate(Listing)
     .scalar_subquery()
     .label("live_claims")
+)
+_WAITING = (
+    select(func.count())
+    .where(Wait.listing_id == Listing.id)
+    .correlate(Listing)
+    .scalar_subquery()
+    .label("waiting")
 )
 
 
@@ -381,13 +390,14 @@ def owner_cards(db: Session, rows: list[Any]) -> list[dict[str, Any]]:
             "quantity_reserved": row.qty_reserved,
             "quantity_handed": row.qty_handed,
             "live_claims": row.live_claims,
+            "waiting": row.waiting,
         }
         for card, row in zip(cards.cards(db, rows), rows, strict=True)
     ]
 
 
 def owner_rows(*conditions: Any) -> Any:
-    return select(*cards.CARD_COLUMNS, _LIVE_CLAIMS).where(*conditions)
+    return select(*cards.CARD_COLUMNS, _LIVE_CLAIMS, _WAITING).where(*conditions)
 
 
 def mine(
@@ -493,6 +503,7 @@ def edit(db: Session, listing_id: uuid.UUID, user: User, patch: Any) -> dict[str
         assert data.lat is not None and data.lng is not None
         _place(listing, providers.household(db, user, data.lat, data.lng), home=True)
     _switch(listing, patch.status)
+    lifecycle.next_in_line(db, listing)
     db.commit()
     return detail(db, listing, user)
 
@@ -534,6 +545,7 @@ def set_stock(db: Session, listing_id: uuid.UUID, user: User, available: int) ->
         raise invalid("quantity_available", f"at most {limit} in total")
     listing.qty_total = total
     lifecycle.refresh_status(listing)
+    lifecycle.next_in_line(db, listing)
     db.commit()
     return detail(db, listing, user)
 

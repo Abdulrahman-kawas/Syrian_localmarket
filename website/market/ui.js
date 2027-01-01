@@ -39,10 +39,13 @@ export const shot = (o) => { const i = o.image ?? o.images?.[0]; return i?.url ?
 export const pic = (o, set) => shot(o) ? h('span.pic', null, h('img', { src: shot(o), alt: '', ...set })) : h('span.pic.bare', null, h('small', null, t('noPic')));
 export const lessBy = (o) => o.offer_type === 'free' ? null : o.discount_percent ? h('span.less', null, t('lessBy', { n: o.discount_percent })) : null;
 
+/** "Ahmad · A tray of pastry": each part keeps its own direction, whatever the language of the page. */
+export const beside = (...parts) => parts.filter(Boolean).map((x) => `\u2068${x}\u2069`).join(' · ');
+
 /** Who sees it signed in gets the price, the shop and the way there. A visitor: what, where about, how much less, until when. */
 export function card(o, { i = 0, signed = false, to = '' } = {}) {
   const at = CODES.indexOf(o.governorate), away = signed && far(o.distance_m), giver = o.provider && (o.provider.name ?? t('house'));
-  const e = h('a.card', { href: `${to}#offer=${o.id}`, 'data-id': o.id }, pic(o, { width: 480, height: 360, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async' }), o.offer_type === 'free' ? h('b.tag', null, t(o.paid_forward ? 'paidTag' : 'free')) : null,
+  const e = h('a.card', { href: `${to}#offer=${o.id}`, 'data-id': o.id }, pic(o, { width: 480, height: 360, loading: i > 5 ? 'lazy' : 'eager', decoding: 'async' }), o.status === 'reserved' ? h('b.tag.held', null, t('heldTag')) : o.offer_type === 'free' ? h('b.tag', null, t(o.paid_forward ? 'paidTag' : 'free')) : null,
     h('span.txt', null, h('strong', null, o.title), h('span.by', null, giver ? h('span', null, giver) : null, giver && o.provider.verified ? h('i.ok', { title: t('verified') }, '✓') : null, h('span', null, [area(o.area), away && (o.location_exact ? away : t('about', { d: away }))].filter(Boolean).join(t('comma')))),
       signed ? h('span.cost', null, h('b', null, o.price ? money(o.price) : t('free')), o.original_price && o.price ? h('s', null, money(o.original_price)) : null, o.price ? lessBy(o) : null) : h('span.cost', null, o.offer_type === 'free' ? h('b', null, t('free')) : lessBy(o)),
       h('span.till', null, o.expiry_date ? t('good', { d: day(o.expiry_date) }) : t('till', { t: when(o.pickup_end) }), o.delivery || o.delivers ? ` · ${t('delivers')}` : '')));

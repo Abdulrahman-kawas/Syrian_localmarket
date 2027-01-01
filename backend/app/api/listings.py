@@ -17,15 +17,18 @@ from app.geo import governorate_at
 from app.reference import CategorySlug, GovernorateCode, OfferType, ProviderKind
 from app.schemas.catalog import (
     Feed,
+    InLineList,
+    Line,
     ListingInput,
     ListingOut,
     ListingPatch,
     ListingReportIn,
     OwnerCard,
     StockIn,
+    WaitingList,
 )
 from app.schemas.common import Created, Latitude, Longitude
-from app.services import feed, listings, searches
+from app.services import feed, listings, searches, waits
 from app.services.blocks import hidden_from
 from app.services.cards import Viewpoint
 
@@ -75,6 +78,8 @@ def get_listings(
     max_price: Annotated[MoneyIn | None, Query()] = None,
     verified: bool = False,
     sort: Literal["nearest", "ending_soon", "newest", "discount"] | None = None,
+    held: bool = False,
+    everywhere: bool = False,
     limit: Limit = 20,
     cursor: Cursor = None,
 ) -> Any:
@@ -93,8 +98,8 @@ def get_listings(
         verified=verified,
         hidden=hidden_from(db, viewer),
     )
-    result = feed.search(db, filters, sort, here, limit, cursor)
-    if q and not cursor:
+    result = feed.search(db, filters, sort, here, limit, cursor, held=held, everywhere=everywhere)
+    if q and not cursor and not held:
         near = result["summary"]
         place = governorate or (governorate_at(here.lat, here.lng) if here else None)
         searches.note(q, place, found=bool(near["count"] if near else result["items"]))
@@ -111,6 +116,11 @@ def get_mine(
     cursor: Cursor = None,
 ) -> Any:
     return listings.mine(db, user, state, provider_id, limit, cursor)
+
+
+@router.get("/waiting", response_model=WaitingList)
+def get_waiting(user: Caller, db: Db) -> Any:
+    return waits.mine(db, user)
 
 
 @router.get("/{listing_id}", response_model=ListingOut)
@@ -141,6 +151,22 @@ def delete_listing(
     listing_id: uuid.UUID, user: Caller, db: Db, cancel_claims: bool = False
 ) -> None:
     listings.withdraw(db, listing_id, user, cancel_claims=cancel_claims)
+
+
+@router.post("/{listing_id}/wait", status_code=status.HTTP_201_CREATED, response_model=Line)
+def join_line(listing_id: uuid.UUID, user: Caller, db: Db) -> Any:
+    spend("claim", user.id)
+    return {**waits.join(db, listing_id, user), "can_join": False}
+
+
+@router.delete("/{listing_id}/wait", status_code=status.HTTP_204_NO_CONTENT)
+def leave_line(listing_id: uuid.UUID, user: Caller, db: Db) -> None:
+    waits.leave(db, listing_id, user)
+
+
+@router.get("/{listing_id}/waits", response_model=InLineList)
+def get_line(listing_id: uuid.UUID, user: Caller, db: Db) -> Any:
+    return waits.people(db, listing_id, user)
 
 
 @router.post("/{listing_id}/report", status_code=status.HTTP_201_CREATED, response_model=Created)

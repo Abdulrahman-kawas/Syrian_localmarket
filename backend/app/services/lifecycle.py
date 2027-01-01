@@ -187,7 +187,16 @@ def live_claims(db: Session, listing_id: uuid.UUID) -> list[Claim]:
     )
 
 
-def expire_overdue(db: Session, listing: Listing, *, keep: uuid.UUID | None = None) -> None:
+def next_in_line(db: Session, listing: Listing) -> None:
+    """Something may have come back: reserve it for whoever waits for it."""
+    from app.services import waits  # it needs this module itself
+
+    waits.serve(db, listing)
+
+
+def expire_overdue(
+    db: Session, listing: Listing, *, keep: uuid.UUID | None = None, pass_on: bool = True
+) -> None:
     """Do what the worker would have done by now, so that rules never wait for it."""
     now = clock.utcnow()
     late = db.scalars(
@@ -211,6 +220,8 @@ def expire_overdue(db: Session, listing: Listing, *, keep: uuid.UUID | None = No
     db.flush()
     for user_id in sorted(absent):
         pause_free_claims(db, user_id)
+    if pass_on:
+        next_in_line(db, listing)
 
 
 def _expire(db: Session, listing: Listing, claim: Claim, reason: str) -> None:
@@ -316,7 +327,7 @@ def note_address_harvest(db: Session, user_id: uuid.UUID) -> None:
 def withdraw(db: Session, listing: Listing, actor: User, *, cancel_claims: bool) -> None:
     if listing.status == "withdrawn":
         return
-    expire_overdue(db, listing)
+    expire_overdue(db, listing, pass_on=False)
     live = live_claims(db, listing.id)
     if live and not cancel_claims:
         raise AppError("HAS_LIVE_CLAIMS", count=len(live))

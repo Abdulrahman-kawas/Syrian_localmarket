@@ -45,6 +45,8 @@ STATUS: dict[str, int] = {
     "PAID_PORTIONS": 409,
     "PAID_LIMIT": 409,
     "SHOP_NOT_VERIFIED": 409,
+    "WAIT_LIMIT": 409,
+    "WAIT_FULL": 409,
     "LISTING_LIMIT": 409,
     "PHONE_TAKEN": 409,
     "EMAIL_TAKEN": 409,

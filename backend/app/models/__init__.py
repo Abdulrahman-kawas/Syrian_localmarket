@@ -41,6 +41,7 @@ from app.models.messages import Conversation, ConversationRead, Message
 from app.models.paid import PaidForward
 from app.models.places import GeoStreet
 from app.models.platform import Job, RateHits, WorkerBeat
+from app.models.waits import Wait
 
 __all__ = [
     "AccountCode",
@@ -79,5 +80,6 @@ __all__ = [
     "SignInCode",
     "User",
     "Verification",
+    "Wait",
     "WorkerBeat",
 ]

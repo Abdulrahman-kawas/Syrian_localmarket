@@ -37,7 +37,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `REFRESH_INVALID` |
 | 403 | `FORBIDDEN`, `NOT_VERIFIED` {user_id, channel}, `ACCOUNT_SUSPENDED`, `BLOCKED`, `CHAT_NOT_OPEN` |
 | 404 | `NOT_FOUND` |
-| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23) |
+| 409 | `ALREADY_TAKEN`, `NOT_ENOUGH_LEFT` {available}, `LISTING_CLOSED` {status}, `OWN_LISTING`, `ALREADY_CLAIMED` {claim_id}, `FREE_LIMIT` {claim_id}, `CLAIM_LIMIT` {max}, `FREE_COOLDOWN` {available_at}, `FREE_PAUSED` {until}, `HOME_CLAIMS_PAUSED` {until}, `AWAITING_GIVER`, `INVALID_STATE` {state}, `ALREADY_COMPLETED`, `HAS_LIVE_CLAIMS` {count}, `LISTING_LIMIT` {max}, `PHONE_TAKEN`, `EMAIL_TAKEN`, `TAP_DISABLED`, `TYPE_DISABLED`, `PICKUP_CODE_DISABLED`, `PICKUP_CODE_LOCKED` {locked_until}, `PAID_LIMIT` {max}, `PAID_PORTIONS`, `SHOP_NOT_VERIFIED` (section 23), `WAIT_LIMIT` {max}, `WAIT_FULL` {max} |
 | 410 | `HOLD_EXPIRED`, `TILES_EXPIRED`, `CODE_EXPIRED` |
 | 413, 415 | `FILE_TOO_LARGE` {max_mb}, `UNSUPPORTED_MEDIA` |
 | 422 | `VALIDATION_ERROR` {field, issue}, `WRONG_CODE` {method, attempts_left}, `QR_INVALID`, `QR_OTHER_CLAIM` {claim_id}, `PAST_USE_BY`, `DISCOUNT_TOO_SMALL` {min_percent}, `COUNTRY_NOT_SUPPORTED` {country_code, country_name_ar, country_name_en} |
@@ -63,7 +63,7 @@ A also edits the mobile and admin CI jobs: Node 22, `npm ci`, `npm run lint`, `n
 | `report_status` | `open`, `reviewing`, `resolved`, `dismissed` |
 | `sync_result` | `completed`, `already_completed`, `downgraded`, `conflict`, `rejected` |
 | `tiles_state` | `receiver_absent`, `syncing`, `ready`, `disabled` |
-| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new`, `paid_shop`, `paid_payer` (section 23) |
+| `notice_type` | `claim_new` (giver, business), `claim_awaiting` (giver must accept), `claim_accepted`, `claim_declined`, `claim_lapsed`, `claim_cancelled`, `claim_expired`, `handover_done`, `attest_needs_confirm`, `handover_disputed`, `giver_absent`, `listing_paused`, `listing_frozen`, `food_hold`, `food_warning`, `food_clear`, `phone_moved`, `message_new`, `paid_shop`, `paid_payer`, `wait_new` (giver), `turn_ready`, `turn_over` (section 23) |
 | `custody_event` | `published`, `claimed`, `accepted`, `declined`, `address_released`, `phone_shared`, `cancelled`, `expired`, `proof_failed`, `handed_over`, `attested`, `confirmed`, `disputed`, `giver_absent`, `reported`, `frozen`, `unfrozen`, `takers_notified`, `displaced`, `late_proof_conflict`, `withdrawn`, `legacy` |
 
 **`provider_kind`** (slug, Arabic, English)
@@ -273,7 +273,7 @@ ListingInput {
 
 There is no `copies` and no `batch_id`. **A listing is the batch.** Twelve meals are one listing with `quantity: 12`, one card, one custody chain.
 
-**`GET /listings` query:** `lat, lng` (both or none), `radius_km` 0.5 to 100 (default 10), `governorate`, `q` (min 2 characters), `offer_type`, `category`, `provider_kind`, `provider_id`, `ids` (comma list, max 50, ignores every other filter), `max_price`, `sort=nearest|ending_soon|newest|discount`, `limit`, `cursor`.
+**`GET /listings` query:** `lat, lng` (both or none), `radius_km` 0.5 to 100 (default 10), `governorate`, `q` (min 2 characters), `offer_type`, `category`, `provider_kind`, `provider_id`, `ids` (comma list, max 50, ignores every other filter), `max_price`, `sort=nearest|ending_soon|newest|discount`, `everywhere`, `limit`, `cursor`. Without `governorate` and position it is Damascus; `everywhere=true` means all of Syria. `nearest` needs `lat, lng`; `discount` without them looks at the thousand offers that close first.
 
 - Default sort: `nearest` when lat/lng are given, else `ending_soon`. `nearest` and `discount` need lat/lng. `ending_soon` and `newest` need `governorate` or lat/lng (from which the governorate is taken); with neither, `SY-DI`.
 - Only `status=active` with `pickup_end > now` is returned (`ids` returns any status except `hidden` and `withdrawn`). Nearest does **not** cut at the radius: it sets `within_radius:false`. `discount` ranks the 1,000 nearest.
@@ -607,7 +607,7 @@ def qr_text(tok: bytes, lk: bytes, step: int) -> str:
 
 | Method, path | Auth | Request | Response |
 |---|---|---|---|
-| POST `/conversations` | U | `{claim_id}` or `{listing_id}` | 201 `Conversation` (200 if it exists) |
+| POST `/conversations` | U | `{claim_id}`, `{listing_id}` or, for a business, `{wait_id}` (section 24) | 201 `Conversation` (200 if it exists) |
 | GET `/conversations` | U | cursor | Page of `Conversation`, newest message first |
 | GET `/conversations/{id}/messages` | member | `cursor?` (older) or `after={message_id}` (newer) | Page of `Message`, newest first |
 | POST `/conversations/{id}/messages` | member | `{client_id: Uuid, content: string 1-1000}` | 201 `Message`; same `client_id` returns the same message |
@@ -689,7 +689,7 @@ MAP_PROVIDER=openfreemap            # openfreemap (default, no key) | selfhosted
 MAP_TILEJSON_URL=                   # selfhosted: URL of our own TileJSON
 MAP_GLYPHS_URL=                     # selfhosted: .../{fontstack}/{range}.pbf
 PROOF_PEPPER=  QR_SIGNING_KEY=  QR_SIGNING_KID=1      # 64 hex characters each; generated by  python -m app.keys
-APP_NAME_AR=فرصة  APP_NAME_EN=Forsa  MIN_APP_VERSION=1.0.0
+APP_NAME_AR=لمّة  APP_NAME_EN=Lamma  MIN_APP_VERSION=1.0.0
 FREE_COOLDOWN_HOURS=20  FREE_COOLDOWN_WAIVER_MINUTES=30
 EMAIL_PROVIDER=none|smtp|acs   WHATSAPP_PROVIDER=none|acs   PUSH_PROVIDER=none|expo|azure_nh   STORAGE_PROVIDER=local|s3|azure
 AI_PROVIDER=none|anthropic|openai   GEOCODER_PROVIDER=builtin   ROUTING_PROVIDER=none
@@ -1256,3 +1256,37 @@ Paid { id, side: "payer"|"shop", state, end_reason, provider: {id, name, kind}, 
 85. A payer never learns who took a portion, and a taker never learns who paid.
 86. An account number is seen by the shop and by a payer who has an agreed price, and by nobody else.
 87. Portions that are left when the offer ends are not lost: the shop is told, and puts them up again with one press.
+
+## 24. In line for what is reserved (added 1 Jan 2027)
+
+Asked for by the owner: a shop tells a second person "it is reserved until then, and if nobody comes it is yours", sees how many reserved and who they are, and talks to them; they can write to the shop as well. **Whoever is first in line gets what comes back, by itself. Nobody has to be online for it.**
+
+```ts
+Line { waiting: int, place: int|null /* mine, from 1 */, until: Ts|null /* of the reservation that ends first */, can_join: bool }
+InLine { id, place: int, first_name /* the name people see */, since, trust: Trust, conversation_id: Uuid|null, can_write: bool }
+```
+
+| Method, path | Who | What happens |
+|---|---|---|
+| GET `/listings?held=true` | U | the offers that are reserved right now, with the same filters, the one that closes first on top; `summary` is null |
+| POST `/listings/{id}/wait` | U | joins the line → 201 `Line`. Twice changes nothing. While the offer is free: 409 `INVALID_STATE` {state: "active"}, reserve it instead |
+| DELETE `/listings/{id}/wait` | U | leaves it → 204 |
+| GET `/listings/waiting` | U | `{items: [{listing: Card, line: Line}]}`: what I wait for |
+| GET `/listings/{id}/waits` | giver | `{items: InLine[]}`, the first on top |
+| POST `/conversations` `{wait_id}` | business | writes first to somebody in line. A home gets `CHAT_NOT_OPEN`: there both talk once the giver has agreed (section 10) |
+
+- `Listing.line` is null while nobody has to wait. `OwnerCard.waiting` counts the line beside `live_claims`.
+- **When something comes back** (not collected in time, cancelled, declined, or the giver adds portions or edits the offer) the server reserves **one portion** for the first in line in the same transaction. The usual rules hold: a home still has to agree, and the limits for reserving count (section 7). Whoever may not reserve at that moment keeps the place, and the next one gets it.
+- Such a reservation is never counted as a missed pickup: it may have come while nobody was looking.
+- One person stands in 5 lines at most (`WAIT_LIMIT`), one offer has 30 places (`WAIT_FULL`). An offer that is only brought to an address has no line, because the address would be missing when the turn comes.
+- The line ends with the offer: sold out, over, stopped or withdrawn. Everybody who still waits is told.
+- Blocking, suspending and deleting an account take the person out of the line.
+- Notices: `wait_new` `{listing_id, title, name}` to the giver; `turn_ready` `{claim_id, listing_id, title, state: "reserved"|"awaiting_giver", until?}`; `turn_over` `{listing_id, title}`.
+- **The website** shows the reserved offers under the others to whoever is signed in, the place in line on the page of the offer and in "my pickups", to the giver "reservations and line" for every offer, and all conversations in "my messages" (`offers.html#chats`) with the number of unread ones. The app knows the notices and the errors, but has no pages for it yet.
+
+### 24.1 Acceptance, added to the list
+
+88. A reservation that is not collected is the first person's in line within seconds, without anybody pressing anything.
+89. Nobody in line learns who the others are; they learn how many.
+90. Two people are never given the same portion, also when a reservation ends while somebody reserves.
+91. A home and the people in its line cannot write to one another before the home has agreed.

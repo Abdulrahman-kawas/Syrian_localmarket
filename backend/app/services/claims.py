@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select, text, tuple_, update
+from sqlalchemy import and_, case, delete, func, or_, select, text, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.core import clock, proof
@@ -20,7 +20,7 @@ from app.core.pages import decode_cursor, encode_cursor, page
 from app.core.text import normalize_phone
 from app.core.types import ts
 from app.geo import distance_km
-from app.models import Claim, Conversation, Listing, Provider, User
+from app.models import Claim, Conversation, Listing, Provider, User, Wait
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.claims import ClaimIn, ReportIn
 from app.schemas.common import DeviceLocation
@@ -180,6 +180,33 @@ def create(
     if problem:
         db.commit()  # keeps whatever just expired
         raise problem
+    claim = reserve(
+        db,
+        listing,
+        user,
+        quantity=data.quantity,
+        delivery=to,
+        key=key,
+        device_id=device_id,
+    )
+    db.commit()
+    return view(db, claim, user)
+
+
+def reserve(
+    db: Session,
+    listing: Listing,
+    user: User,
+    *,
+    quantity: int,
+    delivery: dict[str, Any] | None = None,
+    key: uuid.UUID | None = None,
+    device_id: uuid.UUID | None = None,
+    turn: bool = False,
+) -> Claim:
+    """Nothing stands in the way any more. The caller holds the locks on the person and on
+    the listing, and commits. ``turn``: they waited in line for it, so they are told, and a
+    turn that came while nobody was looking is no broken promise (section 24)."""
     now = clock.utcnow()
     free = listing.offer_type == "free"
     claim = Claim(
@@ -192,9 +219,10 @@ def create(
         device_id=device_id,
         is_free=free,
         unit_no=free_unit(db, listing) if free else None,
-        quantity=data.quantity,
-        total_price=_total(listing, data),
-        delivery=to,
+        quantity=quantity,
+        total_price=_total(listing, quantity, delivery),
+        delivery=delivery,
+        no_show_excused=turn,
         created_at=now,
     )
     if listing.auto_accept:
@@ -205,10 +233,21 @@ def create(
     db.add(claim)
     db.flush()
     _continue_talk(db, claim)
+    db.execute(delete(Wait).where(Wait.listing_id == listing.id, Wait.user_id == user.id))
     listing.qty_reserved += claim.quantity
     lifecycle.refresh_status(listing)
     giver = lifecycle.household_giver(db, listing)
-    custody.record(db, listing, "claimed", claim=claim, actor=user, giver=giver, receiver=user)
+    detail: dict[str, Any] = {"from_line": True} if turn else {}
+    custody.record(
+        db,
+        listing,
+        "claimed",
+        claim=claim,
+        actor=None if turn else user,
+        giver=giver,
+        receiver=user,
+        **detail,
+    )
     if giver and claim.accepted_at:
         custody.record(db, listing, "address_released", claim=claim, giver=giver, receiver=user)
     notify(
@@ -221,8 +260,16 @@ def create(
         name=user.shown_name,
         until=ts(claim.accept_by) if claim.accept_by else None,
     )
-    db.commit()
-    return view(db, claim, user)
+    if turn:
+        notify(
+            db,
+            [user.id],
+            "turn_ready",
+            **_about(claim, listing),
+            state=claim.state,
+            until=ts(claim.hold_expires_at) if claim.hold_expires_at else None,
+        )
+    return claim
 
 
 def _delivery(listing: Listing, data: ClaimIn) -> dict[str, Any] | None:
@@ -246,10 +293,10 @@ def _delivery(listing: Listing, data: ClaimIn) -> dict[str, Any] | None:
     }
 
 
-def _total(listing: Listing, data: ClaimIn) -> Decimal | None:
+def _total(listing: Listing, quantity: int, delivery: dict[str, Any] | None) -> Decimal | None:
     """What is paid by hand: the goods, and the way when it is brought."""
-    goods = (listing.price or Decimal(0)) * data.quantity
-    way = Decimal(listing.delivery["fee"]) if data.delivery and listing.delivery else Decimal(0)
+    goods = (listing.price or Decimal(0)) * quantity
+    way = Decimal(delivery["fee"]) if delivery else Decimal(0)
     return None if listing.price is None and not way else goods + way
 
 
@@ -357,6 +404,7 @@ def decline(db: Session, claim_id: uuid.UUID, user: User) -> dict[str, Any]:
         tell=[claim.claimant_id],
         notice="claim_declined",
     )
+    lifecycle.next_in_line(db, listing)
     db.commit()
     return view(db, claim, user)
 
@@ -373,6 +421,7 @@ def cancel(db: Session, claim_id: uuid.UUID, user: User, reason: str | None) -> 
     lifecycle.cancel(db, listing, claim, f"{side}_cancelled", actor=user, tell=tell, **detail)
     if side == "receiver" and claim.accepted_at and listing.provider_kind == INDIVIDUAL:
         lifecycle.note_address_harvest(db, user.id)
+    lifecycle.next_in_line(db, listing)
     db.commit()
     return view(db, claim, user)
 

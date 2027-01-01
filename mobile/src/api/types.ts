@@ -125,6 +125,9 @@ export const NOTICE_TYPES = [
   'verify_reminder',
   'paid_shop',
   'paid_payer',
+  'wait_new',
+  'turn_ready',
+  'turn_over',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 
@@ -260,11 +263,15 @@ export interface Listing extends Card {
   auto_accept: boolean;
   my_claim: { id: Uuid; state: ClaimState } | null;
   claim_block: { code: string; until: Ts | null } | null;
+  /** Who waits for an offer that is reserved (section 24). Null while nobody has to wait. */
+  line?: { waiting: number; place: number | null; until: Ts | null; can_join: boolean } | null;
 }
 export interface OwnerCard extends Card {
   quantity_reserved: number;
   quantity_handed: number;
   live_claims: number;
+  /** In line for it (section 24). */
+  waiting?: number;
 }
 export interface FeedPage extends Page<Card> {
   summary: { count: number; capped: boolean; closing_soon: number } | null;
@@ -621,7 +628,8 @@ export interface Notice {
     until?: Ts;
     /** `verification_result`, `verify_reminder`. */
     provider_id?: Uuid;
-    /** `verification_result`: verified or rejected. `paid_shop`, `paid_payer`: what happened. */
+    /** `verification_result`: verified or rejected. `paid_shop`, `paid_payer`: what happened.
+     * `turn_ready`: reserved, or awaiting_giver at a home. */
     state?: string;
     /** Paid for somebody else (section 23). `left`: portions that nobody has taken yet. */
     paid_id?: Uuid;

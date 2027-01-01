@@ -278,6 +278,7 @@ def test_every_notice_has_words_in_both_languages() -> None:
     states = {
         "paid_shop": ("asked", "agreed", "sent", "cancelled", "left"),
         "paid_payer": ("agreed", "declined", "missing", "received", "returned"),
+        "turn_ready": ("reserved", "awaiting_giver"),
     }
     for kind in get_args(NoticeType):
         for state in states.get(kind, ("verified",)):

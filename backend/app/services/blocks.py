@@ -72,6 +72,8 @@ def hidden_from(db: Session, user: User) -> list[uuid.UUID]:
 def add(
     db: Session, user: User, claim_id: uuid.UUID | None, conversation_id: uuid.UUID | None
 ) -> dict[str, Any]:
+    from app.services import waits  # it needs this module itself
+
     if (claim_id is None) == (conversation_id is None):
         raise invalid("claim_id", "send claim_id or conversation_id")
     parties: Any
@@ -102,6 +104,7 @@ def add(
         .values(id=uuid7(), created_at=clock.utcnow(), **values)
         .on_conflict_do_nothing()
     )
+    waits.forget(db, receiver_id, provider_id)
     db.commit()
     return {"id": db.scalars(select(Block.id).filter_by(**values)).one()}
 

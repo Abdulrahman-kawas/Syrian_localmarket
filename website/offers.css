@@ -59,7 +59,18 @@ form.paid { margin-top: 18px; } .paid > p, .paid > form, .paid > .btn { margin-t
 
 /* Talking to the seller */
 .talk { display: grid; align-content: start; gap: 8px; min-height: 150px; max-height: 42dvh; overflow: auto; margin: 16px 0; } .talk li { justify-self: start; max-width: 82%; padding: 8px 14px; border-radius: 12px; background: var(--tint); overflow-wrap: anywhere; line-height: 1.6; } .talk .me { justify-self: end; background: var(--tone); color: var(--onbtn); } .talk small { display: block; font-size: .82rem; opacity: .8; } .talk .none { background: none; padding: 0; color: var(--soft); }
-.say-it { display: flex; gap: 8px; }
+.say-it { display: flex; align-items: flex-end; gap: 8px; } .say-it textarea { flex: 1; min-width: 0; min-height: 52px; max-height: 30dvh; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); line-height: 1.6; resize: none; field-sizing: content; }
+
+/* Reserved by somebody else: the line, who stands in it, and the messages */
+.dot { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-inline-start: 8px; padding: 0 7px; border-radius: 12px; background: var(--gold); color: #1B2A20; font-size: .85rem; font-weight: 600; line-height: 1; } .bar #who { position: relative; }
+@media (max-width: 620px) { .bar #who .dot { position: absolute; top: 1px; inset-inline-end: 1px; min-width: 19px; height: 19px; margin: 0; padding: 0 5px; font-size: .75rem; } }
+.news { display: flex; align-items: center; gap: 8px 16px; margin-top: 14px; padding: 12px 16px; border-radius: 12px; background: var(--tint); } .news ul { flex: 1; min-width: 0; display: grid; gap: 6px; overflow-wrap: anywhere; } .news > .link { flex: none; }
+.held-now { margin-top: 40px; } .held-now h2 { font-size: 1.45rem; } .tag.held { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.queue { display: grid; gap: 8px; margin-top: 14px; padding: 16px 18px; border-radius: 12px; background: var(--tint); } .queue .btn.wide { margin-top: 4px; } .queue .fine:empty { display: none; } .queue .sub { margin: 0; }
+.mynumber { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .mynumber b { font: 400 2.2rem/1.2 Lalezar, Plex, sans-serif; color: var(--tone); }
+.nth { display: inline-grid; place-items: center; min-width: 30px; height: 30px; margin-inline-end: 10px; border-radius: 8px; background: var(--tint); font-weight: 600; } .ask .sub { margin-top: 4px; font-size: 1rem; } h3.next { margin-top: 26px; }
+.own { flex-wrap: wrap; } .own .rowbtn { flex: 1 1 260px; width: auto; } .own .counts { flex-basis: 100%; margin: -6px 0 8px; }
+.chat { align-items: flex-start; } .words { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; } .words .latest { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rowbtn .side-of { flex: none; display: grid; justify-items: end; gap: 6px; }
 
 /* The number at the door */
 .proof { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin: 18px 0 12px; }

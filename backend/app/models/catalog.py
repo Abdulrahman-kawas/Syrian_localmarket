@@ -247,6 +247,14 @@ class Listing(Base):
             postgresql_include=["pickup_end", "offer_type", "category", "provider_checked"],
             postgresql_where=_ACTIVE,
         ),
+        # Reserved, and somebody may wait for it (contract, section 24).
+        Index(
+            "ix_listings_held",
+            "governorate",
+            "pickup_end",
+            "id",
+            postgresql_where=text("status = 'reserved'"),
+        ),
         Index("ix_listings_search", "search", postgresql_using="gin", postgresql_where=_ACTIVE),
         Index("ix_listings_provider", "provider_id", text("id DESC")),
         Index(

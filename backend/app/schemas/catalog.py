@@ -272,6 +272,8 @@ class OwnerCard(Card):
     quantity_reserved: int
     quantity_handed: int
     live_claims: int
+    # In line for it (section 24).
+    waiting: int
 
 
 class MyClaim(Out):
@@ -282,6 +284,40 @@ class MyClaim(Out):
 class ClaimBlock(Out):
     code: str
     until: Ts | None
+
+
+class Line(Out):
+    """Who waits for an offer that is reserved (section 24)."""
+
+    waiting: int
+    place: int | None
+    until: Ts | None
+    can_join: bool
+
+
+class Waiting(Out):
+    listing: Card
+    line: Line
+
+
+class WaitingList(Out):
+    items: list[Waiting]
+
+
+class InLine(Out):
+    """Somebody who waits, as the giver sees them."""
+
+    id: uuid.UUID
+    place: int
+    first_name: str
+    since: Ts
+    trust: Trust
+    conversation_id: uuid.UUID | None
+    can_write: bool
+
+
+class InLineList(Out):
+    items: list[InLine]
 
 
 class ListingOut(Card):
@@ -304,6 +340,7 @@ class ListingOut(Card):
     auto_accept: bool
     my_claim: MyClaim | None
     claim_block: ClaimBlock | None
+    line: Line | None
 
 
 class ListingFields(BaseModel):

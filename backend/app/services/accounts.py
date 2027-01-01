@@ -604,7 +604,7 @@ def confirm_password(user: User, password: str) -> None:
 def delete_me(db: Session, user: User) -> None:
     """Forget the person. What they gave and took stays in the custody record. The caller
     has checked that it is them."""
-    from app.services import paid
+    from app.services import paid, waits
 
     owned = db.scalars(select(Provider.id).where(Provider.owner_id == user.id)).all()
     live = db.scalar(
@@ -624,6 +624,7 @@ def delete_me(db: Session, user: User) -> None:
     for listing_id in open_listings:
         lifecycle.withdraw(db, lifecycle.locked(db, listing_id), user, cancel_claims=False)
     now = clock.utcnow()
+    waits.forget(db, user.id)
     revoke_sessions(db, user.id)
     db.execute(delete(Device).where(Device.user_id == user.id))
     db.execute(

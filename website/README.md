@@ -36,6 +36,7 @@ Five pages, Arabic and English, no framework and nothing to install.
 | `wheat.js` | the field of wheat behind signing in and signing up, a real film (`story/field.mp4`, 0.9 MB; `field-small.mp4`, 0.4 MB, for phones), silent and in a ring; with "reduce motion" or data saving only its first picture |
 | `sell.js` | "Offer a product": **the giver's own photograph and own name for it**, price, expiry date, from which day to which day, where it is, pickup or delivery, with a card that shows what people will see. What is typed is kept while somebody signs in or adds their shop in between. "Write it from the picture" is locked and says "soon" until the server has a key (`features.ai` in `/config`) |
 | `paid.js` | "Paid for somebody else": asking a verified shop, its price and its accounts, "I have paid", "it arrived", and the gift that goes up then. No money passes through the site |
+| `line.js` | the line for what somebody else has reserved: taking a place, my number, "it is your turn"; for the giver who reserved and who waits, with a way to write to each; and "my messages", all conversations in one place |
 | `shop.js` | "Add your shop": the map moves under a pin, the streets under it become buttons |
 | `map.js` `syria.js` | the street map: open data (OpenStreetMap through OpenFreeMap) in our own drawing, light and dark. From far away the governorates with the number of their offers |
 | `ui.js` | what all pages share: a card, a price, a date, a distance, and making a photograph smaller in the browser (which also takes out where it was taken) |

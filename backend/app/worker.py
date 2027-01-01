@@ -39,7 +39,7 @@ from app.models import (
     WorkerBeat,
 )
 from app.reference import LIVE_STATES
-from app.services import jobs, lifecycle, market, paid, products, verification
+from app.services import jobs, lifecycle, market, paid, products, verification, waits
 from app.services.claims import AFTERWARDS
 
 logger = get_logger("app.worker")
@@ -196,6 +196,7 @@ class Worker:
             (1, lambda db: send_due(db, self._pool)),
             (5, end_overdue_claims),
             (10, end_old_listings),
+            (10, waits.end_over),
             (10, beat),
             (5, products.count_titles),
             (30, products.carry_over),

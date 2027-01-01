@@ -701,6 +701,9 @@ export const en: Strings = {
   'notice.verify_reminder': '{left} to get {name} verified. After that, posting stops.',
   'notice.paid_shop': 'Paid for somebody else, {name}: {title}. Details are on the website.',
   'notice.paid_payer': 'Paid for somebody else, {name}: {title}. Details are on the website.',
+  'notice.wait_new': '{name} is in line for: {title}',
+  'notice.turn_ready': 'It is your turn: {title}',
+  'notice.turn_over': 'The line is over, it is not available any more: {title}',
 
   'report.title': 'Something wrong?',
   'report.listingTitle': 'Report this offer',
@@ -749,6 +752,8 @@ export const en: Strings = {
   'error.PAID_PORTIONS': 'Some paid portions have not been handed over yet.',
   'error.PAID_LIMIT': 'You have {max} open requests. Once one is done you can send another.',
   'error.SHOP_NOT_VERIFIED': 'This shop is not verified yet.',
+  'error.WAIT_LIMIT': 'You can be in line for {max} offers at once.',
+  'error.WAIT_FULL': 'The line is full: {max}.',
   'error.LISTING_LIMIT': 'Up to {max} open offers at a time.',
   'error.PHONE_TAKEN': 'This number already has an account.',
   'error.EMAIL_TAKEN': 'This e-mail already has an account.',

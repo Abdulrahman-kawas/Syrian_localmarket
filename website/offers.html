@@ -36,10 +36,12 @@
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" data-hint="search" hidden>
       <select id="sort" data-label="sort" hidden></select>
     </form>
+    <div id="news" class="news" role="status" hidden></div>
     <p id="say" class="say" role="status"></p>
     <ul id="cards" class="cards grid" tabindex="-1"></ul>
     <div id="none" class="none" hidden><h2 data-t="none"></h2><p data-t="noneP"></p><button id="everywhere" type="button" class="btn" data-t="wide"></button></div>
     <button id="more" type="button" class="btn wide" data-t="more" hidden></button>
+    <section id="held" class="held-now" hidden><h2 data-t="heldH"></h2><p class="fine" data-t="heldP"></p><ul id="heldCards" class="cards grid"></ul></section>
   </section>
   <section class="stage" id="stage" data-label="map">
     <div id="street" class="street"></div>

@@ -822,6 +822,9 @@ export const ar = {
   'notice.verify_reminder': '{left} لتوثيق {name}. بعدها النشر بيوقف.',
   'notice.paid_shop': 'مدفوع لغيرك، {name}: {title}. التفاصيل بالموقع.',
   'notice.paid_payer': 'مدفوع لغيرك، {name}: {title}. التفاصيل بالموقع.',
+  'notice.wait_new': '{name} صار بالدور على: {title}',
+  'notice.turn_ready': 'إجا دورك: {title}',
+  'notice.turn_over': 'خلص الدور، ما عاد متاح: {title}',
 
   // reports
   'report.title': 'في شي غلط؟',
@@ -872,6 +875,8 @@ export const ar = {
   'error.PAID_PORTIONS': 'في حصص مدفوعة لسا ما انسلّمت.',
   'error.PAID_LIMIT': 'عندك {max} طلبات مفتوحة. بعد ما يخلص واحد بينفتح غيره.',
   'error.SHOP_NOT_VERIFIED': 'هالمحل لسا ما توثّق.',
+  'error.WAIT_LIMIT': 'فيك تكون بالدور على {max} عروض بنفس الوقت.',
+  'error.WAIT_FULL': 'الدور وصل لآخره: {max}.',
   'error.LISTING_LIMIT': 'لحد {max} عروض مفتوحة بنفس الوقت.',
   'error.PHONE_TAKEN': 'هالرقم إلو حساب.',
   'error.EMAIL_TAKEN': 'هالبريد إلو حساب.',

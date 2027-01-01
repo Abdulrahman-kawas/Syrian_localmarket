@@ -130,6 +130,22 @@ _PUSH: dict[str, dict[str, tuple[str, str]]] = {
         "ar": ("المبلغ رجع", "{name} بيقول رجّعلك حق: {title}."),
         "en": ("The money came back", "{name} says you got it back for: {title}."),
     },
+    "wait_new": {
+        "ar": ("حدا ناطر دوره", "{name} ناطر دوره على {title}."),
+        "en": ("Somebody is in line", "{name} is waiting for {title}."),
+    },
+    "turn_ready_reserved": {
+        "ar": ("إجا دورك", "{title} صار محجوز إلك."),
+        "en": ("It is your turn", "{title} is reserved for you now."),
+    },
+    "turn_ready_awaiting_giver": {
+        "ar": ("إجا دورك", "{title}: بانتظار موافقة صاحب العرض."),
+        "en": ("It is your turn", "{title}: waiting for a yes from the giver."),
+    },
+    "turn_over": {
+        "ar": ("خلص الدور", "{title}: ما عاد متاح هالمرة."),
+        "en": ("The line is over", "{title} is not available any more."),
+    },
     # Neutral on purpose: no name of a business and no cause (contract section 7).
     "food_hold": {
         "ar": ("استنى شوي", "في بلاغ عم نتأكد منه على غرض أخدته. لا تاكل منه لحد ما نخبرك."),
@@ -166,7 +182,7 @@ class _Blank(dict[str, Any]):
 def push(kind: str, locale: str, data: dict[str, Any]) -> tuple[str, str]:
     if kind == "verification_result":
         kind = f"{'move' if data.get('move') else 'verification'}_{data['state']}"
-    elif kind in ("paid_shop", "paid_payer"):
+    elif kind in ("paid_shop", "paid_payer", "turn_ready"):
         kind = f"{kind}_{data['state']}"
     title, body = _PUSH[kind]["en" if locale == "en" else "ar"]
     if note := data.get(f"note_{locale}"):

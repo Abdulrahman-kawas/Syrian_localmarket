@@ -25,6 +25,7 @@ from app.models import (
     Provider,
     ProviderMember,
     User,
+    Wait,
 )
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.messages import ConversationIn, MessageIn
@@ -58,8 +59,8 @@ def _blocked(db: Session, receiver_id: uuid.UUID, provider: Provider) -> bool:
 # --- Opening ------------------------------------------------------------------
 def start(db: Session, user: User, data: ConversationIn) -> tuple[dict[str, Any], bool]:
     """The conversation, and whether it is new."""
-    if (data.claim_id is None) == (data.listing_id is None):
-        raise invalid("claim_id", "send claim_id or listing_id")
+    if [data.claim_id, data.listing_id, data.wait_id].count(None) != 2:
+        raise invalid("claim_id", "send claim_id, listing_id or wait_id")
     claim: Claim | None = None
     if data.claim_id:
         claim = db.get(Claim, data.claim_id)
@@ -67,6 +68,13 @@ def start(db: Session, user: User, data: ConversationIn) -> tuple[dict[str, Any]
             raise AppError("NOT_FOUND")
         claims.side_of(db, claim, user)
         listing, receiver_id = db.get_one(Listing, claim.listing_id), claim.claimant_id
+    elif data.wait_id:
+        # Somebody waits in line, and the shop writes first (section 24).
+        wait = db.get(Wait, data.wait_id)
+        if wait is None:
+            raise AppError("NOT_FOUND")
+        listing, receiver_id = db.get_one(Listing, wait.listing_id), wait.user_id
+        providers.require_member(db, listing.provider_id, user)
     else:
         assert data.listing_id
         listing, receiver_id = listings.visible(db, data.listing_id, user), user.id

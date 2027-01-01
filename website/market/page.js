@@ -2,10 +2,10 @@
 import { get, post, put, user, onSession, demo } from './api.js';
 import { signing } from './door.js';
 import { CODES } from './words.js';
-import { $, $$, h, t, lang, setLang, keep, dark, mine as named, many, money, far, when, day, area, coloured, pic, card, lessBy, addressLine, root, wrong } from './ui.js';
+import { $, $$, h, t, lang, setLang, keep, dark, mine as named, many, money, far, when, day, area, coloured, pic, card, lessBy, addressLine, beside, root, wrong } from './ui.js';
 
 let gov = Math.min(13, Math.max(0, Number(keep('gov')) || 0));
-const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, items: [], next: null, total: 0, cats: [], config: null, street: null, counts: {} };
+const S = { all: keep('offers.all') === 'yes', type: '', cat: '', q: '', sort: 'ending_soon', me: null, ids: null, items: [], held: [], next: null, total: 0, unread: 0, news: [], cats: [], config: null, street: null, counts: {} };
 export { wrong };
 
 // ---------- the frame: language, colours, header
@@ -17,7 +17,7 @@ function frame() {
   $('#cat').replaceChildren(h('option', { value: '' }, t('cats')), ...S.cats.map((c) => h('option', { value: c.slug }, c[`name_${lang}`]))); $('#cat').value = S.cat;
   $('#sort').replaceChildren(...['ending_soon', ...(S.me ? ['nearest'] : []), 'discount', 'newest'].map((k) => h('option', { value: k }, t(k)))); $('#sort').value = S.sort;
   for (const b of $$('[data-type]')) b.setAttribute('aria-pressed', b.dataset.type === S.type);
-  const u = user(); const who = $('#who'); who.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><span></span>'; who.lastChild.textContent = u ? u.first_name : t('enter'); who.classList.toggle('in', !!u); who.setAttribute('aria-label', who.lastChild.textContent); $('#q').hidden = $('#sort').hidden = !u;
+  const u = user(); const who = $('#who'); who.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg><span></span>'; who.lastChild.textContent = u ? u.first_name : t('enter'); who.classList.toggle('in', !!u); who.setAttribute('aria-label', [who.lastChild.textContent, u && S.unread ? t('unread', { n: S.unread }) : ''].filter(Boolean).join('. ')); if (u && S.unread) who.append(h('b.dot', null, S.unread)); news(); $('#q').hidden = $('#sort').hidden = !u;
   $('#flip').textContent = t(root.classList.contains('onmap') ? 'showList' : 'showMap'); cards();
 }
 const WHOLE = { center: [38.7, 34.9], zoom: 5.9 };
@@ -32,20 +32,25 @@ async function load(more = false) {
   const mine = ++turn, u = user(); if (!more) root.classList.add('busy'); if (!more && !S.items.length) cards();
   try {
     if (u) {
-      const page = await get('/listings', S.ids ? { ids: S.ids.join(',') } : { governorate: S.me || S.all ? null : CODES[gov], offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: S.sort, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 20, cursor: more ? S.next : null });
-      if (mine !== turn) return; S.items = more ? [...S.items, ...page.items] : page.items; S.next = page.has_more ? page.next_cursor : null; S.total = null;
+      const page = await get('/listings', S.ids ? { ids: S.ids.join(',') } : { governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, sort: S.sort, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 20, cursor: more ? S.next : null });
+      if (mine !== turn) return; S.items = more ? [...S.items, ...page.items] : page.items; S.next = page.has_more ? page.next_cursor : null; S.total = null; if (!more) held(mine);
     } else {
       const page = await get('/public/offers', { governorate: S.all ? null : CODES[gov], offer_type: S.type, category: S.cat, limit: 24 });
-      if (mine !== turn) return; S.items = page.items; S.total = page.total; S.next = null;
+      if (mine !== turn) return; S.items = page.items; S.total = page.total; S.next = null; S.held = [];
     }
     S.failed = null;
   } catch (e) { if (mine !== turn) return; S.failed = e; if (!more) S.items = []; }
   root.classList.remove('busy'); cards(more);
 }
+// Reserved right now, in the same place and of the same kind: somebody may wait for them (line.js).
+async function held(mine) {
+  const { items } = S.ids ? { items: [] } : await get('/listings', { held: true, governorate: S.me || S.all ? null : CODES[gov], everywhere: S.all && !S.me ? true : null, offer_type: S.type, category: S.cat, q: S.q.length > 1 ? S.q : null, lat: S.me?.lat, lng: S.me?.lng, radius_km: S.me ? 25 : null, limit: 8 }).catch(() => ({ items: [] }));
+  if (mine === turn) { S.held = items; cards(true); }
+}
 function cards(more = false) {
   const list = $('#cards'), had = more ? list.children.length : 0, busy = root.classList.contains('busy'), signed = !!user(); if (!more) list.replaceChildren(); list.append(...S.items.slice(had).map((o, i) => card(o, { i: had + i, signed })));
   if (busy && !S.items.length) list.append(...Array.from({ length: 6 }, () => h('li.wait', { 'aria-hidden': 'true' })));
-  const none = !S.items.length && !S.failed && !busy; $('#none').hidden = !none; $('#everywhere').hidden = S.all && !S.type && !S.cat && !S.q; $('#more').hidden = !S.next;
+  const none = !S.items.length && !S.failed && !busy; $('#none').hidden = !none; $('#everywhere').hidden = S.all && !S.type && !S.cat && !S.q; $('#more').hidden = !S.next; $('#held').hidden = !S.held.length; $('#heldCards').replaceChildren(...S.held.map((o) => card(o, { i: 9, signed })));
   $('#say').replaceChildren(S.failed ? wrong(S.failed) : none || busy ? '' : signed ? (S.ids ? h('button.link', { type: 'button', onclick: () => { S.ids = null; load(); } }, `${t('only')} · ${t('showAll')}`) : '') : S.total ? h('span', null, h('b', null, many(S.total)), '. ', t('gate')) : '');
   if (S.failed) $('#say').append(' ', h('button.link', { type: 'button', onclick: () => load() }, t('retry')));
 }
@@ -127,7 +132,7 @@ const oops = (at, e) => { at.textContent = wrong(e); at.classList.add('bad'); };
 
 // ---------- signing in: door.js, here in the dialog
 export function door(after = null) {
-  signing({ config: () => S.config, show: (kids) => open([...kids, h('p.row', null, h('a.link', { href: 'account.html#new' }, t('firstTime')))], { name: 'door' }), done: (u) => { sheet.close(); frame(); load(); refresh(); after?.(u); } });
+  signing({ config: () => S.config, show: (kids) => open([...kids, h('p.row', null, h('a.link', { href: 'account.html#new' }, t('firstTime')))], { name: 'door' }), done: (u) => { sheet.close(); frame(); load(); refresh(); fresh(); after?.(u); } });
 }
 
 // ---------- one offer
@@ -138,6 +143,7 @@ async function offer(id) {
     const i = CODES.indexOf(o.governorate); if (i >= 0) coloured(sheet, i); return;
   }
   let o; try { o = await get(`/listings/${id}`, S.me ?? {}); } catch (e) { return open([h('h2', null, t('title')), h('p', null, wrong(e))], { shut: home }); }
+  const queue = o.line && !o.is_mine && !o.my_claim ? (await import('./line.js')).place(o, () => { offer(id); load(); }) : null;
   const say = h('p.fine', { role: 'status' }), once = crypto.randomUUID(), most = Math.min(o.max_per_person ?? 1, o.quantity_available ?? 99), free = o.offer_type === 'free', ways = o.delivery ? [...(o.delivery.pickup === false ? [] : ['pickup']), 'delivery'] : ['pickup'], fee = Number(o.delivery?.fee ?? 0);
   let n = 1, way = ways[0]; const count = h('b', null, '1'), total = h('strong', null, o.price ? money(o.price) : t('free')), sum = h('p.sum', { role: 'status' });
   const add = () => { const all = Number(o.price ?? 0) * n + (way === 'delivery' ? fee : 0); count.textContent = n; sum.replaceChildren(h('span', null, t('sum')), h('b', null, all ? money(all) : t('free'))); sum.hidden = !all || (n === 1 && way !== 'delivery'); where.hidden = way !== 'delivery'; pays.textContent = t(way === 'delivery' ? 'payDoor' : 'pay'); pays.hidden = !all; };
@@ -158,20 +164,23 @@ async function offer(id) {
     o.paid_forward ? h('p.sub', null, t('paidIs')) : null, o.description ? h('p', null, o.description) : null,
     h('dl.facts', null, line(t(o.expiry_class ?? 'best_before') ?? t('best_before'), o.expiry_date && day(o.expiry_date, true)), line(t('cookedOn'), o.cooked_at && when(o.cooked_at)), line(t('when'), `${t('from', { t: when(o.pickup_start) })} ${t('till', { t: when(o.pickup_end) })}`), line(t('where'), home_ ? `${area(o.area)}. ${t('whereHome')}` : [area(o.area), addressLine(o.address) || o.address_note].filter(Boolean).join(t('comma')), o.location?.exact ? h('button.link', { type: 'button', onclick: async () => { sheet.close(); await showOnMap(o.location, 17); } }, t('map')) : null),
       line(t('phone'), o.phone && h('a', { href: `tel:${o.phone}`, dir: 'ltr' }, o.phone)), line(t('contains'), (o.contains ?? []).map((c) => t(`foods.${c}`)).join(t('comma'))), line(t('store'), o.storage_note)),
-    o.is_mine ? h('p.sub', null, t('mineIs')) : o.my_claim ? h('a.btn.wide', { href: `#claim=${o.my_claim.id}` }, t('openHeld')) : o.claim_block ? h('p.sub', null, wrong({ code: o.claim_block.code ?? o.claim_block, details: o.claim_block })) : h('form.take', { onsubmit: reserve }, free ? h('p.fine', null, t('portion')) : null, !free && most > 1 ? h('p.count', null, h('span', null, t('amount')), h('button', { type: 'button', 'aria-label': t('less'), onclick: () => step(-1) }, '−'), count, h('button', { type: 'button', 'aria-label': t('plus'), onclick: () => step(1) }, '+')) : null, choose, where, sum, take, pays),
+    o.is_mine ? h('p.sub', null, t('mineIs')) : o.my_claim ? h('a.btn.wide', { href: `#claim=${o.my_claim.id}` }, t('openHeld')) : queue ?? (o.claim_block ? h('p.sub', null, wrong({ code: o.claim_block.code ?? o.claim_block, details: o.claim_block })) : h('form.take', { onsubmit: reserve }, free ? h('p.fine', null, t('portion')) : null, !free && most > 1 ? h('p.count', null, h('span', null, t('amount')), h('button', { type: 'button', 'aria-label': t('less'), onclick: () => step(-1) }, '−'), count, h('button', { type: 'button', 'aria-label': t('plus'), onclick: () => step(1) }, '+')) : null, choose, where, sum, take, pays)),
+    o.is_mine && (o.line || o.live_claims) ? h('a.btn.line.wide', { href: `#who=${o.id}` }, t('who')) : null,
     !o.is_mine && o.price && o.provider.verified && !home_ ? h('button.btn.line.wide', { type: 'button', onclick: () => paid((m, at) => m.ask(at, { offer: o, back: () => offer(id) })) }, t('paidFor')) : null,
     say, h('p.row', null, o.is_mine || home_ ? null : h('button.link', { type: 'button', onclick: () => talk({ listing_id: o.id }, o.title, () => offer(id)) }, t('chat')), h('button.link', { type: 'button', onclick: async (e) => { try { await navigator.clipboard.writeText(location.href); e.target.textContent = t('copied'); } catch { /* no clipboard here: the address bar has it */ } } }, t('share')))))], { name: 'dish', shut: home });
   add(); const i = CODES.indexOf(o.governorate); if (i >= 0) coloured(sheet, i);
+  // Somebody who waits sees their turn come, without pressing anything.
+  clearTimeout(watch); if (queue) watch = setTimeout(async function look() { if (!queue.isConnected || !sheet.open) return; const n = document.visibilityState === 'visible' ? await get(`/listings/${id}`, S.me ?? {}).catch(() => null) : null; if (!queue.isConnected || !sheet.open) return; if (n && (n.my_claim || JSON.stringify(n.line) !== JSON.stringify(o.line))) { if (n.my_claim) { location.hash = `claim=${n.my_claim.id}`; fresh(); } else offer(id); return; } watch = setTimeout(look, demo ? 5000 : 20000); }, demo ? 5000 : 20000);
 }
 
-// ---------- talking to the seller: about an offer, or about something reserved
-async function talk(about, title, back) {
-  const list = h('ol.talk', { 'aria-live': 'polite' }), say = h('p.fine', { role: 'status' }), box = h('input', { name: 'm', required: true, maxLength: 1000, autocomplete: 'off', 'aria-label': t('msg'), placeholder: t('msg') });
-  const room = post('/conversations', about); room.catch(() => {});
-  const f = h('form.say-it', { noValidate: true, onsubmit: async (e) => { e.preventDefault(); const content = box.value.trim(); if (!content) return; box.value = ''; say.textContent = ''; try { await post(`/conversations/${(await room).id}/messages`, { client_id: crypto.randomUUID(), content }); await fill(); } catch (x) { box.value = content; oops(say, x); } } }, box, h('button.btn', { type: 'submit' }, t('sendIt')));
-  open([h('h2', null, t('chat')), h('p.sub', null, title), demo ? h('p.dev', null, t('demoChat')) : null, list, f, say, h('p.row', null, h('button.link', { type: 'button', onclick: back }, t('back')))], { shut: home });
-  const fill = async () => { const { items } = await get(`/conversations/${(await room).id}/messages`); if (!list.isConnected) return; list.replaceChildren(...(items.length ? [...items].reverse().map((m) => h(m.mine ? 'li.me' : 'li', null, m.content, h('small', null, when(m.created_at)))) : [h('li.none', null, t('noMsgs'))])); list.scrollTop = list.scrollHeight; };
-  try { await fill(); box.focus(); } catch (e) { return oops(say, e); }
+// ---------- talking: about an offer, about something reserved, or with somebody in line. `about.id`: a conversation there is already
+export async function talk(about, title, back, { giver = false, draft = '' } = {}) {
+  const list = h('ol.talk', { 'aria-live': 'polite' }), say = h('p.fine', { role: 'status' }), box = h('textarea', { name: 'm', required: true, maxLength: 1000, rows: draft ? 3 : 1, 'aria-label': t('msg'), placeholder: t('msg'), value: draft, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); f.requestSubmit(); } } });
+  const room = about.id ? Promise.resolve(about) : post('/conversations', about); room.catch(() => {}); let seen = '';
+  const f = h('form.say-it', { noValidate: true, onsubmit: async (e) => { e.preventDefault(); const content = box.value.trim(); if (!content) return; box.value = ''; box.rows = 1; say.textContent = ''; try { await post(`/conversations/${(await room).id}/messages`, { client_id: crypto.randomUUID(), content }); await fill(); } catch (x) { box.value = content; oops(say, x); } } }, box, h('button.btn', { type: 'submit' }, t('sendIt')));
+  open([h('h2', null, t(giver || about.id ? 'chatOne' : 'chat')), h('p.sub', null, title), demo ? h('p.dev', null, t('demoChat')) : null, list, f, say, h('p.row', null, h('button.link', { type: 'button', onclick: back }, t('back')))], { shut: home });
+  const fill = async () => { const { id, can_send } = await room, { items } = await get(`/conversations/${id}/messages`); if (!list.isConnected) return; if (can_send === false && f.isConnected) f.replaceWith(h('p.sub', null, t('chatShut'))); const last = items.find((m) => !m.mine)?.id; if (last && last !== seen) { seen = last; post(`/conversations/${id}/read`).then(fresh).catch(() => {}); } list.replaceChildren(...(items.length ? [...items].reverse().map((m) => h(m.mine ? 'li.me' : 'li', null, m.content, h('small', null, when(m.created_at)))) : [h('li.none', null, t(giver || about.id ? 'firstMsg' : 'noMsgs'))])); list.scrollTop = list.scrollHeight; };
+  clearTimeout(watch); try { await fill(); if (box.isConnected) box.focus(); } catch (e) { return oops(say, e); }
   watch = setTimeout(async function again() { if (!list.isConnected || !sheet.open) return; if (document.visibilityState === 'visible') await fill().catch(() => {}); watch = setTimeout(again, 6000); }, 6000);
 }
 
@@ -179,28 +188,28 @@ async function talk(about, title, back) {
 const paid = (run) => import('./paid.js').then((m) => run(m, { S, home, done() { load(); refresh(); } }));
 
 // ---------- my own offers, and who asked for them
-function request(c) {
-  const say = h('p.fine', { role: 'status' }), li = h('li.ask'), d = c.delivery, person = c.counterparty, tel = d?.phone ?? person.phone, act = (what, body) => async (e) => { e.preventDefault(); say.className = 'fine'; say.textContent = ''; const b = e.submitter ?? e.target; b.disabled = true; try { const n = await post(`/claims/${c.id}/${what}`, body?.() ?? {}); n.state === 'completed' ? li.replaceChildren(h('p', null, t('doneGiven'))) : n.state === 'reserved' ? li.replaceWith(request(n)) : li.remove(); refresh(); } catch (x) { b.disabled = false; oops(say, x); } };
+export function request(c, back = offers) {
+  const say = h('p.fine', { role: 'status' }), li = h('li.ask'), d = c.delivery, person = c.counterparty, tel = d?.phone ?? person.phone, act = (what, body) => async (e) => { e.preventDefault(); say.className = 'fine'; say.textContent = ''; const b = e.submitter ?? e.target; b.disabled = true; try { const n = await post(`/claims/${c.id}/${what}`, body?.() ?? {}); n.state === 'completed' ? li.replaceChildren(h('p', null, t('doneGiven'))) : n.state === 'reserved' ? li.replaceWith(request(n, back)) : li.remove(); refresh(); } catch (x) { b.disabled = false; oops(say, x); } };
   const number = h('input', { inputMode: 'numeric', dir: 'ltr', required: true, minLength: 4, maxLength: 7, autocomplete: 'off', placeholder: '0000' });
   const proof = () => { const n = number.value.replace(/\s/g, ''); return { client_event_id: crypto.randomUUID(), occurred_at: new Date().toISOString().slice(0, 19) + 'Z', ...(n.length > 4 ? { method: 'pickup_code', code: n } : { method: 'live_type', number: n }) }; };
-  li.append(h('p', null, h('b', null, person.first_name ?? ''), ' · ', c.listing.title, c.quantity > 1 ? ` × ${c.quantity}` : '', ' · ', c.total_price ? money(c.total_price) : t('free')),
-    h('p.sub', null, d ? h('span', null, `${t('bringTo')} `, addressLine(d.address)) : t('comes'), tel ? [' · ', h('a', { href: `tel:${tel}`, dir: 'ltr' }, tel)] : null));
+  li.append(h('p', null, h('b', null, h('bdi', null, person.first_name ?? '')), ' · ', h('bdi', null, c.listing.title), c.quantity > 1 ? ` × ${c.quantity}` : '', ' · ', c.total_price ? money(c.total_price) : t('free')),
+    h('p.sub', null, d ? h('span', null, `${t('bringTo')} `, addressLine(d.address)) : t('comes'), c.state === 'reserved' && c.hold_expires_at ? ` · ${t('until', { t: when(c.hold_expires_at) })}` : '', tel ? [' · ', h('a', { href: `tel:${tel}`, dir: 'ltr' }, tel)] : null), person.trust ? h('p.sub', null, person.trust.deals ? t('deals', { n: person.trust.deals, p: person.trust.people }) : t('firstDeal')) : null);
   if (c.state === 'awaiting_giver') li.append(h('p.row', null, h('button.btn', { type: 'button', onclick: act('accept') }, t('agree')), h('button.link', { type: 'button', onclick: act('decline') }, t('sorry'))));
-  else li.append(h('form.fields', { onsubmit: act('handover', proof) }, h('label.field', null, h('span', null, t('theirNumber')), h('span.say-it', null, number, h('button.btn', { type: 'submit' }, t('given'))))), h('p.row', null, h('button.link', { type: 'button', onclick: () => talk({ claim_id: c.id }, `${person.first_name ?? ''} · ${c.listing.title}`, offers) }, t('write'))));
+  else li.append(h('form.fields', { onsubmit: act('handover', proof) }, h('label.field', null, h('span', null, t('theirNumber')), h('span.say-it', null, number, h('button.btn', { type: 'submit' }, t('given'))))), h('p.row', null, h('button.link', { type: 'button', onclick: () => talk({ claim_id: c.id }, beside(person.first_name, c.listing.title), back, { giver: true }) }, t('write'))));
   li.append(say); return li;
 }
 async function offers() {
   if (!user()) return door(() => offers()); const box = h('div', null, h('p.fine', null, t('loading')));
-  open([h('h2', null, t('myOffers')), box, h('a.btn.wide', { href: '#sell' }, t('sellIt'))], { shut: home });
+  open([h('h2', null, t('myOffers')), box, h('a.btn.wide', { href: '#sell' }, t('sellIt')), h('p.row', null, h('a.link', { href: '#chats' }, t('chatsH')))], { shut: home });
   const stop = (o) => async (e) => { e.target.disabled = true; try { await put(`/listings/${o.id}`, 'DELETE'); } catch (x) { return e.target.replaceWith(h('span.bad', null, wrong(x))); } offers(); load(); refresh(); };
-  try { const [{ items }, asked] = await Promise.all([get('/listings/mine', { state: 'live' }), get('/claims', { role: 'giver', state: 'open' }).catch(() => ({ items: [] }))]); box.replaceChildren(...(asked.items.length ? [h('h3', null, t('asks')), h('ul.plainlist', null, asked.items.map(request)), h('h3', null, t('myOffers'))] : []), items.length ? h('ul.plainlist', null, items.map((o) => h('li.own', null, h('a.rowbtn', { href: `#offer=${o.id}` }, h('span.mini', null, pic(o)), h('b', null, o.title), h('span', null, o.price ? money(o.price) : t('free'))), o.paid_forward ? h('a.link', { href: '#paid=shop' }, t('paidTag')) : h('button.link', { type: 'button', onclick: stop(o) }, t('stopIt'))))) : h('p.sub', null, t('noOffers2'))); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
+  try { const [{ items }, asked] = await Promise.all([get('/listings/mine', { state: 'live' }), get('/claims', { role: 'giver', state: 'open' }).catch(() => ({ items: [] }))]); box.replaceChildren(...(asked.items.length ? [h('h3', null, t('asks')), h('ul.plainlist', null, asked.items.map(request)), h('h3', null, t('myOffers'))] : []), items.length ? h('ul.plainlist', null, items.map((o) => h('li.own', null, h('a.rowbtn', { href: `#offer=${o.id}` }, h('span.mini', null, pic(o)), h('b', null, o.title), h('span', null, o.price ? money(o.price) : t('free'))), o.paid_forward ? h('a.link', { href: '#paid=shop' }, t('paidTag')) : h('button.link', { type: 'button', onclick: stop(o) }, t('stopIt')), o.live_claims || o.waiting ? h('a.link.counts', { href: `#who=${o.id}` }, [o.live_claims ? t('ownHeld', { n: o.live_claims }) : '', o.waiting ? t('ownLine', { n: o.waiting }) : ''].filter(Boolean).join(' · ')) : null))) : h('p.sub', null, t('noOffers2'))); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
 }
 
 // ---------- my pickups, and the number that is shown at the door
 async function mine(state = 'open') {
   if (!user()) return door(() => mine()); const tabs = h('div.seg', { role: 'group' }, ['open', 'closed'].map((k) => h('button', { type: 'button', 'aria-pressed': k === state, onclick: () => mine(k) }, t(k)))), box = h('div', null, h('p.fine', null, t('loading')));
-  open([h('h2', null, t('mineH')), tabs, box], { shut: home });
-  try { const { items } = await get('/claims', { role: 'receiver', state, limit: 50 }); box.replaceChildren(items.length ? h('ul.plainlist', null, items.map((c) => h('li', null, h('a.rowbtn', { href: `#claim=${c.id}` }, h('span.mini', null, pic(c.listing)), h('b', null, c.listing.title), h('span', null, t(`states.${c.state}`)))))) : h('p.sub', null, t('noMine'))); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
+  open([h('h2', null, t('mineH')), tabs, box, h('p.row', null, h('a.link', { href: '#chats' }, t('chatsH')))], { shut: home });
+  try { const [{ items }, queue] = await Promise.all([get('/claims', { role: 'receiver', state, limit: 50 }), state === 'open' ? import('./line.js').then((m) => m.turns()).catch(() => []) : []]); box.replaceChildren(items.length || queue.length ? h('ul.plainlist', null, items.map((c) => h('li', null, h('a.rowbtn', { href: `#claim=${c.id}` }, h('span.mini', null, pic(c.listing)), h('b', null, c.listing.title), h('span', null, t(`states.${c.state}`)))))) : h('p.sub', null, t('noMine')), ...queue); } catch (e) { box.replaceChildren(h('p', null, wrong(e))); }
 }
 let watch = 0;
 async function claim(id) {
@@ -221,9 +230,22 @@ async function claim(id) {
   const look = async () => { if (!sheet.open || !location.hash.includes(id)) return; if (document.visibilityState === 'visible') try { const p = await post(`/claims/${id}/presence`, { showing_step: step }); ahead = new Date(p.server_time) - Date.now(); say.textContent = ''; if (p.claim_state !== 'reserved') return claim(id); } catch (e) { if (e.code === 'OFFLINE') say.textContent = t('offline'); else if (e.status === 409 || e.status === 404) return claim(id); } watch = setTimeout(look, 4000); }; look();
 }
 
+// ---------- what happened meanwhile: unread messages beside the name, and whose turn it is above the list
+const NEWS = { turn_ready: (d) => [t(d.state === 'reserved' ? 'newsReady' : 'newsAsked', { o: d.title }), `claim=${d.claim_id}`], turn_over: (d) => [t('newsOver', { o: d.title })], wait_new: (d) => [t('newsWait', { n: d.name, o: d.title }), `who=${d.listing_id}`] };
+async function fresh() {
+  const me = user() ? await get('/users/me').catch(() => null) : {}; if (!me) return; S.unread = me.unread_messages ?? 0;
+  const { items } = me.unread_notices ? await get('/users/me/notices', { limit: 20 }).catch(() => ({ items: [] })) : { items: [] }, old = keep('news.seen') ?? '', once = new Set();
+  S.news = items.filter((n) => NEWS[n.type] && !n.read && n.id > old && !once.has(n.type + n.data.listing_id) && once.add(n.type + n.data.listing_id)).slice(0, 3); frame();
+}
+function news() {
+  const box = $('#news'); box.hidden = !S.news.length || !user(); if (box.hidden) return; const done = () => { keep('news.seen', S.news[0].id); S.news = []; news(); };
+  box.replaceChildren(h('ul', null, S.news.map((n) => { const [text, to] = NEWS[n.type](n.data); return h('li', null, text, ' ', to ? h('a.link', { href: `#${to}`, onclick: done }, t('newsSee')) : null); })), h('button.link', { type: 'button', onclick: done }, t('newsOk')));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user()) fresh(); });
+
 // ---------- addresses inside the page, and the start
 function go() {
-  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (sheet.open && !k) sheet.close();
+  const [k, v] = location.hash.slice(1).split('='); if (k === 'offer' && v) return offer(v); if (k === 'claim' && v) return claim(v); if (k === 'mine') return mine(); if (k === 'offers') return offers(); if (k === 'chats' || (k === 'who' && v)) return import('./line.js').then((m) => v ? m.people({ home }, v) : m.chats({ home })); if (k === 'paid') return paid((m, at) => v && v !== 'shop' ? m.one(at, v) : m.all(at, v === 'shop' ? 'shop' : 'payer')); if (sheet.open && !k) sheet.close();
   if (k === 'add') return import('./shop.js').then((m) => m.addShop({ S, sight, centre, home, door, done(p) { if (S.afterShop) { const f = S.afterShop; S.afterShop = null; home(); return f(p); } home(); showOnMap(p, 17.5).then(refresh); } }));
   if (k === 'sell') return import('./sell.js').then((m) => m.sell({ S, sight, centre, home, door, gov: CODES[gov], done() { load(); refresh(); } }));
 }
@@ -242,7 +264,7 @@ addEventListener('theme', () => S.street?.look(sight())); onSession(() => frame(
 // The picture of the pressed card grows into the offer.
 document.addEventListener('click', (e) => { const c = e.target.closest('a.card'); if (!c || e.metaKey || e.ctrlKey || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return; e.preventDefault(); const img = $('img', c); img.style.viewTransitionName = 'food'; const t0 = document.startViewTransition(async () => { img.style.viewTransitionName = ''; history.pushState(null, '', c.getAttribute('href')); await offer(c.dataset.id); }); t0.finished.catch(() => {}); });
 
-frame(); load(); go();
+frame(); load(); go(); if (user()) fresh();
 const first = [get('/config').then((c) => { S.config = c; }).catch(() => {}), get('/governorates').then((l) => { S.centres = Object.fromEntries(l.map((g) => [g.code, g.center])); }).catch(() => {})];
 Promise.all(first).then(() => { if (wideScreen.matches) toStreets(); else wideScreen.addEventListener('change', (e) => e.matches && toStreets().then(() => S.street?.map.resize())); });
 get('/public/map').then((m) => { S.counts = Object.fromEntries(m.items.map((i) => [i.governorate, i.offers])); refresh(); }).catch(() => {});

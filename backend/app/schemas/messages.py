@@ -15,6 +15,7 @@ from app.schemas.common import Out, text
 class ConversationIn(BaseModel):
     claim_id: uuid.UUID | None = None
     listing_id: uuid.UUID | None = None
+    wait_id: uuid.UUID | None = None
 
 
 class OtherSide(Out):

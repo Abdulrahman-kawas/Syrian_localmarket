@@ -27,6 +27,7 @@ from sqlalchemy import (
     literal,
     select,
     tuple_,
+    union_all,
 )
 from sqlalchemy.orm import Session
 
@@ -34,7 +35,7 @@ from app.core import clock
 from app.core.arabic import search_query
 from app.core.errors import invalid
 from app.core.pages import decode_cursor, encode_cursor, page
-from app.geo import DEFAULT_GOVERNORATE, governorate_at
+from app.geo import DEFAULT_GOVERNORATE, GOVERNORATES, governorate_at
 from app.models import Listing, User
 from app.services import blocks, cards
 
@@ -144,18 +145,36 @@ def search(
     viewpoint: cards.Viewpoint | None,
     limit: int,
     cursor: str | None,
+    *,
+    held: bool = False,
+    everywhere: bool = False,
 ) -> dict[str, Any]:
+    if held:
+        # Reserved, and somebody may wait for it: a short list beside the offers themselves.
+        result = _by_time(
+            db,
+            filters,
+            "ending_soon",
+            viewpoint,
+            limit,
+            cursor,
+            status="reserved",
+            everywhere=everywhere,
+        )
+        return {**result, "items": cards.cards(db, result["items"], viewpoint), "summary": None}
     chosen = sort or ("nearest" if viewpoint else "ending_soon")
-    if chosen in ("nearest", "discount") and viewpoint is None:
-        raise invalid("sort", f"'{chosen}' needs lat and lng")
+    if chosen == "nearest" and viewpoint is None:
+        raise invalid("sort", "'nearest' needs lat and lng")
     summary: dict[str, Any] | None = None
     if viewpoint and chosen == "nearest":
         result, summary = _nearest(db, filters, viewpoint, limit, cursor)
     else:
         if viewpoint and chosen == "discount":
             result = _by_discount(db, filters, viewpoint, limit, cursor)
+        elif chosen == "discount":
+            result = _by_discount_anywhere(db, filters, limit, cursor, everywhere=everywhere)
         else:
-            result = _by_time(db, filters, chosen, viewpoint, limit, cursor)
+            result = _by_time(db, filters, chosen, viewpoint, limit, cursor, everywhere=everywhere)
         if viewpoint and not cursor:
             first, _ = _walk(
                 db, filters, _values(viewpoint), _SUMMARY_ROWS, _Closest(1), goes_on=False
@@ -365,6 +384,42 @@ def _by_discount(
 
 
 # --- By time ------------------------------------------------------------------
+def _in_order(
+    filters: Filters,
+    viewpoint: cards.Viewpoint | None,
+    count: int,
+    *,
+    newest: bool = False,
+    status: str = "active",
+    everywhere: bool = False,
+    after: tuple[Any, ...] | None = None,
+) -> Select[Any]:
+    """The first ``count`` offers: of one governorate, of one shop, or of the whole country."""
+    conditions = [
+        # Written out, because the indexes of this table are made for one status each.
+        Listing.status == literal(status, literal_execute=True),
+        *filters.conditions(Listing),
+    ]
+
+    def order(row: Any) -> list[Any]:
+        return [row.created_at.desc(), row.id.desc()] if newest else [row.pickup_end, row.id]
+
+    if after and newest:
+        conditions.append(tuple_(Listing.created_at, Listing.id) < tuple_(*after))
+    elif after:
+        conditions.append(tuple_(Listing.pickup_end, Listing.id) > tuple_(*after))
+    query = select(*cards.CARD_COLUMNS).where(*conditions).order_by(*order(Listing)).limit(count)
+    if filters.governorate or filters.provider_id:
+        return query
+    if not everywhere:
+        here = governorate_at(viewpoint.lat, viewpoint.lng) if viewpoint else None
+        return query.where(Listing.governorate == (here or DEFAULT_GOVERNORATE))
+    # The indexes know the order within one governorate, so the first of each are enough.
+    each = [query.where(Listing.governorate == code) for code in GOVERNORATES]
+    every = union_all(*each).subquery("every")
+    return select(every).order_by(*order(every.c)).limit(count)
+
+
 def _by_time(
     db: Session,
     filters: Filters,
@@ -372,26 +427,37 @@ def _by_time(
     viewpoint: cards.Viewpoint | None,
     limit: int,
     cursor: str | None,
+    *,
+    status: str = "active",
+    everywhere: bool = False,
 ) -> dict[str, Any]:
-    conditions = [Listing.status == "active", *filters.conditions(Listing)]
-    if filters.governorate is None and filters.provider_id is None:
-        here = governorate_at(viewpoint.lat, viewpoint.lng) if viewpoint else None
-        conditions.append(Listing.governorate == (here or DEFAULT_GOVERNORATE))
-    after = decode_cursor(cursor, datetime, uuid.UUID)
-    query = select(*cards.CARD_COLUMNS)
-    if sort == "newest":
-        key = tuple_(Listing.created_at, Listing.id)
-        if after:
-            conditions.append(key < tuple_(*after))
-        query = query.order_by(Listing.created_at.desc(), Listing.id.desc())
-    else:
-        key = tuple_(Listing.pickup_end, Listing.id)
-        if after:
-            conditions.append(key > tuple_(*after))
-        query = query.order_by(Listing.pickup_end, Listing.id)
-    rows = db.execute(query.where(*conditions).limit(limit + 1)).all()
+    newest = sort == "newest"
+    query = _in_order(
+        filters,
+        viewpoint,
+        limit + 1,
+        newest=newest,
+        status=status,
+        everywhere=everywhere,
+        after=decode_cursor(cursor, datetime, uuid.UUID),
+    )
 
     def place(row: Any) -> str:
-        return encode_cursor(row.created_at if sort == "newest" else row.pickup_end, row.id)
+        return encode_cursor(row.created_at if newest else row.pickup_end, row.id)
 
-    return page(list(rows), limit, place)
+    return page(list(db.execute(query).all()), limit, place)
+
+
+def _by_discount_anywhere(
+    db: Session, filters: Filters, limit: int, cursor: str | None, *, everywhere: bool
+) -> dict[str, Any]:
+    """Without a position: the best offers among the thousand that close first."""
+    pool = _in_order(filters, None, _DISCOUNT_POOL, everywhere=everywhere).subquery("pool")
+    rank = -func.coalesce(pool.c.discount_percent, 100)
+    order = (rank, pool.c.pickup_end, pool.c.id)
+    query = select(pool, rank.label("rank")).order_by(*order).limit(limit + 1)
+    after = decode_cursor(cursor, int, datetime, uuid.UUID)
+    if after:
+        query = query.where(tuple_(*order) > tuple_(*after))
+    rows = list(db.execute(query).all())
+    return page(rows, limit, lambda row: encode_cursor(row.rank, row.pickup_end, row.id))

@@ -183,6 +183,33 @@ def test_discount_puts_free_food_first_then_the_best_price(world, crowd) -> None
     assert percents == sorted(percents, reverse=True) and len(items) == 1000
 
 
+def test_all_of_syria_in_order(world, crowd) -> None:
+    for sort, column, down in (
+        ("ending_soon", "pickup_end", False),
+        ("newest", "created_at", True),
+    ):
+        every = sorted(((getattr(r, column), r.id) for r in crowd), reverse=down)
+        found = _pages(world, sort=sort, everywhere=True)
+        assert [i["id"] for i in found] == [str(key) for _, key in every]
+    assert len({i["governorate"] for i in found}) == 14
+    sweets = _pages(world, everywhere=True, category="sweets")
+    assert len(sweets) == len([r for r in crowd if r.category == "sweets"]) > 0
+
+
+def test_the_best_price_without_a_position(world, crowd) -> None:
+    def best(rows: list[Any]) -> list[str]:
+        pool = sorted(rows, key=lambda r: (r.pickup_end, r.id))[:1000]
+        rank = {r.id: -(100 if r.discount_percent is None else r.discount_percent) for r in pool}
+        pool.sort(key=lambda r: (rank[r.id], r.pickup_end, r.id))
+        return [str(r.id) for r in pool]
+
+    here = [r for r in crowd if r.governorate == "SY-HL"]
+    found = _pages(world, sort="discount", governorate="SY-HL")
+    assert [i["id"] for i in found] == best(here)
+    found = _pages(world, sort="discount", everywhere=True)
+    assert [i["id"] for i in found] == best(crowd)
+
+
 def test_summary_counts_what_is_within_the_radius(world, crowd) -> None:
     near = sorted((r for r in crowd if _km(r) <= 3), key=_km)
     summary = ok(world.look("/listings", params={**HERE, "radius_km": 3}))["summary"]
@@ -207,7 +234,7 @@ def test_summary_counts_what_is_within_the_radius(world, crowd) -> None:
         ({"lat": 33.5}, "lng"),
         ({"lng": 36.2}, "lat"),
         ({"sort": "nearest"}, "sort"),
-        ({"sort": "discount"}, "sort"),
+        ({"sort": "nearest"}, "sort"),
         ({"radius_km": 200, **HERE}, "radius_km"),
         ({"q": "a"}, "q"),
         ({"cursor": "nonsense", **HERE}, "cursor"),

@@ -31,7 +31,7 @@ from app.models import (
 )
 from app.reference import INDIVIDUAL, LIVE_STATES
 from app.schemas.admin import NotifyTakersIn
-from app.services import accounts, custody, lifecycle, listings, providers, reports
+from app.services import accounts, custody, lifecycle, listings, providers, reports, waits
 from app.services.audit import audit
 from app.services.feed import matches
 from app.services.notices import member_ids, notify
@@ -349,6 +349,8 @@ def suspend_user(
         home.suspended_at = user.suspended_at
     db.commit()
     if on:
+        waits.forget(db, user.id)
+        db.commit()
         for claim_id in db.scalars(
             select(Claim.id).where(Claim.claimant_id == user.id, Claim.state.in_(LIVE_STATES))
         ).all():
@@ -363,6 +365,7 @@ def _cancel(db: Session, admin: User, claim_id: uuid.UUID) -> None:
     if claim.state in LIVE_STATES:
         givers = member_ids(db, listing.provider_id)
         lifecycle.cancel(db, listing, claim, "admin_cancelled", actor=admin, tell=givers)
+        lifecycle.next_in_line(db, listing)
     db.commit()
 
 
